@@ -73,7 +73,11 @@ export function createWebPlatform(win: Window = window): Platform {
       },
       set: async (key, value) => {
         if (!win.caches) return fail('unsupported')
-        return attempt(async () => (await win.caches.open(FILE_STORE)).put(fileUrl(key), new Response(value)))
+        return attempt(async () => {
+          // Raw data, not the Blob itself, which iPhones may not keep.
+          const response = new Response(await value.arrayBuffer(), { headers: { 'content-type': value.type } })
+          await (await win.caches.open(FILE_STORE)).put(fileUrl(key), response)
+        })
       },
       remove: async (key) => {
         if (!win.caches) return fail('unsupported')

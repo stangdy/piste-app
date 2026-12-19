@@ -1,7 +1,7 @@
 import type { OfficialMap } from '../core/resort.ts'
 import type { Platform } from './platform/types.ts'
 
-export type Fetched = { ok: true; image: Blob } | { ok: false; reason: 'changed' | 'failed' }
+export type Fetched = { ok: true; image: Blob; kept: boolean } | { ok: false; reason: 'changed' | 'failed' }
 
 /** The resort's drawing, kept on this device after the first time. */
 export function createOfficialStore(platform: Platform, official: OfficialMap) {
@@ -21,8 +21,9 @@ export function createOfficialStore(platform: Platform, official: OfficialMap) {
         if (!response.ok) return { ok: false, reason: 'failed' }
         const image = await response.blob()
         if ((await sha256(image)) !== official.sha256) return { ok: false, reason: 'changed' }
-        await platform.storage.set(key, image)
-        return { ok: true, image }
+        const stored = await platform.storage.set(key, image)
+        if (stored.ok) void platform.offlineMaps.protect()
+        return { ok: true, image, kept: stored.ok }
       } catch {
         return { ok: false, reason: 'failed' }
       }

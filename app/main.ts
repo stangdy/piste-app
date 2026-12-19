@@ -81,7 +81,7 @@ async function togglePiste() {
   const result = await store!.fetch()
   button.disabled = false
   if (result.ok) {
-    notice('')
+    notice(result.kept ? '' : 'This map couldn’t be saved, so it won’t be here without signal.')
     showOfficial(result.image)
   } else {
     notice(
@@ -89,8 +89,8 @@ async function togglePiste() {
         ? 'The resort has a new piste map. This app needs an update to use it.'
         : 'Couldn’t get the resort’s piste map. Check your signal and try again.',
     )
-    setTimeout(() => notice(''), 6000)
   }
+  setTimeout(() => notice(''), 6000)
 }
 
 for (const id of ['switch', 'inset']) {

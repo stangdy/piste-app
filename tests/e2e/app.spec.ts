@@ -167,6 +167,9 @@ test.describe('official map', () => {
     await expect(page.locator(RESORT)).toHaveAttribute('data-ready', '')
     await expect(base(page)).toHaveText('App map')
     await expect(page.locator('#map-credit')).toContainText('Official map')
+    await expect(page.locator('#notice')).toBeHidden()
+    const stored = () => page.evaluate(async () => (await (await caches.open('files')).keys()).length)
+    expect(await stored()).toBe(1)
     await expect.poll(() => dotOffset(page, RESORT)).toBeLessThan(3)
     await page.screenshot({ path: testInfo.outputPath('official-map.png') })
 
@@ -185,6 +188,7 @@ test.describe('official map', () => {
 
     resortImage.available = false
     await page.reload()
+    expect(await stored()).toBe(1)
     await expect(base(page)).toHaveText('App map')
     await expect.poll(() => dotOffset(page, RESORT)).toBeLessThan(3)
     expect(resortImage.asked).toBe(1)
