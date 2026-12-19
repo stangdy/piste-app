@@ -23,12 +23,12 @@ Known and accepted:
 - `npm audit` reports 4 moderate issues from `minimatch`, used by `vite-plugin-pwa` at build time only. It is not in the app.
 
 Decisions:
-- Local git only for now. No GitHub repo exists yet; hosting is undecided.
-- `docs/brief.md` is gitignored, so it can stay private if the repo becomes public.
+- GitHub repo is private (`stangdy/piste-app`). The app host is still to be chosen: free GitHub accounts cannot use Pages with a private repo.
+- `docs/brief.md` is gitignored, so it exists only on the Mac.
 
 Next:
-- Step 5: CI. Needs a GitHub repo.
-- Step 6: deploy over https. Needs the hosting decision.
+- Step 5: CI runs on every pull request; merge the first one.
+- Step 6: deploy over https. Needs a host that works with a private repo.
 - Step 7: flight-mode check on a real iPhone. Needs step 6.
 
 Deadline: the trip starts 2027-01-03. Phase 2 must be usable on the slopes by then.
