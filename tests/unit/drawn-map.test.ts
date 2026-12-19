@@ -11,7 +11,8 @@ const traces = pack.official!.traces
 const map = createDrawnMap(traces)
 const apart = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y)
 
-describe('the official map', () => {
+// Thousands of positions are checked, which takes a while on GitHub.
+describe('the official map', { timeout: 60_000 }, () => {
   it('puts someone on a run or lift on its drawn line', () => {
     for (const trace of traces) {
       for (const [lat, lon, x, y] of trace) {
