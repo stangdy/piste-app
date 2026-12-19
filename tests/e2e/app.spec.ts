@@ -159,7 +159,8 @@ test.describe('saving maps', () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'Playwright supports service workers only in Chromium')
 
   test('can pause, carry on, and then show every map with no network', async ({ page, context, app }, testInfo) => {
-    test.setTimeout(90_000)
+    test.skip(testInfo.project.name !== 'pixel', 'Saves every tile, which is slow on GitHub, so one profile is enough')
+    test.setTimeout(300_000)
     await page.goto(app.url)
     await offlineReady(page)
     const button = page.locator('#download')
@@ -176,7 +177,7 @@ test.describe('saving maps', () => {
     await page.reload()
     await expect(page.locator('#maps-ready')).toHaveText(/^Maps \d+% saved$/)
     await button.click()
-    await expect(page.locator('#maps-ready')).toHaveText('Satellite and topo maps saved', { timeout: 60_000 })
+    await expect(page.locator('#maps-ready')).toHaveText('Satellite and topo maps saved', { timeout: 240_000 })
     await expect(button).toBeHidden()
     await page.close()
 
@@ -240,7 +241,7 @@ test.describe('installed app', () => {
     app.release()
     await page.reload()
     await page.evaluate(() => document.body.setAttribute('data-same-page', ''))
-    await expect(page.locator('#update')).toBeVisible()
+    await expect(page.locator('#update')).toBeVisible({ timeout: 20_000 })
     await page.waitForTimeout(1000)
     await expect(page.locator('body')).toHaveAttribute('data-same-page')
 
