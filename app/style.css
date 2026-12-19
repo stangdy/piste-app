@@ -20,13 +20,27 @@ body {
   user-select: none;
 }
 
-#map { position: fixed; inset: 0; }
+/* MapLibre's own rule sets a position, so this one has to be more specific. */
+.map, .map.maplibregl-map { position: fixed; inset: 0; }
+.map.maplibregl-map.inset, #inset {
+  inset: auto;
+  top: calc(env(safe-area-inset-top) + var(--gap));
+  left: calc(env(safe-area-inset-left) + var(--gap));
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+}
+.map.inset { z-index: 1; overflow: hidden; }
+.inset .position-dot { width: 18px; height: 18px; border-width: 3px; }
+/* A clear button over the inset, so that taps swap the views instead of moving the map. */
+#inset { position: fixed; z-index: 2; padding: 0; background: none; }
 
 #top {
   position: fixed;
   top: calc(env(safe-area-inset-top) + var(--gap));
-  left: 88px;
-  right: 88px;
+  z-index: 3;
+  left: 148px;
+  right: 84px;
   display: grid;
   justify-items: center;
   gap: 8px;
@@ -58,6 +72,7 @@ button:focus-visible { outline: 4px solid #ffb000; outline-offset: 2px; }
 
 #open-about {
   position: fixed;
+  z-index: 3;
   top: calc(env(safe-area-inset-top) + var(--gap));
   right: calc(env(safe-area-inset-right) + var(--gap));
   width: 56px;
@@ -66,6 +81,7 @@ button:focus-visible { outline: 4px solid #ffb000; outline-offset: 2px; }
 
 #controls {
   position: fixed;
+  z-index: 3;
   left: calc(env(safe-area-inset-left) + var(--gap));
   right: calc(env(safe-area-inset-right) + var(--gap));
   bottom: calc(env(safe-area-inset-bottom) + 6px);
@@ -82,7 +98,10 @@ button:focus-visible { outline: 4px solid #ffb000; outline-offset: 2px; }
   background: rgb(255 255 255 / 80%);
   font-size: 11px;
 }
-.row { display: flex; justify-content: space-between; }
+.row { display: flex; align-items: center; gap: 10px; }
+#locate { margin-left: auto; }
+#switch { min-height: 76px; border-radius: 38px; font-size: 22px; }
+#base { padding: 0 16px; border-color: var(--accent); background: #fff; color: var(--accent); font-size: 17px; }
 
 #locate svg { width: 30px; fill: none; stroke: currentcolor; stroke-width: 2.5; stroke-linejoin: round; vertical-align: middle; }
 #locate[aria-pressed='true'] { background: #fff; border-color: var(--accent); color: #0a84ff; }

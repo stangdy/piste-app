@@ -3,7 +3,7 @@ import type { ResortPack } from '../core/resort.ts'
 import type { Fix } from '../core/types.ts'
 import { byId } from './dom.ts'
 import type { Failure, Platform, Stop } from './platform/types.ts'
-import type { RealMap } from './views/real-map.ts'
+import type { Switcher } from './views/switcher.ts'
 
 const MESSAGES: Record<Failure, string> = {
   denied: 'Location is blocked. Allow it for this app in your phone’s settings.',
@@ -12,7 +12,7 @@ const MESSAGES: Record<Failure, string> = {
 }
 
 /** Shows the user's position, and keeps it centred while the button is on. */
-export function setUpPosition(platform: Platform, pack: ResortPack, map: () => RealMap) {
+export function setUpPosition(platform: Platform, pack: ResortPack, views: Switcher) {
   const button = byId('locate')
   const message = byId('message')
   let stop: Stop | null = null
@@ -26,13 +26,13 @@ export function setUpPosition(platform: Platform, pack: ResortPack, map: () => R
   const setFollowing = (on: boolean) => {
     following = on
     button.setAttribute('aria-pressed', String(on))
-    map().follow(on)
+    views.follow(on)
   }
 
   const onFix = (next: Fix) => {
     const first = fix === null
     fix = next
-    map().showPosition(next)
+    views.showPosition(next)
     if (insideBox(next, pack.bbox)) {
       say('')
       if (first && following) setFollowing(true)

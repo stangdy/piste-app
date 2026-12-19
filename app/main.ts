@@ -3,7 +3,9 @@ import { setUpOffline } from './offline.ts'
 import { createWebPlatform } from './platform/web.ts'
 import { setUpPosition } from './position.ts'
 import { loadResort } from './resorts.ts'
-import { createRealMap, type RealMap } from './views/real-map.ts'
+import { createPisteMap } from './views/piste-map.ts'
+import { baseLayer, createRealMap } from './views/real-map.ts'
+import { createSwitcher } from './views/switcher.ts'
 
 const platform = createWebPlatform()
 
@@ -18,26 +20,38 @@ byId('open-about').addEventListener('click', () => about.showModal())
 
 setUpOffline()
 
-const pack = await loadResort()
+const { pack, terrainUrl } = await loadResort()
 byId('credits').textContent = [...pack.attribution, ...pack.baseMaps.map((base) => base.attribution)].join('. ')
 
-let map: RealMap
-const position = { onUserMove: () => {} }
-map = createRealMap(byId('map'), pack, () => position.onUserMove())
-Object.assign(position, setUpPosition(platform, pack, () => map))
+const pisteMap = createPisteMap(byId('piste-map'), pack, terrainUrl)
+const realMap = createRealMap(byId('real-map'), pack)
+const views = createSwitcher(pisteMap, realMap, pack.bbox, () => position.onUserMove())
+const position = setUpPosition(platform, pack, views)
 
-const base = byId('base')
-let shown = 0
-const label = () => {
-  byId('map-credit').textContent = `${pack.attribution[0]} · ${pack.baseMaps[shown]!.attribution}`
-  const next = pack.baseMaps[(shown + 1) % pack.baseMaps.length]!
-  base.textContent = next.name
-  base.setAttribute('aria-label', `Show ${next.name} map`)
+let base = 0
+const nextBase = () => (base + 1) % pack.baseMaps.length
+
+function label() {
+  const onPisteMap = views.main === pisteMap
+  byId('switch').textContent = onPisteMap ? 'Real map' : 'Piste map'
+  byId('inset').setAttribute('aria-label', onPisteMap ? 'Swap to real map' : 'Swap to piste map')
+  const next = pack.baseMaps[nextBase()]!.name
+  byId('base').hidden = onPisteMap || pack.baseMaps.length < 2
+  byId('base').textContent = next
+  byId('base').setAttribute('aria-label', `Show ${next} map`)
+  const credits = onPisteMap ? pack.attribution : [pack.attribution[0], pack.baseMaps[base]!.attribution]
+  byId('map-credit').textContent = credits.join(' · ')
 }
-base.hidden = pack.baseMaps.length < 2
-base.addEventListener('click', () => {
-  shown = (shown + 1) % pack.baseMaps.length
-  map.showBase(pack.baseMaps[shown]!.id)
+
+for (const id of ['switch', 'inset']) {
+  byId(id).addEventListener('click', () => {
+    views.swap()
+    label()
+  })
+}
+byId('base').addEventListener('click', () => {
+  base = nextBase()
+  pack.baseMaps.forEach(({ id }, i) => realMap.showLayer(baseLayer(id), i === base))
   label()
 })
 label()

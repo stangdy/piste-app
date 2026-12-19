@@ -16,7 +16,8 @@
     "check": "npm run typecheck && npm test && npm run build && npm run test:e2e",
     "icons": "node scripts/make-icons.mjs",
     "fetch": "node pipeline/fetch.ts",
-    "pack": "node pipeline/build.ts"
+    "pack": "node pipeline/build.ts",
+    "terrain": "node pipeline/terrain.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",

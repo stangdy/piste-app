@@ -2,25 +2,11 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import type { ResortConfig } from '../core/resort.ts'
 import type { LatLon } from '../core/types.ts'
+import { post } from './http.ts'
+import { ignHeights } from './ign.ts'
 import { coordinateKey, positionOf, type OsmElement, type Source } from './source.ts'
 
 const OVERPASS = 'https://overpass-api.de/api/interpreter'
-const IGN = 'https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json'
-const IGN_BATCH = 1000
-
-async function post(url: string, init: RequestInit): Promise<any> {
-  for (let attempt = 1; ; attempt++) {
-    const response = await fetch(url, {
-      ...init,
-      method: 'POST',
-      headers: { 'user-agent': 'resort-data-pipeline/1.0', ...init.headers },
-      signal: AbortSignal.timeout(90_000),
-    })
-    if (response.ok) return response.json()
-    if (attempt === 4) throw new Error(`${url} answered ${response.status}: ${(await response.text()).slice(0, 300)}`)
-    await new Promise((resolve) => setTimeout(resolve, attempt * 5000))
-  }
-}
 
 async function fetchMap(config: ResortConfig) {
   const query = `[out:json][timeout:60][bbox:${config.bbox.join(',')}];
@@ -34,28 +20,8 @@ async function fetchMap(config: ResortConfig) {
 
 async function fetchHeights(points: LatLon[]): Promise<Record<string, number>> {
   const unique = [...new Map(points.map((p) => [coordinateKey(p), p])).entries()].sort(([a], [b]) => (a < b ? -1 : 1))
-  const heights: Record<string, number> = {}
-  for (let i = 0; i < unique.length; i += IGN_BATCH) {
-    const batch = unique.slice(i, i + IGN_BATCH)
-    const { elevations } = await post(IGN, {
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        lon: batch.map(([, p]) => p.lon).join('|'),
-        lat: batch.map(([, p]) => p.lat).join('|'),
-        resource: 'ign_rge_alti_wld',
-        delimiter: '|',
-        zonly: 'true',
-      }),
-    })
-    if (elevations.length !== batch.length) throw new Error(`asked for ${batch.length} heights, got ${elevations.length}`)
-    batch.forEach(([key], j) => {
-      const z = typeof elevations[j] === 'number' ? elevations[j] : elevations[j].z
-      // The service uses -99999 for places it has no data for.
-      if (typeof z !== 'number' || z < -1000) throw new Error(`no height for ${key}`)
-      heights[key] = Math.round(z * 10) / 10
-    })
-  }
-  return heights
+  const heights = await ignHeights(unique.map(([, p]) => p))
+  return Object.fromEntries(unique.map(([key], i) => [key, Math.round(heights[i]! * 10) / 10]))
 }
 
 const id = process.argv[2]

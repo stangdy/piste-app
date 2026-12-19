@@ -50,7 +50,10 @@ Phase 2 progress:
 - Done: the real map view (`app/views/real-map.ts`) with satellite and topo, runs, lifts, names, and a GPS dot that the map follows until dragged.
 - Base maps are IGN satellite and Plan IGN, not Esri and OpenTopoMap as in the brief: no key, and Licence Ouverte 2.0 (checked on data.gouv.fr), so keeping tiles for offline use is allowed with credit. They are listed per resort in `resort.json`. They cover France only.
 - Offline so far: the app, runs, lifts and any map tiles already viewed. Downloading the whole resort is still to do.
-- Next: the generated piste map, the switch between views with picture-in-picture, then "Download resort for offline".
+- Done: the generated piste map (`app/views/piste-map.ts`), the one-tap switch and the round inset (`app/views/switcher.ts`). Both maps run at once and share one interface, `MapView`, which the official map should also use.
+- `npm run terrain <resort>` draws the shaded background from IGN heights. Run `npm run pack <resort>` again afterwards.
+- Not done from the brief's switching section: the two-finger swipe and the Blend mode.
+- Next: "Download resort for offline", then the official map.
 
 Needed for Phase 2:
 - The prototype, `sainte-foy-piste-overlay.html`.
