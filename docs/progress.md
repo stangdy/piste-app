@@ -15,9 +15,9 @@ Checked:
 - iPhone 16 Pro simulator (iOS 18.5): added to the Home Screen, then opened from a cold start with the server shut down.
 
 Problems on this Mac:
-- The project is in `~/Documents`, which iCloud Drive syncs. With `node_modules` there, `vite build` hung on a file read. Builds were reliable in a copy outside iCloud. Move the project before running `npm install` here.
-- The disk is 99% full (about 3 GB free).
-- Playwright's WebKit crashes at launch, even on a blank page, on macOS 26.0.1. The `iphone` test project therefore fails here, and so does `npm run check`. Try again after a macOS update.
+- The project moved from `~/Documents/Piste Map App` to `~/Developer/piste-app` because iCloud Drive syncs Documents: builds hung, and iCloud later offloaded files that could not be read back. The old folder is a stale copy; do not work in it.
+- The disk is full (under 1 GB free). Free space before Phase 2.
+- Playwright's WebKit crashes at launch, even on a blank page, on macOS 26.0.1. The `iphone` test project therefore fails here, and so does `npm run check`. It has been uninstalled to save space; after a macOS update, run `npx playwright install webkit` and try again.
 
 Known and accepted:
 - `npm audit` reports 4 moderate issues from `minimatch`, used by `vite-plugin-pwa` at build time only. It is not in the app.
@@ -31,6 +31,7 @@ Next:
 - Step 6: deploy over https. Needs the hosting decision.
 - Step 7: flight-mode check on a real iPhone. Needs step 6.
 
+Deadline: the trip starts 2027-01-03. Phase 2 must be usable on the slopes by then.
+
 Needed for Phase 2:
-- Trip dates.
 - The prototype, `sainte-foy-piste-overlay.html`.
