@@ -77,6 +77,7 @@ export function buildPack(config: ResortConfig, source: Source): PackResult {
       bbox: config.bbox,
       mapDate: source.mapDate,
       attribution: ['© OpenStreetMap contributors (ODbL)', 'Heights © IGN'],
+      baseMaps: config.baseMaps,
       liftAliases: config.lifts,
       boundary,
       areas,

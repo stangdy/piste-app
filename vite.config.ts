@@ -1,6 +1,8 @@
 import { execFileSync } from 'node:child_process'
+import { globSync, readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import type { ResortConfig } from './core/resort.ts'
 import pkg from './package.json' with { type: 'json' }
 
 function commit(): string {
@@ -11,10 +13,20 @@ function commit(): string {
   }
 }
 
+/** Every server the resorts' base maps come from. */
+function tileHosts(): string[] {
+  const configs = globSync('resorts/*/resort.json').map((file): ResortConfig => JSON.parse(readFileSync(file, 'utf8')))
+  const hosts = configs.flatMap((config) => config.baseMaps.map((base) => new URL(base.tiles).host))
+  return [...new Set(hosts)].map((host) => host.replaceAll('.', '\\.'))
+}
+
 export default defineConfig({
   root: 'app',
   // Set when the app is served from a subfolder, as on GitHub Pages.
   base: process.env['BASE_PATH'] ?? '/',
+  // Resort packs live beside app/, outside Vite's root.
+  worker: { format: 'es' },
+  server: { fs: { allow: ['..'] } },
   build: { outDir: '../dist', emptyOutDir: true },
   define: { __APP_VERSION__: JSON.stringify(`${pkg.version} (${commit()})`) },
   plugins: [
@@ -23,7 +35,21 @@ export default defineConfig({
       registerType: 'prompt',
       injectRegister: false,
       workbox: {
-        globPatterns: ['**/*.{html,js,css,svg,png}'],
+        globPatterns: ['**/*.{html,js,css,svg,png,json}'],
+        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
+        // Keeps map tiles that have been looked at. Opening an area offline still
+        // needs the planned "Download resort" step.
+        runtimeCaching: [
+          {
+            urlPattern: new RegExp(`^https://(${tileHosts().join('|')})/`),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'map-tiles',
+              expiration: { maxEntries: 3000, maxAgeSeconds: 180 * 24 * 60 * 60 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+        ],
         cleanupOutdatedCaches: true,
       },
       manifest: {

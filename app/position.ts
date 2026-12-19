@@ -1,0 +1,74 @@
+import { distance, insideBox } from '../core/geo.ts'
+import type { ResortPack } from '../core/resort.ts'
+import type { Fix } from '../core/types.ts'
+import { byId } from './dom.ts'
+import type { Failure, Platform, Stop } from './platform/types.ts'
+import type { RealMap } from './views/real-map.ts'
+
+const MESSAGES: Record<Failure, string> = {
+  denied: 'Location is blocked. Allow it for this app in your phone’s settings.',
+  failed: 'Can’t find your position yet. Still trying.',
+  unsupported: 'This device can’t share its position.',
+}
+
+/** Shows the user's position, and keeps it centred while the button is on. */
+export function setUpPosition(platform: Platform, pack: ResortPack, map: () => RealMap) {
+  const button = byId('locate')
+  const message = byId('message')
+  let stop: Stop | null = null
+  let fix: Fix | null = null
+  let following = true
+
+  const say = (text: string) => {
+    message.textContent = text
+    message.hidden = text === ''
+  }
+  const setFollowing = (on: boolean) => {
+    following = on
+    button.setAttribute('aria-pressed', String(on))
+    map().follow(on)
+  }
+
+  const onFix = (next: Fix) => {
+    const first = fix === null
+    fix = next
+    map().showPosition(next)
+    if (insideBox(next, pack.bbox)) {
+      say('')
+      if (first && following) setFollowing(true)
+    } else {
+      // Keep the resort on screen instead of flying off to wherever they are.
+      const [south, west, north, east] = pack.bbox
+      const away = distance(next, { lat: (south + north) / 2, lon: (west + east) / 2 }) / 1000
+      say(`You’re ${Math.round(away)} km from ${pack.name}.`)
+      setFollowing(false)
+    }
+  }
+
+  const start = () => {
+    stop ??= platform.location.watch(onFix, (reason) => {
+      say(MESSAGES[reason])
+      if (reason !== 'failed') {
+        stop?.()
+        stop = null
+        setFollowing(false)
+      }
+    })
+  }
+
+  button.addEventListener('click', () => {
+    start()
+    if (!fix) following = true
+    else setFollowing(insideBox(fix, pack.bbox))
+  })
+  // GPS is the main drain on the battery, so it runs only while the app is on screen.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      stop?.()
+      stop = null
+    } else start()
+  })
+  start()
+
+  return { onUserMove: () => setFollowing(false) }
+}

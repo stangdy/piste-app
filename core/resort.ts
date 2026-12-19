@@ -1,6 +1,16 @@
 import type { Difficulty, Graph, Point } from './graph.ts'
 import type { LatLon } from './types.ts'
 
+/** A background map for the real map view. The first one listed is the default. */
+export interface BaseMap {
+  id: string
+  name: string
+  /** Tile address with {z}, {x} and {y}. */
+  tiles: string
+  maxZoom: number
+  attribution: string
+}
+
 /** resorts/<id>/resort.json: written by hand, one per resort. */
 export interface ResortConfig {
   id: string
@@ -19,6 +29,7 @@ export interface ResortConfig {
   liftHours: null
   /** Pages or files for the official map. */
   officialMapUrls: string[]
+  baseMaps: BaseMap[]
 }
 
 export interface Area {
@@ -41,6 +52,7 @@ export interface ResortPack {
   /** When the OpenStreetMap data was current. */
   mapDate: string
   attribution: string[]
+  baseMaps: BaseMap[]
   liftAliases: Record<string, string[]>
   boundary: LatLon[]
   areas: Area[]

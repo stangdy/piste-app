@@ -1,47 +1,123 @@
-import { expect } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { test } from './server'
 
-test('shows the app without overflowing the screen', async ({ page, app }, testInfo) => {
+// Part-way up the Arpettaz lift, and a place far from any resort.
+const ON_LIFT = { latitude: 45.57915, longitude: 6.9102, accuracy: 30 }
+const LONDON = { latitude: 51.5, longitude: -0.12, accuracy: 30 }
+
+const mapReady = (page: Page) => expect(page.locator('#map')).toHaveAttribute('data-ready', '', { timeout: 20_000 })
+const offlineReady = (page: Page) => expect(page.locator('#offline-ready')).toHaveText('Ready for offline use')
+
+/** Distance in pixels between the position dot and the middle of the screen. */
+async function dotOffset(page: Page): Promise<number> {
+  const box = (await page.getByRole('img', { name: 'Your position' }).boundingBox())!
+  const screen = page.viewportSize()!
+  return Math.hypot(box.x + box.width / 2 - screen.width / 2, box.y + box.height / 2 - screen.height / 2)
+}
+
+test('shows the map without errors or overflow', async ({ page, app }, testInfo) => {
   const problems: string[] = []
   page.on('pageerror', (error) => problems.push(error.message))
+  page.on('console', (message) => {
+    if (message.type() === 'error') problems.push(message.text())
+  })
   page.on('response', (response) => {
     if (!response.ok()) problems.push(`${response.status()} ${response.url()}`)
   })
 
   await page.goto(app.url)
+  await mapReady(page)
+  await expect(page.getByRole('button', { name: 'Show Topo map' })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+  await expect(page.locator('#map-credit')).toHaveText(/OpenStreetMap.*IGN/)
+  await page.locator('#update').evaluate((button) => button.removeAttribute('hidden'))
+  await page.screenshot({ path: testInfo.outputPath('map.png') })
+
+  await page.getByRole('button', { name: 'About this app' }).click()
   await expect(page.getByRole('heading', { name: 'Piste Map' })).toBeVisible()
   await expect(page.locator('#connection')).toHaveText('Online')
   await expect(page.locator('#version')).toContainText('Version 0.1.0')
-  await expect(page.locator('#offline-ready')).toHaveText('Ready for offline use')
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
-
-  await page.screenshot({ path: testInfo.outputPath('home.png') })
-  await page.locator('#update').evaluate((button) => button.removeAttribute('hidden'))
-  await page.screenshot({ path: testInfo.outputPath('update-ready.png') })
+  await expect(page.locator('#credits')).toContainText('OpenStreetMap')
+  await expect(page.locator('#credits')).toContainText('IGN')
+  await page.screenshot({ path: testInfo.outputPath('about.png') })
+  await page.getByRole('button', { name: 'Close' }).click()
   expect(problems).toEqual([])
+})
+
+test('switches between satellite and topo', async ({ page, app, tiles }) => {
+  await page.goto(app.url)
+  await mapReady(page)
+  expect(tiles.some((url) => url.includes('ORTHOPHOTOS'))).toBe(true)
+  expect(tiles.some((url) => url.includes('PLANIGN'))).toBe(false)
+
+  await page.getByRole('button', { name: 'Show Topo map' }).click()
+  await expect.poll(() => tiles.some((url) => url.includes('PLANIGN'))).toBe(true)
+  await expect(page.getByRole('button', { name: 'Show Satellite map' })).toBeVisible()
+})
+
+test.describe('position', () => {
+  test.use({ permissions: ['geolocation'], geolocation: ON_LIFT })
+
+  test('follows the skier until the map is dragged', async ({ page, context, app }, testInfo) => {
+    const locate = page.getByRole('button', { name: 'Follow my position' })
+    await page.goto(app.url)
+    await mapReady(page)
+    await expect(locate).toHaveAttribute('aria-pressed', 'true')
+    await expect.poll(() => dotOffset(page)).toBeLessThan(3)
+    await page.screenshot({ path: testInfo.outputPath('position.png') })
+
+    await context.setGeolocation({ ...ON_LIFT, longitude: ON_LIFT.longitude + 0.004 })
+    await page.waitForTimeout(800)
+    await expect.poll(() => dotOffset(page)).toBeLessThan(3)
+
+    const { width, height } = page.viewportSize()!
+    await page.mouse.move(width / 2, height / 2)
+    await page.mouse.down()
+    await page.mouse.move(width / 2 + 90, height / 2 + 60, { steps: 5 })
+    await page.mouse.up()
+    await expect(locate).toHaveAttribute('aria-pressed', 'false')
+    await expect.poll(() => dotOffset(page)).toBeGreaterThan(60)
+
+    await locate.click()
+    await expect(locate).toHaveAttribute('aria-pressed', 'true')
+    await expect.poll(() => dotOffset(page)).toBeLessThan(3)
+  })
+})
+
+test.describe('far from the resort', () => {
+  test.use({ permissions: ['geolocation'], geolocation: LONDON })
+
+  test('says how far away it is and stays on the resort', async ({ page, app }) => {
+    await page.goto(app.url)
+    await mapReady(page)
+    await expect(page.locator('#message')).toHaveText(/^You’re 8\d\d km from /)
+    await expect(page.getByRole('button', { name: 'Follow my position' })).toHaveAttribute('aria-pressed', 'false')
+  })
 })
 
 test.describe('installed app', () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'Playwright supports service workers only in Chromium')
 
   test('opens with no network after the first visit', async ({ page, context, app }) => {
+    const problems: string[] = []
     await page.goto(app.url)
-    await expect(page.locator('#offline-ready')).toHaveText('Ready for offline use')
+    await offlineReady(page)
     await page.close()
 
     await app.stop()
     await context.setOffline(true)
     const reopened = await context.newPage()
+    reopened.on('pageerror', (error) => problems.push(error.message))
     await reopened.goto(app.url)
-    await expect(reopened.locator('#connection')).toHaveText('Offline')
+    await mapReady(reopened)
+    await expect(reopened.locator('#offline-badge')).toBeVisible()
     await expect(reopened.locator('#version')).toContainText('Version 0.1.0')
-    await expect(reopened.locator('#offline-ready')).toHaveText('Ready for offline use')
-    await expect(reopened.getByRole('heading')).toHaveCSS('font-size', '40px')
+    expect(problems).toEqual([])
   })
 
   test('waits for a tap before installing an update', async ({ page, app }) => {
     await page.goto(app.url)
-    await expect(page.locator('#offline-ready')).toHaveText('Ready for offline use')
+    await offlineReady(page)
     await expect(page.locator('#update')).toBeHidden()
 
     app.release()
@@ -58,7 +134,7 @@ test.describe('installed app', () => {
 
   test('meets the browser’s install requirements', async ({ page, context, app }) => {
     await page.goto(app.url)
-    await expect(page.locator('#offline-ready')).toHaveText('Ready for offline use')
+    await offlineReady(page)
     const devtools = await context.newCDPSession(page)
     const { errors } = await devtools.send('Page.getAppManifest')
     expect(errors).toEqual([])

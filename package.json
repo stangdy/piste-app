@@ -20,11 +20,15 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
+    "@types/geojson": "^7946.0.16",
     "@types/node": "^26.6.12",
     "typescript": "^7.1.2",
     "vite": "^8.4.4",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2",
     "workbox-window": "^7.4.1"
+  },
+  "dependencies": {
+    "maplibre-gl": "^6.23.0"
   }
 }

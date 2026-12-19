@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { distance, insidePolygon, nearestOnPath } from '../../core/geo'
+import { circle, destination, distance, insideBox, insidePolygon, nearestOnPath } from '../../core/geo'
 
 const square = [{ lat: 0, lon: 0 }, { lat: 0, lon: 1 }, { lat: 1, lon: 1 }, { lat: 1, lon: 0 }, { lat: 0, lon: 0 }]
 
@@ -21,4 +21,17 @@ it('finds the nearest point on a path', () => {
 it('tells inside from outside', () => {
   expect(insidePolygon({ lat: 0.5, lon: 0.5 }, square)).toBe(true)
   expect(insidePolygon({ lat: 1.5, lon: 0.5 }, square)).toBe(false)
+})
+
+it('draws a closed circle of the right size', () => {
+  const centre = { lat: 45.58, lon: 6.89 }
+  const ring = circle(centre, 50)
+  expect(ring.at(-1)).toEqual(ring[0])
+  for (const p of ring) expect(distance(centre, p)).toBeCloseTo(50, 1)
+  expect(destination(centre, 50, 90).lon).toBeGreaterThan(centre.lon)
+})
+
+it('tells whether a point is in a box', () => {
+  expect(insideBox({ lat: 1, lon: 1 }, [0, 0, 2, 2])).toBe(true)
+  expect(insideBox({ lat: 1, lon: 3 }, [0, 0, 2, 2])).toBe(false)
 })
