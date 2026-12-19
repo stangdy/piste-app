@@ -1,4 +1,5 @@
 import type { Trace } from './drawn-map.ts'
+import type { Fingerprint } from './fingerprint.ts'
 import type { Difficulty, Graph, Point } from './graph.ts'
 import type { LatLon } from './types.ts'
 
@@ -49,8 +50,11 @@ export interface Place {
 /** The resort's own piste map. The image is never shipped: each phone fetches it from the resort. */
 export interface OfficialMap {
   url: string
-  /** The traces fit only this exact file. */
-  sha256: string
+  /** Change this whenever the drawing or its address does, so phones fetch it again. */
+  version: string
+  /** How the drawing looks. The traces fit only this one, at any size. */
+  fingerprint: Fingerprint
+  /** Size the traces are measured in, which need not be the size of the file. */
   width: number
   height: number
   credit: string

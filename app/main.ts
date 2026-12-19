@@ -86,7 +86,7 @@ async function togglePiste() {
   } else {
     notice(
       result.reason === 'changed'
-        ? 'The resort has a new piste map. This app needs an update to use it.'
+        ? 'The resort has changed its piste map, and this app doesn’t know the new one yet. Use the app map for now.'
         : 'Couldn’t get the resort’s piste map. Check your signal and try again.',
     )
   }

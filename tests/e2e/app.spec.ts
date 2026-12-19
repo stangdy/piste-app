@@ -218,6 +218,14 @@ test.describe('official map', () => {
     await rm(profile, { recursive: true, force: true })
   })
 
+  test('accepts the smaller copy that phones are sent', async ({ page, app, resortImage }) => {
+    resortImage.small = true
+    await page.goto(app.url)
+    await mapReady(page)
+    await base(page).click()
+    await expect(base(page)).toHaveText('App map')
+  })
+
   test('explains when it can’t be fetched or has changed', async ({ page, app, resortImage }) => {
     await page.goto(app.url)
     await mapReady(page)
@@ -229,7 +237,7 @@ test.describe('official map', () => {
     resortImage.available = true
     resortImage.changed = true
     await base(page).click()
-    await expect(page.locator('#notice')).toHaveText(/new piste map/)
+    await expect(page.locator('#notice')).toHaveText(/changed its piste map/)
     await expect(page.locator('#piste-map')).toBeVisible()
   })
 })
