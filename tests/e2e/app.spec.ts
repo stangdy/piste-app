@@ -156,7 +156,13 @@ test.describe('far from the resort', () => {
 })
 
 test.describe('official map', () => {
-  test.use({ permissions: ['geolocation'], geolocation: ON_LIFT })
+  test.use({
+    permissions: ['geolocation'],
+    geolocation: ON_LIFT,
+    // These tests use a stand-in drawing with its own hash. Playwright cannot put that in
+    // WebKit's offline copy of the pack, so there the service worker stays out of the way.
+    serviceWorkers: async ({ browserName }, use) => use(browserName === 'webkit' ? 'block' : 'allow'),
+  })
   const RESORT = '#official-map'
   const base = (page: Page) => page.locator('#base')
 
