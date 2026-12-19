@@ -60,7 +60,8 @@ Phase 2 progress:
 - Measured fit: lines that cross agree within 12 image pixels (median 2); with a 10 m GPS error the dot is a median 2 px and 95% within 6 px of the right spot (0.39 px per metre). Off-piste positions are estimates, about 10 px out near known lines and more further away.
 - Not on the drawing: Natur' Découverte Grand Bois. Drawn but not in OSM: the lower part of Le Toboggan and the top of La Savonnette.
 - If the resort replaces its map, the app says it needs an update: redo `official-map.json` and the hash.
-- Next: put the app online and test on a real iPhone.
+- Hosting: Cloudflare Workers Builds (free plan), set up in `wrangler.jsonc`. Build command `npm run build`, deploy command `npx wrangler deploy`, production branch `live`, preview builds off. Publishing means moving `live` to a tested `main`, and only when Andy says so. Andy has an account; the repo is not connected yet.
+- Next: connect Cloudflare, publish, and test on a real iPhone.
 
 Needed for Phase 2:
 - The prototype, `sainte-foy-piste-overlay.html`.
