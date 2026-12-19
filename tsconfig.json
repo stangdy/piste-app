@@ -1,6 +1,6 @@
 {
-  // Tests and build config. core/ and app/ have their own stricter configs.
+  // Tests, pipeline and build config. core/ and app/ have their own stricter configs.
   "extends": "./tsconfig.base.json",
-  "compilerOptions": { "lib": ["ES2023", "DOM", "DOM.Iterable"], "types": ["node"] },
-  "include": ["*.config.ts", "tests/**/*.ts"]
+  "compilerOptions": { "lib": ["ES2023", "DOM", "DOM.Iterable"], "types": ["node"], "erasableSyntaxOnly": true },
+  "include": ["*.config.ts", "tests/**/*.ts", "pipeline/**/*.ts"]
 }

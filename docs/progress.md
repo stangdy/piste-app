@@ -38,8 +38,15 @@ OpenStreetMap check for Phase 2 (2026-12-19, Overpass, bbox 45.54,6.85,45.62,6.9
 - Inside it: 4 chairlifts (Grand Plan, Arpettaz, Aiguille, Marquise), 2 carpets (Marmottes, Galopins), 57 run lines and 23 run areas.
 - All lifts and runs form one connected network with a 40 m join distance, and every lift end touches a run.
 - Run ends that do not meet anything: Retour Bataillettaz (135 m away) and Plan Bois (52 m). Check these against the piste map.
-- Col de l'Aiguille is 2,552 m in OSM; the brief says the ski area reaches roughly 2,620 m. Take elevations from a terrain source.
+- Heights come from IGN (France). The Aiguille lift tops out at 2,622 m, which agrees with the brief. The 2,552 m in OSM is the nearby col.
 - Lift ride times are tagged (`aerialway:duration`), which helps routing later.
+
+Phase 2 progress:
+- Started before Phase 1 was fully closed, agreed with Andy because of the trip date. Still open from Phase 1: hosting and the flight-mode check on a real iPhone.
+- Done: `pipeline/` downloads a resort (`npm run fetch sainte-foy`) and builds its pack (`npm run pack sainte-foy`). The build fails if a lift is missing or a lift cannot be reached from another.
+- `resorts/sainte-foy/source.json` is the downloaded data; `pack.json` is generated from it. Never edit either by hand.
+- Run times are estimates from rough speeds in `core/graph.ts`. Lift hours and the official map address are still unknown in `resort.json`.
+- Next: the real map view, then the generated piste map, the GPS dot and the switch between views.
 
 Needed for Phase 2:
 - The prototype, `sainte-foy-piste-overlay.html`.

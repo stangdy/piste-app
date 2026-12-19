@@ -1,0 +1,63 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { reachable, type Difficulty, type Edge } from '../../core/graph'
+import type { ResortPack } from '../../core/resort'
+import { buildPack, serialise } from '../../pipeline/pack'
+
+const read = (name: string) => readFileSync(`resorts/sainte-foy/${name}`, 'utf8')
+const pack: ResortPack = JSON.parse(read('pack.json'))
+const { graph } = pack
+
+function lift(name: string): Edge {
+  const found = graph.edges.filter((edge) => edge.kind === 'lift' && edge.name === name)
+  expect(found).toHaveLength(1)
+  return found[0]!
+}
+/**
+ * Lifts and links are always allowed; runs only in the given colours.
+ * Runs without a colour are the short level connections between lifts and runs.
+ */
+const only = (...allowed: Difficulty[]) => (edge: Edge) => !edge.difficulty || allowed.includes(edge.difficulty)
+
+it('matches its source data', () => {
+  const { pack: rebuilt, problems } = buildPack(JSON.parse(read('resort.json')), JSON.parse(read('source.json')))
+  expect(problems).toEqual([])
+  expect(serialise(rebuilt) === read('pack.json'), 'run: npm run pack sainte-foy').toBe(true)
+})
+
+it('has a colour for every run except level connections', () => {
+  const ungraded = graph.edges.filter((edge) => edge.kind === 'run' && !edge.difficulty)
+  expect(ungraded.every((edge) => Math.abs(edge.rise) < 15)).toBe(true)
+})
+
+it('leaves out the neighbouring resorts', () => {
+  const names = graph.edges.map((edge) => edge.name)
+  expect(names).not.toContain('Petit Bois')
+  expect(names).not.toContain('Villaroger')
+  expect(names).not.toContain('Aiguille Rouge')
+})
+
+it('has believable lift heights', () => {
+  expect(lift('Grand Plan').path[0]!.ele).toBeGreaterThan(1500)
+  expect(lift('Grand Plan').path[0]!.ele).toBeLessThan(1560)
+  expect(lift('Aiguille').path.at(-1)!.ele).toBeGreaterThan(2600)
+  expect(lift('Aiguille').path.at(-1)!.ele).toBeLessThan(2640)
+})
+
+describe('getting around', () => {
+  const village = lift('Grand Plan').from
+  const summit = lift('Aiguille').to
+
+  it('goes from the village to the top of Aiguille without a black run', () => {
+    expect(reachable(graph, village, only('novice', 'easy', 'intermediate')).has(summit)).toBe(true)
+  })
+
+  it('comes back down from the top of Aiguille on blue and red runs, without riding a lift', () => {
+    const colours = only('easy', 'intermediate')
+    expect(reachable(graph, summit, (edge) => edge.kind !== 'lift' && colours(edge)).has(village)).toBe(true)
+  })
+
+  it('cannot go up without a lift', () => {
+    expect(reachable(graph, village, (edge) => edge.kind !== 'lift').has(lift('Grand Plan').to)).toBe(false)
+  })
+})

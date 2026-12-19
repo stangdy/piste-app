@@ -1,0 +1,57 @@
+import type { LatLon } from './types.ts'
+
+const EARTH_RADIUS = 6_371_000
+const RAD = Math.PI / 180
+
+/** Metres between two points. */
+export function distance(a: LatLon, b: LatLon): number {
+  const h =
+    Math.sin(((b.lat - a.lat) * RAD) / 2) ** 2 +
+    Math.cos(a.lat * RAD) * Math.cos(b.lat * RAD) * Math.sin(((b.lon - a.lon) * RAD) / 2) ** 2
+  return 2 * EARTH_RADIUS * Math.asin(Math.sqrt(h))
+}
+
+export function pathLength(path: readonly LatLon[]): number {
+  let total = 0
+  for (let i = 1; i < path.length; i++) total += distance(path[i - 1]!, path[i]!)
+  return total
+}
+
+export interface PathPoint {
+  point: LatLon
+  /** Metres from the query point. */
+  distance: number
+  /** Index of the segment's first vertex, and how far along it (0 to 1). */
+  segment: number
+  t: number
+}
+
+/** Closest point on a path. Flat-earth maths, accurate to well under 1% at resort scale. */
+export function nearestOnPath(p: LatLon, path: readonly LatLon[]): PathPoint | null {
+  const kx = Math.cos(p.lat * RAD)
+  let best: PathPoint | null = null
+  for (let i = 0; i < path.length - 1; i++) {
+    const a = path[i]!
+    const b = path[i + 1]!
+    const [ax, ay] = [(a.lon - p.lon) * kx, a.lat - p.lat]
+    const [dx, dy] = [(b.lon - a.lon) * kx, b.lat - a.lat]
+    const size = dx * dx + dy * dy
+    const t = size === 0 ? 0 : Math.min(1, Math.max(0, -(ax * dx + ay * dy) / size))
+    const point = { lat: a.lat + (b.lat - a.lat) * t, lon: a.lon + (b.lon - a.lon) * t }
+    const d = distance(p, point)
+    if (!best || d < best.distance) best = { point, distance: d, segment: i, t }
+  }
+  return best
+}
+
+export function insidePolygon(p: LatLon, ring: readonly LatLon[]): boolean {
+  let inside = false
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i]!
+    const b = ring[j]!
+    if (a.lat > p.lat !== b.lat > p.lat) {
+      if (p.lon < ((b.lon - a.lon) * (p.lat - a.lat)) / (b.lat - a.lat) + a.lon) inside = !inside
+    }
+  }
+  return inside
+}

@@ -1,0 +1,49 @@
+import type { Difficulty, Graph, Point } from './graph.ts'
+import type { LatLon } from './types.ts'
+
+/** resorts/<id>/resort.json: written by hand, one per resort. */
+export interface ResortConfig {
+  id: string
+  name: string
+  /** South, west, north, east. Everything fetched lies inside it. */
+  bbox: [number, number, number, number]
+  /** OSM way outlining the ski area, which keeps out neighbouring resorts. */
+  boundaryWay: number
+  /** Where height data comes from. 'ign' covers France. */
+  elevation: 'ign'
+  /** Ends further than this from any line are reported, not joined. Metres. */
+  joinDistance: number
+  /** Lift names as mapped, with other names used for them. The build fails if one is missing. */
+  lifts: Record<string, string[]>
+  /** Opening hours per lift and season. Null until confirmed with the resort. */
+  liftHours: null
+  /** Pages or files for the official map. */
+  officialMapUrls: string[]
+}
+
+export interface Area {
+  name: string | null
+  difficulty: Difficulty | null
+  ring: LatLon[]
+}
+
+export interface Place {
+  kind: 'restaurant' | 'peak' | 'col' | 'parking' | 'settlement'
+  name: string
+  at: Point
+}
+
+/** resorts/<id>/pack.json: generated, and everything the app knows about a resort. */
+export interface ResortPack {
+  id: string
+  name: string
+  bbox: ResortConfig['bbox']
+  /** When the OpenStreetMap data was current. */
+  mapDate: string
+  attribution: string[]
+  liftAliases: Record<string, string[]>
+  boundary: LatLon[]
+  areas: Area[]
+  places: Place[]
+  graph: Graph
+}
