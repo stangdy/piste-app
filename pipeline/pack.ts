@@ -29,18 +29,19 @@ export function buildPack(config: ResortConfig, source: Source): PackResult {
     return { lat: p.lat, lon: p.lon, ele }
   }
 
+  const belongs = resortLines(source.elements, boundary)
   const lines: Line[] = []
   const areas: Area[] = []
   for (const e of source.elements) {
     const tags = e.tags ?? {}
     if (e.type !== 'way' || !e.geometry || !e.nodes) continue
-    if (!insidePolygon(e.geometry[e.geometry.length >> 1]!, boundary)) continue
+    if (!belongs.has(e.id)) continue
 
     const isLift = LIFT_TYPES.has(tags['aerialway'] ?? '')
     const pisteType = tags['piste:type']
     if (!isLift && pisteType !== 'downhill' && pisteType !== 'connection') continue
 
-    const name = tags['piste:name'] ?? tags['name'] ?? null
+    const name = nameOf(e)
     const difficulty = isLift ? null : (DIFFICULTIES[tags['piste:difficulty'] ?? ''] ?? null)
     if (tags['area'] === 'yes') {
       areas.push({ name, difficulty, ring: e.geometry })
@@ -76,6 +77,7 @@ export function buildPack(config: ResortConfig, source: Source): PackResult {
       bbox: config.bbox,
       mapDate: source.mapDate,
       attribution: ['© OpenStreetMap contributors (ODbL)', 'Heights © IGN'],
+      baseMaps: config.baseMaps,
       liftAliases: config.lifts,
       boundary,
       areas,
@@ -86,6 +88,30 @@ export function buildPack(config: ResortConfig, source: Source): PackResult {
     problems,
   }
 }
+
+/**
+ * Lifts and runs of this resort. Runs may stray over the boundary, so one that
+ * lies outside still counts if it continues a run of the same name from inside.
+ */
+function resortLines(elements: OsmElement[], boundary: LatLon[]): Set<number> {
+  const ways = elements.filter((e) => e.type === 'way' && e.geometry && e.nodes && (e.tags?.['piste:type'] || e.tags?.['aerialway']))
+  const inside = ways.filter((e) => insidePolygon(e.geometry![e.geometry!.length >> 1]!, boundary))
+  const belongs = new Set(inside.map((e) => e.id))
+  const queue = [...inside]
+  for (const known of queue) {
+    const name = nameOf(known)
+    if (!name) continue
+    const nodes = new Set(known.nodes)
+    for (const e of ways) {
+      if (belongs.has(e.id) || nameOf(e) !== name || !e.nodes!.some((node) => nodes.has(node))) continue
+      belongs.add(e.id)
+      queue.push(e)
+    }
+  }
+  return belongs
+}
+
+const nameOf = ({ tags = {} }: OsmElement) => tags['piste:name'] ?? tags['name'] ?? null
 
 function check(config: ResortConfig, lines: Line[], graph: ResortPack['graph']): string[] {
   const problems: string[] = []

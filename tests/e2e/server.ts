@@ -11,6 +11,7 @@ const TYPES: Record<string, string> = {
   '.css': 'text/css',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.json': 'application/json',
   '.webmanifest': 'application/manifest+json',
 }
 
@@ -54,7 +55,25 @@ async function startServer(): Promise<AppServer> {
   }
 }
 
-export const test = base.extend<{ app: AppServer }>({
+// A 1 by 1 grey PNG, so tests never depend on the real map servers.
+const TILE = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOYBgAAmACXII84hQAAAABJRU5ErkJggg==',
+  'base64',
+)
+
+export const test = base.extend<{ app: AppServer; tiles: string[] }>({
+  /** Addresses of every map tile asked for. */
+  tiles: [
+    async ({ context }, use) => {
+      const asked: string[] = []
+      await context.route('https://data.geopf.fr/**', (route) => {
+        asked.push(route.request().url())
+        return route.fulfill({ contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: TILE })
+      })
+      await use(asked)
+    },
+    { auto: true },
+  ],
   app: async ({}, use) => {
     const server = await startServer()
     await use(server)

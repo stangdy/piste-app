@@ -55,3 +55,23 @@ export function insidePolygon(p: LatLon, ring: readonly LatLon[]): boolean {
   }
   return inside
 }
+
+/** The point a given distance away, with bearings in degrees clockwise from north. */
+export function destination(from: LatLon, metres: number, bearing: number): LatLon {
+  const north = metres * Math.cos(bearing * RAD)
+  const east = metres * Math.sin(bearing * RAD)
+  return {
+    lat: from.lat + north / EARTH_RADIUS / RAD,
+    lon: from.lon + east / (EARTH_RADIUS * Math.cos(from.lat * RAD)) / RAD,
+  }
+}
+
+/** A closed ring of points around a centre. */
+export function circle(centre: LatLon, radius: number, steps = 64): LatLon[] {
+  return Array.from({ length: steps + 1 }, (_, i) => destination(centre, radius, ((i % steps) * 360) / steps))
+}
+
+/** Box is south, west, north, east. */
+export function insideBox(p: LatLon, [south, west, north, east]: readonly [number, number, number, number]): boolean {
+  return p.lat >= south && p.lat <= north && p.lon >= west && p.lon <= east
+}

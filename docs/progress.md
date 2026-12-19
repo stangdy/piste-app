@@ -28,7 +28,7 @@ Decisions:
 
 Next:
 - Step 5: CI runs on every pull request; merge the first one.
-- Step 6: deploy over https. Needs a host that works with a private repo.
+- Step 6: deploy over https. Needs a host that works with a private repo; Cloudflare Pages suggested, waiting for Andy's account.
 - Step 7: flight-mode check on a real iPhone. Needs step 6.
 
 Deadline: the trip starts 2027-01-03. Phase 2 must be usable on the slopes by then.
@@ -37,7 +37,8 @@ OpenStreetMap check for Phase 2 (2026-12-19, Overpass, bbox 45.54,6.85,45.62,6.9
 - Use the resort boundary, way 601128808, to select features. The bounding box alone also returns La Rosière and Les Arcs lifts and runs.
 - Inside it: 4 chairlifts (Grand Plan, Arpettaz, Aiguille, Marquise), 2 carpets (Marmottes, Galopins), 57 run lines and 23 run areas.
 - All lifts and runs form one connected network with a 40 m join distance, and every lift end touches a run.
-- Run ends that do not meet anything: Retour Bataillettaz (135 m away) and Plan Bois (52 m). Check these against the piste map.
+- Plan Bois and Natur'Renard join just outside the boundary; the pipeline now keeps runs that cross it.
+- Retour Bataillettaz is a real dead end. It serves the Bataillettaz chalets, at 1,508 m beside Route de la Guersa, about 350 m in a straight line from the Grand Plan lift. No source found says how to get back; walking by road is an assumption.
 - Heights come from IGN (France). The Aiguille lift tops out at 2,622 m, which agrees with the brief. The 2,552 m in OSM is the nearby col.
 - Lift ride times are tagged (`aerialway:duration`), which helps routing later.
 
@@ -46,7 +47,10 @@ Phase 2 progress:
 - Done: `pipeline/` downloads a resort (`npm run fetch sainte-foy`) and builds its pack (`npm run pack sainte-foy`). The build fails if a lift is missing or a lift cannot be reached from another.
 - `resorts/sainte-foy/source.json` is the downloaded data; `pack.json` is generated from it. Never edit either by hand.
 - Run times are estimates from rough speeds in `core/graph.ts`. Lift hours and the official map address are still unknown in `resort.json`.
-- Next: the real map view, then the generated piste map, the GPS dot and the switch between views.
+- Done: the real map view (`app/views/real-map.ts`) with satellite and topo, runs, lifts, names, and a GPS dot that the map follows until dragged.
+- Base maps are IGN satellite and Plan IGN, not Esri and OpenTopoMap as in the brief: no key, and Licence Ouverte 2.0 (checked on data.gouv.fr), so keeping tiles for offline use is allowed with credit. They are listed per resort in `resort.json`. They cover France only.
+- Offline so far: the app, runs, lifts and any map tiles already viewed. Downloading the whole resort is still to do.
+- Next: the generated piste map, the switch between views with picture-in-picture, then "Download resort for offline".
 
 Needed for Phase 2:
 - The prototype, `sainte-foy-piste-overlay.html`.

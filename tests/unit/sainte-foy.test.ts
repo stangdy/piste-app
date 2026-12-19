@@ -44,6 +44,12 @@ it('has believable lift heights', () => {
   expect(lift('Aiguille').path.at(-1)!.ele).toBeLessThan(2640)
 })
 
+it('keeps runs that cross the resort boundary in one piece', () => {
+  const planBois = graph.edges.find((edge) => edge.name === 'Plan Bois')!
+  const home = reachable(graph, planBois.from, (edge) => edge.name === 'Plan Bois' || edge.kind === 'link')
+  expect(home.has(lift('Grand Plan').from) || [...home].some((node) => graph.nodes[node]!.ele < 1530)).toBe(true)
+})
+
 describe('getting around', () => {
   const village = lift('Grand Plan').from
   const summit = lift('Aiguille').to

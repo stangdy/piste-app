@@ -10,13 +10,34 @@
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
-    <main>
+    <div id="map" role="region" aria-label="Map"></div>
+
+    <div id="top">
+      <p id="offline-badge" class="note" hidden>Offline</p>
+      <p id="message" class="note" role="status" hidden></p>
+    </div>
+
+    <button id="open-about" class="round" type="button" aria-label="About this app">i</button>
+
+    <div id="controls">
+      <button id="update" type="button" hidden>Update ready: tap to install</button>
+      <div class="row">
+        <button id="base" type="button"></button>
+        <button id="locate" class="round" type="button" aria-label="Follow my position" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 20 21 12 17 4 21z" /></svg>
+        </button>
+      </div>
+      <p id="map-credit"></p>
+    </div>
+
+    <dialog id="about">
       <h1>Piste Map</h1>
-      <p id="connection" class="status" role="status"></p>
-      <p id="offline-ready" class="status" role="status">Preparing for offline use…</p>
+      <p id="connection" class="status"></p>
+      <p id="offline-ready" class="status">Preparing for offline use…</p>
       <p id="version"></p>
-    </main>
-    <button id="update" type="button" hidden>Update ready: tap to install</button>
+      <p id="credits"></p>
+      <form method="dialog"><button type="submit">Close</button></form>
+    </dialog>
     <script type="module" src="/main.ts"></script>
   </body>
 </html>
