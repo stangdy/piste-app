@@ -33,5 +33,13 @@ Next:
 
 Deadline: the trip starts 2027-01-03. Phase 2 must be usable on the slopes by then.
 
+OpenStreetMap check for Phase 2 (2026-12-19, Overpass, bbox 45.54,6.85,45.62,6.98):
+- Use the resort boundary, way 601128808, to select features. The bounding box alone also returns La Rosière and Les Arcs lifts and runs.
+- Inside it: 4 chairlifts (Grand Plan, Arpettaz, Aiguille, Marquise), 2 carpets (Marmottes, Galopins), 57 run lines and 23 run areas.
+- All lifts and runs form one connected network with a 40 m join distance, and every lift end touches a run.
+- Run ends that do not meet anything: Retour Bataillettaz (135 m away) and Plan Bois (52 m). Check these against the piste map.
+- Col de l'Aiguille is 2,552 m in OSM; the brief says the ski area reaches roughly 2,620 m. Take elevations from a terrain source.
+- Lift ride times are tagged (`aerialway:duration`), which helps routing later.
+
 Needed for Phase 2:
 - The prototype, `sainte-foy-piste-overlay.html`.
