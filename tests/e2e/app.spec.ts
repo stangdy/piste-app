@@ -1,5 +1,6 @@
+import { rm } from 'node:fs/promises'
 import { expect, type Page } from '@playwright/test'
-import { test } from './server'
+import { standInForResort, standInForTiles, test } from './server'
 
 // Part-way up the Arpettaz lift, and a place far from any resort.
 const ON_LIFT = { latitude: 45.57915, longitude: 6.9102, accuracy: 30 }
@@ -152,6 +153,84 @@ test.describe('far from the resort', () => {
     await mapReady(page)
     await expect(page.locator('#message')).toHaveText(/^You’re 8\d\d km from /)
     await expect(page.getByRole('button', { name: 'Follow my position' })).toHaveAttribute('aria-pressed', 'false')
+  })
+})
+
+test.describe('official map', () => {
+  test.use({
+    permissions: ['geolocation'],
+    geolocation: ON_LIFT,
+  })
+  const RESORT = '#official-map'
+  const base = (page: Page) => page.locator('#base')
+
+  test('is fetched from the resort and keeps the area on screen', async ({ page, app, resortImage }, testInfo) => {
+    await page.goto(app.url)
+    await mapReady(page)
+    await base(page).click()
+    await expect(page.locator(RESORT)).toHaveAttribute('data-ready', '')
+    await expect(base(page)).toHaveText('App map')
+    await expect(page.locator('#map-credit')).toContainText('Official map')
+    await expect(page.locator('#notice')).toBeHidden()
+    const stored = () => page.evaluate(async () => (await (await caches.open('files')).keys()).length)
+    expect(await stored()).toBe(1)
+    await expect.poll(() => dotOffset(page, RESORT)).toBeLessThan(3)
+    await page.screenshot({ path: testInfo.outputPath('official-map.png') })
+
+    // There and back, after moving the view.
+    await drag(page, 70, -50)
+    const before = await dotFromCentre(page, RESORT)
+    await page.locator('#switch').click()
+    expect(await dotOffset(page, RESORT)).toBeLessThan(3)
+    await page.locator('#switch').click()
+    const after = await dotFromCentre(page, RESORT)
+    expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThan(5)
+
+    await base(page).click()
+    await expect(base(page)).toHaveText('Resort map')
+    await expect(page.locator('#piste-map')).toBeVisible()
+    expect(resortImage.asked).toBe(1)
+  })
+
+  test('is still there after closing the browser, with the resort unreachable', async ({ playwright, browserName, app }, testInfo) => {
+    // An ordinary profile on disk: the private ones tests normally use may forget saved files.
+    const profile = testInfo.outputPath('profile')
+    const { defaultBrowserType: _, ...device } = testInfo.project.use as Record<string, unknown>
+    const open = async () => {
+      const context = await playwright[browserName].launchPersistentContext(profile, { ...device, serviceWorkers: 'block' })
+      await standInForTiles(context)
+      return { context, resort: await standInForResort(context), page: await context.newPage() }
+    }
+    const first = await open()
+    await first.page.goto(app.url)
+    await base(first.page).click()
+    await expect(base(first.page)).toHaveText('App map', { timeout: 20_000 })
+    await expect(first.page.locator('#notice')).toBeHidden()
+    await first.context.close()
+
+    const second = await open()
+    second.resort.available = false
+    await second.page.goto(app.url)
+    await expect(base(second.page)).toHaveText('App map', { timeout: 20_000 })
+    await expect(second.page.locator(RESORT)).toHaveAttribute('data-ready', '', { timeout: 20_000 })
+    expect(second.resort.asked).toBe(0)
+    await second.context.close()
+    await rm(profile, { recursive: true, force: true })
+  })
+
+  test('explains when it can’t be fetched or has changed', async ({ page, app, resortImage }) => {
+    await page.goto(app.url)
+    await mapReady(page)
+    resortImage.available = false
+    await base(page).click()
+    await expect(page.locator('#notice')).toHaveText(/^Couldn’t get/)
+    await expect(base(page)).toHaveText('Resort map')
+
+    resortImage.available = true
+    resortImage.changed = true
+    await base(page).click()
+    await expect(page.locator('#notice')).toHaveText(/new piste map/)
+    await expect(page.locator('#piste-map')).toBeVisible()
   })
 })
 

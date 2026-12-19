@@ -1,6 +1,7 @@
 // Builds a resort's pack from its downloaded data: node pipeline/build.ts <resort id>
 import { readFile, writeFile } from 'node:fs/promises'
 import type { Box, ResortConfig } from '../core/resort.ts'
+import type { OfficialMatch } from './official.ts'
 import { buildPack, serialise } from './pack.ts'
 
 const id = process.argv[2]
@@ -11,7 +12,11 @@ const read = async (name: string) => JSON.parse(await readFile(new URL(name, dir
 const config: ResortConfig = await read('resort.json')
 // A new resort has no terrain yet; until it does, the pack uses the whole area.
 const terrain: Box = await read('terrain.json').then((file) => file.bounds, () => config.bbox)
-const { pack, warnings, problems } = buildPack(config, await read('source.json'), terrain)
+const official: OfficialMatch | null = await read('official-map.json').catch((error) => {
+  if (error.code === 'ENOENT') return null
+  throw error
+})
+const { pack, warnings, problems } = buildPack(config, await read('source.json'), terrain, official)
 for (const warning of warnings) console.log(`warning: ${warning}`)
 for (const problem of problems) console.error(`PROBLEM: ${problem}`)
 if (problems.length > 0) {

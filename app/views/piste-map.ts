@@ -1,6 +1,6 @@
 import type { ResortPack } from '../../core/resort.ts'
 import { ACCURACY_LAYER, byZoom, FONT, LIFT_COLOUR, resortSources, RUN_COLOUR } from './layers.ts'
-import { createMapView, type MapView } from './map-view.ts'
+import { createScaleView, type MapView } from './map-view.ts'
 
 const BLACK = '#111'
 
@@ -8,7 +8,7 @@ const BLACK = '#111'
 export function createPisteMap(container: HTMLElement, pack: ResortPack, terrainUrl: string): MapView {
   const [south, west, north, east] = pack.terrain
   const round = { 'line-cap': 'round', 'line-join': 'round' } as const
-  return createMapView(container, pack, {
+  return createScaleView(container, pack, {
     version: 8,
     sources: {
       terrain: {

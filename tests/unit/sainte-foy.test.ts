@@ -20,7 +20,7 @@ function lift(name: string): Edge {
 const only = (...allowed: Difficulty[]) => (edge: Edge) => !edge.difficulty || allowed.includes(edge.difficulty)
 
 it('matches its source data', () => {
-  const { pack: rebuilt, problems } = buildPack(JSON.parse(read('resort.json')), JSON.parse(read('source.json')), JSON.parse(read('terrain.json')).bounds)
+  const { pack: rebuilt, problems } = buildPack(JSON.parse(read('resort.json')), JSON.parse(read('source.json')), JSON.parse(read('terrain.json')).bounds, JSON.parse(read('official-map.json')))
   expect(problems).toEqual([])
   expect(serialise(rebuilt) === read('pack.json'), 'run: npm run pack sainte-foy').toBe(true)
 })

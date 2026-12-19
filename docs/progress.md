@@ -54,8 +54,14 @@ Phase 2 progress:
 - Not done from the brief's switching section: the two-finger swipe and the Blend mode.
 - Done: saving the maps for offline use (`app/download.ts`). 2,242 tiles, 49.7 MB, for satellite and topo together; 46 s on the Mac's connection. They go in the `offline-maps` cache, which never expires; viewed tiles stay in `map-tiles`. The button returns if the device ever clears them.
 - On iPhone, a Home Screen app has its own storage, so maps must be saved from the installed app, not from Safari. Not yet checked on a real phone.
-- Official map: the lift operator publishes it at the address in `resort.json` (1600 by 1239 JPEG, linked from saintefoy-ski.com/plan-domaine, server date 2026-12-07, image edited 2022). SHA-256 `8c4f4881e77953711b82f9ed6aaf0adffc3ad4dcb11f8becfe9a640cd3484a20`. Its server sends `access-control-allow-origin: *`, so the app can fetch it straight onto the device. A copy is in `resorts/sainte-foy/private/`, never in git.
-- Next: the official map as a third view, with the position placed on it.
+- Official map: the lift operator publishes it at the address in `official-map.json` (1600 by 1239 JPEG, linked from saintefoy-ski.com/plan-domaine, server date 2026-12-07, image edited 2022). SHA-256 `8c4f4881e77953711b82f9ed6aaf0adffc3ad4dcb11f8becfe9a640cd3484a20`. Its server sends `access-control-allow-origin: *`, so the app can fetch it straight onto the device. A copy is in `resorts/sainte-foy/private/`, never in git.
+- Done: the official map (`app/views/official-map.ts`). "Resort map" on the piste side fetches it from the resort, checks its SHA-256 and keeps it on the device; after that the app opens on it. The image is never in git or the build.
+- `resorts/sainte-foy/official-map.json` matches 108 run and lift sections to the drawing by hand, keyed by OSM way id and end points. `npm run pack` turns it into paired points (`pipeline/official.ts`) and fails if a matched run has moved by 15 m or more. `core/drawn-map.ts` places positions on it.
+- Measured fit: lines that cross agree within 12 image pixels (median 2); with a 10 m GPS error the dot is a median 2 px and 95% within 6 px of the right spot (0.39 px per metre). Off-piste positions are estimates, about 10 px out near known lines and more further away.
+- Not on the drawing: Natur' Découverte Grand Bois. Drawn but not in OSM: the lower part of Le Toboggan and the top of La Savonnette.
+- If the resort replaces its map, the app says it needs an update: redo `official-map.json` and the hash.
+- Hosting: Cloudflare Workers Builds (free plan), set up in `wrangler.jsonc`. Build command `npm run build`, deploy command `npx wrangler deploy`, production branch `live`, preview builds off. Publishing means moving `live` to a tested `main`, and only when Andy says so. Andy has an account; the repo is not connected yet.
+- Next: connect Cloudflare, publish, and test on a real iPhone.
 
 Needed for Phase 2:
 - The prototype, `sainte-foy-piste-overlay.html`.

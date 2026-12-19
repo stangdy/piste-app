@@ -1,10 +1,12 @@
 import { byId } from './dom.ts'
 import { resortTiles, setUpDownload } from './download.ts'
+import { createOfficialStore } from './official.ts'
 import { setUpOffline } from './offline.ts'
 import { createWebPlatform } from './platform/web.ts'
 import { setUpPosition } from './position.ts'
 import { loadResort } from './resorts.ts'
-import { surroundings } from './views/map-view.ts'
+import { surroundings, type MapView } from './views/map-view.ts'
+import { createOfficialMap } from './views/official-map.ts'
 import { createPisteMap } from './views/piste-map.ts'
 import { baseLayer, createRealMap } from './views/real-map.ts'
 import { createSwitcher } from './views/switcher.ts'
@@ -23,7 +25,7 @@ byId('open-about').addEventListener('click', () => about.showModal())
 setUpOffline()
 
 const { pack, terrainUrl } = await loadResort()
-byId('credits').textContent = [...pack.attribution, ...pack.baseMaps.map((base) => base.attribution)].join('. ')
+byId('credits').textContent = [...pack.attribution, ...pack.baseMaps.map((base) => base.attribution), pack.official?.credit ?? []].flat().join('. ')
 
 const pisteMap = createPisteMap(byId('piste-map'), pack, terrainUrl)
 const realMap = createRealMap(byId('real-map'), pack)
@@ -35,16 +37,60 @@ void setUpDownload(platform, resortTiles(pack, surroundings(pack)))
 let base = 0
 const nextBase = () => (base + 1) % pack.baseMaps.length
 
+// The piste side shows the app's own map until the resort's drawing is on the device.
+let piste: MapView = pisteMap
+let official: MapView | null = null
+const store = pack.official && createOfficialStore(platform, pack.official)
+
 function label() {
-  const onPisteMap = views.main === pisteMap
-  byId('switch').textContent = onPisteMap ? 'Real map' : 'Piste map'
-  byId('inset').setAttribute('aria-label', onPisteMap ? 'Swap to real map' : 'Swap to piste map')
-  const next = pack.baseMaps[nextBase()]!.name
-  byId('base').hidden = onPisteMap || pack.baseMaps.length < 2
-  byId('base').textContent = next
-  byId('base').setAttribute('aria-label', `Show ${next} map`)
-  const credits = onPisteMap ? pack.attribution : [pack.attribution[0], pack.baseMaps[base]!.attribution]
-  byId('map-credit').textContent = credits.join(' · ')
+  const onPisteSide = views.main === piste
+  byId('switch').textContent = onPisteSide ? 'Real map' : 'Piste map'
+  byId('inset').setAttribute('aria-label', onPisteSide ? 'Swap to real map' : 'Swap to piste map')
+
+  const other = onPisteSide ? (piste === pisteMap ? 'Resort map' : 'App map') : pack.baseMaps[nextBase()]!.name
+  byId('base').hidden = onPisteSide ? !pack.official : pack.baseMaps.length < 2
+  byId('base').textContent = other
+  byId('base').setAttribute('aria-label', onPisteSide ? `Show ${other.toLowerCase()}` : `Show ${other} map`)
+
+  const credits = onPisteSide ? pack.attribution : [pack.attribution[0], pack.baseMaps[base]!.attribution]
+  byId('map-credit').textContent = piste === official && onPisteSide ? pack.official!.credit : credits.join(' · ')
+}
+
+function notice(text: string) {
+  byId('notice').textContent = text
+  byId('notice').hidden = text === ''
+}
+
+function showPiste(next: MapView) {
+  views.replace(piste, next)
+  piste = next
+  label()
+}
+
+function showOfficial(image: Blob) {
+  official ??= createOfficialMap(byId('official-map'), pack, pack.official!, URL.createObjectURL(image))
+  showPiste(official)
+}
+
+async function togglePiste() {
+  if (piste === official) return showPiste(pisteMap)
+  if (official) return showPiste(official)
+  const button = byId('base') as HTMLButtonElement
+  button.disabled = true
+  notice('Getting the resort’s piste map…')
+  const result = await store!.fetch()
+  button.disabled = false
+  if (result.ok) {
+    notice(result.kept ? '' : 'This map couldn’t be saved, so it won’t be here without signal.')
+    showOfficial(result.image)
+  } else {
+    notice(
+      result.reason === 'changed'
+        ? 'The resort has a new piste map. This app needs an update to use it.'
+        : 'Couldn’t get the resort’s piste map. Check your signal and try again.',
+    )
+  }
+  setTimeout(() => notice(''), 6000)
 }
 
 for (const id of ['switch', 'inset']) {
@@ -54,8 +100,12 @@ for (const id of ['switch', 'inset']) {
   })
 }
 byId('base').addEventListener('click', () => {
+  if (views.main === piste) return void togglePiste()
   base = nextBase()
   pack.baseMaps.forEach(({ id }, i) => realMap.showLayer(baseLayer(id), i === base))
   label()
 })
 label()
+void store?.saved().then((image) => {
+  if (image && !official) showOfficial(image)
+})

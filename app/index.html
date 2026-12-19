@@ -12,6 +12,7 @@
   <body>
     <div id="real-map" class="map" role="region" aria-label="Real map"></div>
     <div id="piste-map" class="map" role="region" aria-label="Piste map"></div>
+    <div id="official-map" class="map" role="region" aria-label="Resort piste map" hidden></div>
     <button id="inset" type="button"></button>
 
     <div id="top">
@@ -23,6 +24,7 @@
 
     <div id="controls">
       <button id="update" type="button" hidden>Update ready: tap to install</button>
+      <p id="notice" class="note" role="status" hidden></p>
       <p id="download-problem" class="note" role="status" hidden></p>
       <button id="download" type="button" hidden></button>
       <div class="row">

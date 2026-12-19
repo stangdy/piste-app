@@ -4,6 +4,10 @@ const fail = (reason: Failure): { ok: false; reason: Failure } => ({ ok: false, 
 /** Also named in vite.config.ts, where the service worker reads it. */
 const MAP_STORE = 'offline-maps'
 
+/** Stored files need an address, though nothing is ever fetched from it. */
+const FILE_STORE = 'files'
+const fileUrl = (key: string) => `https://files.invalid/${encodeURIComponent(key)}`
+
 const unsupported = async () => fail('unsupported')
 
 async function attempt<T>(action: () => Promise<T>): Promise<Result<T>> {
@@ -62,6 +66,25 @@ export function createWebPlatform(win: Window = window): Platform {
         'share' in nav ? attempt(() => nav.share({ title, url })) : fail('unsupported'),
     },
 
+    storage: {
+      get: async (key) => {
+        if (!win.caches) return fail('unsupported')
+        return attempt(async () => (await (await win.caches.open(FILE_STORE)).match(fileUrl(key)))?.blob() ?? null)
+      },
+      set: async (key, value) => {
+        if (!win.caches) return fail('unsupported')
+        return attempt(async () => {
+          // Raw data, not the Blob itself, which iPhones may not keep.
+          const response = new Response(await value.arrayBuffer(), { headers: { 'content-type': value.type } })
+          await (await win.caches.open(FILE_STORE)).put(fileUrl(key), response)
+        })
+      },
+      remove: async (key) => {
+        if (!win.caches) return fail('unsupported')
+        return attempt(async () => void (await (await win.caches.open(FILE_STORE)).delete(fileUrl(key))))
+      },
+    },
+
     offlineMaps: {
       missing: async (urls) => {
         if (!win.caches) return fail('unsupported')
@@ -102,7 +125,7 @@ export function createWebPlatform(win: Window = window): Platform {
       },
     },
 
-    // Not built yet. Compass is due in Phase 3; files and storage when first needed.
+    // Not built yet. Compass is due in Phase 3; files when first needed.
     compass: {
       requestPermission: unsupported,
       watch(_onHeading, onError) {
@@ -111,6 +134,5 @@ export function createWebPlatform(win: Window = window): Platform {
       },
     },
     files: { pick: unsupported, save: unsupported },
-    storage: { get: unsupported, set: unsupported, remove: unsupported },
   }
 }

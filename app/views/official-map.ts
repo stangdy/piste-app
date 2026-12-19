@@ -1,0 +1,84 @@
+import { createDrawnMap, type Pixel } from '../../core/drawn-map.ts'
+import type { OfficialMap, ResortPack } from '../../core/resort.ts'
+import type { LatLon } from '../../core/types.ts'
+import { ACCURACY_LAYER } from './layers.ts'
+import { createMapView, type MapView } from './map-view.ts'
+
+/** Further than this from any run or lift, the drawing can't show where someone is. Metres. */
+const OFF_THE_MAP = 500
+
+const EARTH = 40_075_017
+/** At this zoom, one pixel of the image is one pixel on screen. */
+const FULL_SIZE = 14
+const WORLD = 512 * 2 ** FULL_SIZE
+
+/**
+ * The resort's own drawing. It isn't to scale, so it is pinned to an empty part
+ * of the world at 0, 0 and every position is translated on the way in and out.
+ */
+export function createOfficialMap(container: HTMLElement, pack: ResortPack, official: OfficialMap, imageUrl: string): MapView {
+  const drawing = createDrawnMap(official.traces)
+  const { width, height } = official
+
+  const onSheet = ({ x, y }: Pixel): LatLon => ({
+    lon: ((x - width / 2) / WORLD) * 360,
+    lat: (Math.atan(Math.sinh((-(y - height / 2) / WORLD) * 2 * Math.PI)) * 180) / Math.PI,
+  })
+  const fromSheet = ({ lat, lon }: LatLon): Pixel => ({
+    x: (lon / 360) * WORLD + width / 2,
+    y: height / 2 - (Math.asinh(Math.tan((lat * Math.PI) / 180)) / (2 * Math.PI)) * WORLD,
+  })
+  const corner = (x: number, y: number): [number, number] => {
+    const { lat, lon } = onSheet({ x, y })
+    return [lon, lat]
+  }
+
+  const [south, west, north, east] = pack.terrain
+  const within = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value))
+  // How much closer a real map must zoom to show things at the same size as the drawing does.
+  const metresAcross = EARTH * Math.cos((((south + north) / 2) * Math.PI) / 180)
+  const zoomGap = Math.log2((drawing.scale * metresAcross) / WORLD)
+
+  let skier: LatLon | null = null
+
+  return createMapView(container, {
+    bounds: [...corner(0, height), ...corner(width, 0)],
+    // Room to bring the edges to the middle of the screen.
+    maxBounds: [...corner(-width / 2, height * 1.5), ...corner(width * 1.5, -height / 2)],
+    maxZoom: FULL_SIZE + 2.5,
+    padding: { top: 0, bottom: 0, left: 0, right: 0 },
+    style: {
+      version: 8,
+      sources: {
+        drawing: {
+          type: 'image',
+          url: imageUrl,
+          coordinates: [corner(0, 0), corner(width, 0), corner(width, height), corner(0, height)],
+        },
+        accuracy: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+      },
+      layers: [
+        { id: 'background', type: 'background', paint: { 'background-color': '#dbe6ee' } },
+        { id: 'drawing', type: 'raster', source: 'drawing', paint: { 'raster-fade-duration': 0 } },
+        ACCURACY_LAYER,
+      ],
+    },
+    projection: {
+      toView({ centre, zoom }) {
+        // Centre on the dot itself, which sits exactly on its run or lift.
+        const onSkier = skier && centre.lat === skier.lat && centre.lon === skier.lon
+        return { centre: onSheet(onSkier ? drawing.place(centre) : drawing.toDrawing(centre)), zoom: zoom - zoomGap }
+      },
+      fromView({ centre, zoom }) {
+        const { lat, lon } = drawing.toGround(fromSheet(centre))
+        return { centre: { lat: within(lat, south, north), lon: within(lon, west, east) }, zoom: zoom + zoomGap }
+      },
+      dot(fix) {
+        skier = { lat: fix.lat, lon: fix.lon }
+        const spot = drawing.place(fix)
+        if (spot.metresFromLine > OFF_THE_MAP) return null
+        return { at: onSheet(spot), radius: (fix.accuracy * drawing.scale * EARTH) / WORLD }
+      },
+    },
+  })
+}

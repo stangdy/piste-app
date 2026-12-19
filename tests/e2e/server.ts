@@ -1,8 +1,10 @@
+import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { extname, join } from 'node:path'
-import { test as base } from '@playwright/test'
+import { test as base, type BrowserContext } from '@playwright/test'
+import { encodePng } from '../../pipeline/png.ts'
 
 const BASE = '/piste-app/'
 const TYPES: Record<string, string> = {
@@ -61,19 +63,56 @@ const TILE = Buffer.from(
   'base64',
 )
 
-export const test = base.extend<{ app: AppServer; tiles: string[] }>({
+/** Stands in for the resort's drawing, which must never be in git: a plain grid. */
+function grid(width: number, height: number): Buffer {
+  const pixels = new Uint8Array(width * height * 4).fill(255)
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) if (x % 100 < 3 || y % 100 < 3) pixels.set([90, 120, 160], (y * width + x) * 4)
+  }
+  return Buffer.from(encodePng(width, height, pixels))
+}
+const DRAWING = grid(1600, 1239)
+
+export interface ResortImage {
+  available: boolean
+  /** Serve a different file, as when the resort publishes a new map. */
+  changed: boolean
+  asked: number
+}
+
+/** Answers for the resort's server, with the stand-in drawing. */
+export async function standInForResort(context: BrowserContext): Promise<ResortImage> {
+  const image: ResortImage = { available: true, changed: false, asked: 0 }
+  await context.route(/\/pack-[^/]+\.json$/, async (route) => {
+    const file = new URL(route.request().url()).pathname.slice(BASE.length)
+    const pack = JSON.parse(await readFile(join('dist-e2e', file), 'utf8'))
+    pack.official.url = 'https://resort.test/map.png'
+    pack.official.sha256 = createHash('sha256').update(DRAWING).digest('hex')
+    await route.fulfill({ json: pack })
+  })
+  await context.route('https://resort.test/**', (route) => {
+    image.asked++
+    if (!image.available) return route.abort()
+    const body = image.changed ? TILE : DRAWING
+    return route.fulfill({ contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body })
+  })
+  return image
+}
+
+/** Answers for the map tile servers, and lists every address asked for. */
+export async function standInForTiles(context: BrowserContext): Promise<string[]> {
+  const asked: string[] = []
+  await context.route('https://data.geopf.fr/**', (route) => {
+    asked.push(route.request().url())
+    return route.fulfill({ contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: TILE })
+  })
+  return asked
+}
+
+export const test = base.extend<{ app: AppServer; tiles: string[]; resortImage: ResortImage }>({
+  resortImage: [async ({ context }, use) => use(await standInForResort(context)), { auto: true }],
   /** Addresses of every map tile asked for. */
-  tiles: [
-    async ({ context }, use) => {
-      const asked: string[] = []
-      await context.route('https://data.geopf.fr/**', (route) => {
-        asked.push(route.request().url())
-        return route.fulfill({ contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: TILE })
-      })
-      await use(asked)
-    },
-    { auto: true },
-  ],
+  tiles: [async ({ context }, use) => use(await standInForTiles(context)), { auto: true }],
   app: async ({}, use) => {
     const server = await startServer()
     await use(server)

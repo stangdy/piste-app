@@ -11,6 +11,8 @@ export interface Switcher {
   readonly main: MapView
   /** Swaps the two views, keeping the same area on screen. */
   swap(): void
+  /** Puts another view in the place of one of the two, showing the same area. */
+  replace(old: MapView, next: MapView): void
   showPosition(fix: Fix): void
   /** Keeps the position centred until the user moves the map. */
   follow(on: boolean): void
@@ -43,7 +45,10 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
     if (latest) main.look({ centre: latest, zoom: Math.max(main.camera().zoom, FOLLOW_ZOOM) }, animate)
   }
 
-  for (const view of [main, inset]) {
+  const known = new Set<MapView>()
+  const watch = (view: MapView) => {
+    if (known.has(view)) return
+    known.add(view)
     view.onMove((byUser) => {
       if (view !== main) return
       if (byUser && following) {
@@ -54,6 +59,8 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
     })
   }
 
+  watch(main)
+  watch(inset)
   arrange()
   aimInset()
 
@@ -67,6 +74,19 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
       arrange()
       main.look(camera)
       // Finishes the job if the swap came while the old view was still gliding to the skier.
+      if (following) centre(false)
+      aimInset()
+    },
+    replace(old, next) {
+      const camera = main.camera()
+      if (main === old) main = next
+      else inset = next
+      watch(next)
+      old.container.hidden = true
+      next.container.hidden = false
+      if (latest) next.showPosition(latest)
+      arrange()
+      main.look(camera)
       if (following) centre(false)
       aimInset()
     },
