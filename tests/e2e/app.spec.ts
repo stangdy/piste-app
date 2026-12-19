@@ -187,8 +187,26 @@ test.describe('official map', () => {
     await expect(page.locator('#piste-map')).toBeVisible()
 
     resortImage.available = false
+    const log: string[] = []
+    page.on('pageerror', (e) => log.push('pageerror ' + e.message))
+    page.on('console', (m) => log.push('console ' + m.text()))
     await page.reload()
     expect(await stored()).toBe(1)
+    await page.waitForTimeout(6000)
+    log.push(await page.evaluate(async () => {
+      const out: string[] = []
+      const store = await caches.open('files')
+      const [key] = await store.keys()
+      out.push(key!.url)
+      const byRequest = await store.match(key!)
+      const byUrl = await store.match(key!.url)
+      out.push('byRequest ' + byRequest?.status + ' byUrl ' + byUrl?.status + ' type ' + byUrl?.headers.get('content-type'))
+      try { out.push('blob ' + (await byUrl!.blob()).size) } catch (e) { out.push('blob error ' + e) }
+      out.push('base ' + document.querySelector('#base')!.textContent + ' official hidden ' + (document.querySelector('#official-map') as HTMLElement).hidden)
+      const c = document.createElement('canvas'); out.push('webgl2 ' + !!c.getContext('webgl2'))
+      return out.join(' | ')
+    }))
+    console.log('DIAG ' + test.info().project.name + ' ' + log.join('\nDIAG '))
     await expect(base(page)).toHaveText('App map')
     await expect.poll(() => dotOffset(page, RESORT)).toBeLessThan(3)
     expect(resortImage.asked).toBe(1)

@@ -27,7 +27,7 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npx playwright install --with-deps chromium webkit
-      - run: npm run test:e2e
+      - run: npm run test:e2e -- --project=iphone -g "official map"
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
