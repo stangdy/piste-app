@@ -90,6 +90,7 @@ button:focus-visible { outline: 4px solid #ffb000; outline-offset: 2px; }
   pointer-events: none;
 }
 #controls button { pointer-events: auto; }
+#download { border-color: var(--accent); background: #fff; color: var(--accent); font-size: 18px; font-variant-numeric: tabular-nums; }
 #map-credit {
   justify-self: center;
   margin: 0;

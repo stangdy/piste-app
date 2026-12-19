@@ -37,8 +37,9 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{html,js,css,svg,png,json}'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
-        // Keeps map tiles that have been looked at. Opening an area offline still
-        // needs the planned "Download resort" step.
+        // Serves maps saved with the download button, and keeps other tiles that have
+        // been looked at. These functions are copied into the service worker as text,
+        // so they cannot use anything defined outside themselves.
         runtimeCaching: [
           {
             urlPattern: new RegExp(`^https://(${tileHosts().join('|')})/`),
@@ -46,7 +47,17 @@ export default defineConfig({
             options: {
               cacheName: 'map-tiles',
               expiration: { maxEntries: 3000, maxAgeSeconds: 180 * 24 * 60 * 60 },
-              cacheableResponse: { statuses: [200] },
+              plugins: [
+                {
+                  cachedResponseWillBeUsed: async ({ request, cachedResponse }) =>
+                    cachedResponse ??
+                    (await (await caches.open('offline-maps')).match(request.url, { ignoreVary: true })) ??
+                    null,
+                  // The download button stores its own copy and marks its requests 'no-store'.
+                  cacheWillUpdate: async ({ request, response }) =>
+                    response.status === 200 && request.cache !== 'no-store' ? response : null,
+                },
+              ],
             },
           },
         ],

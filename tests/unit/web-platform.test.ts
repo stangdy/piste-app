@@ -72,6 +72,39 @@ describe('keepAwake', () => {
   })
 })
 
+describe('offlineMaps', () => {
+  const TILE = 'https://tiles.test/?z=1&x=2'
+
+  function fakeStore(fetch: () => Promise<Response>, put?: () => Promise<void>) {
+    const stored = new Map<string, Response>()
+    const store = {
+      keys: async () => [...stored.keys()].map((url) => ({ url })),
+      put: put ?? (async (url: string, response: Response) => void stored.set(url, response)),
+    }
+    return createWebPlatform(Object.assign(fakeWindow({}), { fetch, caches: { open: async () => store } })).offlineMaps
+  }
+  const { signal } = new AbortController()
+
+  it('lists only what is not stored yet', async () => {
+    const maps = fakeStore(async () => new Response('tile'))
+    expect(await maps.save(TILE, signal)).toEqual({ ok: true, value: undefined })
+    expect(await maps.missing([TILE, `${TILE}3`])).toEqual({ ok: true, value: [`${TILE}3`] })
+  })
+
+  it('does not store an error page', async () => {
+    const maps = fakeStore(async () => new Response('busy', { status: 429 }))
+    expect(await maps.save(TILE, signal)).toEqual({ ok: false, reason: 'failed' })
+    expect(await maps.missing([TILE])).toEqual({ ok: true, value: [TILE] })
+  })
+
+  it('tells a full device apart from a failure', async () => {
+    const maps = fakeStore(async () => new Response('tile'), async () => {
+      throw new DOMException('', 'QuotaExceededError')
+    })
+    expect(await maps.save(TILE, signal)).toEqual({ ok: false, reason: 'full' })
+  })
+})
+
 it('reports unsupported features instead of throwing', async () => {
   const platform = createWebPlatform(fakeWindow({}))
   const onError = vi.fn()
@@ -85,4 +118,6 @@ it('reports unsupported features instead of throwing', async () => {
   expect(await platform.share.url('a', 'b')).toEqual(unsupported)
   expect(await platform.storage.get('a')).toEqual(unsupported)
   expect(await platform.keepAwake.start()).toEqual(unsupported)
+  expect(await platform.offlineMaps.missing(['a'])).toEqual(unsupported)
+  expect(await platform.offlineMaps.protect()).toEqual(unsupported)
 })

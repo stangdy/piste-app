@@ -49,11 +49,13 @@ Phase 2 progress:
 - Run times are estimates from rough speeds in `core/graph.ts`. Lift hours and the official map address are still unknown in `resort.json`.
 - Done: the real map view (`app/views/real-map.ts`) with satellite and topo, runs, lifts, names, and a GPS dot that the map follows until dragged.
 - Base maps are IGN satellite and Plan IGN, not Esri and OpenTopoMap as in the brief: no key, and Licence Ouverte 2.0 (checked on data.gouv.fr), so keeping tiles for offline use is allowed with credit. They are listed per resort in `resort.json`. They cover France only.
-- Offline so far: the app, runs, lifts and any map tiles already viewed. Downloading the whole resort is still to do.
 - Done: the generated piste map (`app/views/piste-map.ts`), the one-tap switch and the round inset (`app/views/switcher.ts`). Both maps run at once and share one interface, `MapView`, which the official map should also use.
 - `npm run terrain <resort>` draws the shaded background from IGN heights. Run `npm run pack <resort>` again afterwards.
 - Not done from the brief's switching section: the two-finger swipe and the Blend mode.
-- Next: "Download resort for offline", then the official map.
+- Done: saving the maps for offline use (`app/download.ts`). 2,242 tiles, 49.7 MB, for satellite and topo together; 46 s on the Mac's connection. They go in the `offline-maps` cache, which never expires; viewed tiles stay in `map-tiles`. The button returns if the device ever clears them.
+- On iPhone, a Home Screen app has its own storage, so maps must be saved from the installed app, not from Safari. Not yet checked on a real phone.
+- Official map: the lift operator publishes it at the address in `resort.json` (1600 by 1239 JPEG, linked from saintefoy-ski.com/plan-domaine, server date 2026-12-07, image edited 2022). SHA-256 `8c4f4881e77953711b82f9ed6aaf0adffc3ad4dcb11f8becfe9a640cd3484a20`. Its server sends `access-control-allow-origin: *`, so the app can fetch it straight onto the device. A copy is in `resorts/sainte-foy/private/`, never in git.
+- Next: the official map as a third view, with the position placed on it.
 
 Needed for Phase 2:
 - The prototype, `sainte-foy-piste-overlay.html`.
