@@ -1,6 +1,9 @@
 import type { Difficulty, Graph, Point } from './graph.ts'
 import type { LatLon } from './types.ts'
 
+/** South, west, north, east, in degrees. */
+export type Box = [number, number, number, number]
+
 /** A background map for the real map view. The first one listed is the default. */
 export interface BaseMap {
   id: string
@@ -15,8 +18,8 @@ export interface BaseMap {
 export interface ResortConfig {
   id: string
   name: string
-  /** South, west, north, east. Everything fetched lies inside it. */
-  bbox: [number, number, number, number]
+  /** Everything fetched lies inside this box. */
+  bbox: Box
   /** OSM way outlining the ski area, which keeps out neighbouring resorts. */
   boundaryWay: number
   /** Where height data comes from. 'ign' covers France. */
@@ -48,7 +51,9 @@ export interface Place {
 export interface ResortPack {
   id: string
   name: string
-  bbox: ResortConfig['bbox']
+  bbox: Box
+  /** What terrain.png covers. */
+  terrain: Box
   /** When the OpenStreetMap data was current. */
   mapDate: string
   attribution: string[]

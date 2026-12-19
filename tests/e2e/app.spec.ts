@@ -5,14 +5,30 @@ import { test } from './server'
 const ON_LIFT = { latitude: 45.57915, longitude: 6.9102, accuracy: 30 }
 const LONDON = { latitude: 51.5, longitude: -0.12, accuracy: 30 }
 
-const mapReady = (page: Page) => expect(page.locator('#map')).toHaveAttribute('data-ready', '', { timeout: 20_000 })
+async function mapReady(page: Page) {
+  for (const id of ['#piste-map', '#real-map']) {
+    await expect(page.locator(id)).toHaveAttribute('data-ready', '', { timeout: 20_000 })
+  }
+}
 const offlineReady = (page: Page) => expect(page.locator('#offline-ready')).toHaveText('Ready for offline use')
 
-/** Distance in pixels between the position dot and the middle of the screen. */
-async function dotOffset(page: Page): Promise<number> {
-  const box = (await page.getByRole('img', { name: 'Your position' }).boundingBox())!
-  const screen = page.viewportSize()!
-  return Math.hypot(box.x + box.width / 2 - screen.width / 2, box.y + box.height / 2 - screen.height / 2)
+/** Where a view's position dot is, in pixels from the middle of that view. */
+async function dotFromCentre(page: Page, view: string) {
+  const dot = (await page.locator(`${view} .position-dot`).boundingBox())!
+  const map = (await page.locator(view).boundingBox())!
+  return { x: dot.x + dot.width / 2 - map.x - map.width / 2, y: dot.y + dot.height / 2 - map.y - map.height / 2 }
+}
+async function dotOffset(page: Page, view = '#piste-map'): Promise<number> {
+  const { x, y } = await dotFromCentre(page, view)
+  return Math.hypot(x, y)
+}
+async function drag(page: Page, dx: number, dy: number) {
+  const { width, height } = page.viewportSize()!
+  await page.mouse.move(width / 2, height / 2)
+  await page.mouse.down()
+  await page.mouse.move(width / 2 + dx, height / 2 + dy, { steps: 5 })
+  await page.waitForTimeout(200) // so the map does not glide on afterwards
+  await page.mouse.up()
 }
 
 test('shows the map without errors or overflow', async ({ page, app }, testInfo) => {
@@ -27,11 +43,15 @@ test('shows the map without errors or overflow', async ({ page, app }, testInfo)
 
   await page.goto(app.url)
   await mapReady(page)
-  await expect(page.getByRole('button', { name: 'Show Topo map' })).toBeVisible()
+  await expect(page.locator('#switch')).toHaveText('Real map')
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
   await expect(page.locator('#map-credit')).toHaveText(/OpenStreetMap.*IGN/)
   await page.locator('#update').evaluate((button) => button.removeAttribute('hidden'))
-  await page.screenshot({ path: testInfo.outputPath('map.png') })
+  await page.screenshot({ path: testInfo.outputPath('piste-map.png') })
+  await page.locator('#switch').click()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+  await page.waitForTimeout(500)
+  await page.screenshot({ path: testInfo.outputPath('real-map.png') })
 
   await page.getByRole('button', { name: 'About this app' }).click()
   await expect(page.getByRole('heading', { name: 'Piste Map' })).toBeVisible()
@@ -47,10 +67,13 @@ test('shows the map without errors or overflow', async ({ page, app }, testInfo)
 test('switches between satellite and topo', async ({ page, app, tiles }) => {
   await page.goto(app.url)
   await mapReady(page)
-  expect(tiles.some((url) => url.includes('ORTHOPHOTOS'))).toBe(true)
+  const topo = page.getByRole('button', { name: 'Show Topo map' })
+  await expect(topo).toBeHidden()
+  await page.locator('#switch').click()
+  await expect.poll(() => tiles.some((url) => url.includes('ORTHOPHOTOS'))).toBe(true)
   expect(tiles.some((url) => url.includes('PLANIGN'))).toBe(false)
 
-  await page.getByRole('button', { name: 'Show Topo map' }).click()
+  await topo.click()
   await expect.poll(() => tiles.some((url) => url.includes('PLANIGN'))).toBe(true)
   await expect(page.getByRole('button', { name: 'Show Satellite map' })).toBeVisible()
 })
@@ -70,17 +93,54 @@ test.describe('position', () => {
     await page.waitForTimeout(800)
     await expect.poll(() => dotOffset(page)).toBeLessThan(3)
 
-    const { width, height } = page.viewportSize()!
-    await page.mouse.move(width / 2, height / 2)
-    await page.mouse.down()
-    await page.mouse.move(width / 2 + 90, height / 2 + 60, { steps: 5 })
-    await page.mouse.up()
+    await drag(page, 90, 60)
     await expect(locate).toHaveAttribute('aria-pressed', 'false')
     await expect.poll(() => dotOffset(page)).toBeGreaterThan(60)
 
     await locate.click()
     await expect(locate).toHaveAttribute('aria-pressed', 'true')
     await expect.poll(() => dotOffset(page)).toBeLessThan(3)
+  })
+})
+
+test.describe('switching', () => {
+  test.use({ permissions: ['geolocation'], geolocation: ON_LIFT })
+
+  for (const control of ['#switch', '#inset']) {
+    test(`keeps the same area on screen using ${control}`, async ({ page, app }) => {
+      await page.goto(app.url)
+      await mapReady(page)
+      await expect.poll(() => dotOffset(page)).toBeLessThan(3)
+      await drag(page, 70, -50)
+      const before = await dotFromCentre(page, '#piste-map')
+      expect(Math.hypot(before.x, before.y)).toBeGreaterThan(50)
+
+      // The inset shows the other view, centred on the skier.
+      expect((await page.locator('#real-map').boundingBox())!.width).toBe(120)
+      expect(await dotOffset(page, '#real-map')).toBeLessThan(3)
+
+      await page.locator(control).click()
+      await expect(page.locator('#switch')).toHaveText('Piste map')
+      expect((await page.locator('#piste-map').boundingBox())!.width).toBe(120)
+      const after = await dotFromCentre(page, '#real-map')
+      expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThan(3)
+      expect(await dotOffset(page, '#piste-map')).toBeLessThan(3)
+
+      await page.locator(control).click()
+      await expect(page.locator('#switch')).toHaveText('Real map')
+      const back = await dotFromCentre(page, '#piste-map')
+      expect(Math.hypot(back.x - before.x, back.y - before.y)).toBeLessThan(3)
+    })
+  }
+
+  test('keeps following after a switch', async ({ page, context, app }) => {
+    await page.goto(app.url)
+    await mapReady(page)
+    await page.locator('#switch').click()
+    await context.setGeolocation({ ...ON_LIFT, longitude: ON_LIFT.longitude + 0.004 })
+    await page.waitForTimeout(800)
+    await expect.poll(() => dotOffset(page, '#real-map')).toBeLessThan(3)
+    await expect.poll(() => dotOffset(page, '#piste-map')).toBeLessThan(3)
   })
 })
 

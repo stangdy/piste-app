@@ -10,7 +10,9 @@
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
-    <div id="map" role="region" aria-label="Map"></div>
+    <div id="real-map" class="map" role="region" aria-label="Real map"></div>
+    <div id="piste-map" class="map" role="region" aria-label="Piste map"></div>
+    <button id="inset" type="button"></button>
 
     <div id="top">
       <p id="offline-badge" class="note" hidden>Offline</p>
@@ -22,6 +24,7 @@
     <div id="controls">
       <button id="update" type="button" hidden>Update ready: tap to install</button>
       <div class="row">
+        <button id="switch" type="button"></button>
         <button id="base" type="button"></button>
         <button id="locate" class="round" type="button" aria-label="Follow my position" aria-pressed="false">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 20 21 12 17 4 21z" /></svg>

@@ -1,0 +1,75 @@
+import type { Feature, FeatureCollection, GeoJsonProperties, Geometry } from 'geojson'
+import type { ExpressionSpecification, GeoJSONSourceSpecification, LayerSpecification } from 'maplibre-gl'
+import type { Difficulty } from '../../core/graph.ts'
+import type { ResortPack } from '../../core/resort.ts'
+import type { LatLon } from '../../core/types.ts'
+
+/** Standard European run colours. */
+const COLOURS: Record<Difficulty, string> = {
+  novice: '#1a9c3c',
+  easy: '#1667e0',
+  intermediate: '#e0202b',
+  advanced: '#111111',
+}
+const UNGRADED = '#f59e0b'
+export const LIFT_COLOUR = '#5b1a8b'
+export const RUN_COLOUR = [
+  'match', ['get', 'difficulty'],
+  ...Object.entries(COLOURS).flat(),
+  UNGRADED,
+] as unknown as ExpressionSpecification
+
+export const position = (p: LatLon): [number, number] => [p.lon, p.lat]
+
+export const feature = (geometry: Geometry, properties: GeoJsonProperties = {}): Feature => ({
+  type: 'Feature',
+  geometry,
+  properties,
+})
+const collection = (features: Feature[]): FeatureCollection => ({ type: 'FeatureCollection', features })
+const geojson = (features: Feature[]): GeoJSONSourceSpecification => ({ type: 'geojson', data: collection(features) })
+
+function linesOf(pack: ResortPack, kind: 'lift' | 'run'): Feature[] {
+  // Level connections appear once per direction; draw them once.
+  const seen = new Set<string>()
+  return pack.graph.edges.flatMap((edge) => {
+    const key = `${edge.line}:${Math.min(edge.from, edge.to)}:${Math.max(edge.from, edge.to)}`
+    if (edge.kind !== kind || seen.has(key)) return []
+    seen.add(key)
+    const { name, difficulty } = edge
+    return [feature({ type: 'LineString', coordinates: edge.path.map(position) }, { name, difficulty })]
+  })
+}
+
+/** The resort's own features, shared by both views. */
+export function resortSources(pack: ResortPack): Record<string, GeoJSONSourceSpecification> {
+  const stations = pack.graph.edges
+    .filter((edge) => edge.kind === 'lift')
+    .flatMap((lift) => [lift.path[0]!, lift.path.at(-1)!])
+  return {
+    areas: geojson(
+      pack.areas.map(({ ring, difficulty }) =>
+        feature({ type: 'Polygon', coordinates: [ring.map(position)] }, { difficulty }),
+      ),
+    ),
+    runs: geojson(linesOf(pack, 'run')),
+    lifts: geojson(linesOf(pack, 'lift')),
+    stations: geojson(stations.map((p) => feature({ type: 'Point', coordinates: position(p) }))),
+    places: geojson(
+      pack.places.map(({ kind, name, at }) => feature({ type: 'Point', coordinates: position(at) }, { kind, name })),
+    ),
+    accuracy: geojson([]),
+  }
+}
+
+/** A size that grows with zoom: the first value at zoom 12, the second at zoom 16. */
+export const byZoom = (far: number, near: number): ExpressionSpecification =>
+  ['interpolate', ['linear'], ['zoom'], 12, far, 16, near]
+
+export const ACCURACY_LAYER: LayerSpecification = {
+  id: 'accuracy', type: 'fill', source: 'accuracy',
+  paint: { 'fill-color': '#0a84ff', 'fill-opacity': 0.2 },
+}
+
+/** The phone's own fonts: no font server is set, so labels work offline. */
+export const FONT = ['sans-serif']

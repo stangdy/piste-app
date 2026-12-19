@@ -52,6 +52,7 @@ Read `docs/brief.md` (local only, not in git) and `docs/progress.md` at the star
 - `npm run check`: everything, including a production build
 - `npm run fetch <resort>`: download map data and heights
 - `npm run pack <resort>`: rebuild `pack.json` from the downloaded data
+- `npm run terrain <resort>`: redraw the piste map's shaded background, then run `pack` again
 - `npm run icons`: regenerate the PNG icons after changing `app/public/icon.svg`
 
 Keep the working copy outside iCloud-synced folders such as `~/Documents`; syncing `node_modules` makes builds hang.
