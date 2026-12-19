@@ -192,7 +192,7 @@ test.describe('official map', () => {
     expect(resortImage.asked).toBe(1)
   })
 
-  test('is still there after closing the browser, without the resort’s server', async ({ playwright, browserName, app }, testInfo) => {
+  test('is still there after closing the browser, with the resort unreachable', async ({ playwright, browserName, app }, testInfo) => {
     // An ordinary profile on disk: the private ones tests normally use may forget saved files.
     const profile = testInfo.outputPath('profile')
     const { defaultBrowserType: _, ...device } = testInfo.project.use as Record<string, unknown>
