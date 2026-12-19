@@ -1,0 +1,125 @@
+import { insidePolygon } from '../core/geo.ts'
+import { buildGraph, reachable, type Difficulty, type Line, type Point } from '../core/graph.ts'
+import type { Area, Place, ResortConfig, ResortPack } from '../core/resort.ts'
+import type { LatLon } from '../core/types.ts'
+import { coordinateKey, positionOf, type OsmElement, type Source } from './source.ts'
+
+const LIFT_TYPES = new Set([
+  'cable_car', 'gondola', 'mixed_lift', 'chair_lift', 'drag_lift', 't-bar', 'j-bar', 'platter', 'rope_tow', 'magic_carpet',
+])
+const DIFFICULTIES: Record<string, Difficulty> = {
+  novice: 'novice', easy: 'easy', intermediate: 'intermediate', advanced: 'advanced', expert: 'advanced', extreme: 'advanced',
+}
+
+export interface PackResult {
+  pack: ResortPack
+  /** Worth a look, but safe to ship. */
+  warnings: string[]
+  /** Any of these blocks a release. */
+  problems: string[]
+}
+
+export function buildPack(config: ResortConfig, source: Source): PackResult {
+  const boundary = source.elements.find((e) => e.type === 'way' && e.id === config.boundaryWay)?.geometry
+  if (!boundary) throw new Error(`boundary way ${config.boundaryWay} is missing from the map data`)
+
+  const withHeight = (p: LatLon): Point => {
+    const ele = source.heights[coordinateKey(p)]
+    if (ele === undefined) throw new Error(`no height for ${coordinateKey(p)}`)
+    return { lat: p.lat, lon: p.lon, ele }
+  }
+
+  const lines: Line[] = []
+  const areas: Area[] = []
+  for (const e of source.elements) {
+    const tags = e.tags ?? {}
+    if (e.type !== 'way' || !e.geometry || !e.nodes) continue
+    if (!insidePolygon(e.geometry[e.geometry.length >> 1]!, boundary)) continue
+
+    const isLift = LIFT_TYPES.has(tags['aerialway'] ?? '')
+    const pisteType = tags['piste:type']
+    if (!isLift && pisteType !== 'downhill' && pisteType !== 'connection') continue
+
+    const name = tags['piste:name'] ?? tags['name'] ?? null
+    const difficulty = isLift ? null : (DIFFICULTIES[tags['piste:difficulty'] ?? ''] ?? null)
+    if (tags['area'] === 'yes') {
+      areas.push({ name, difficulty, ring: e.geometry })
+      continue
+    }
+    const minutes = Number(tags['aerialway:duration'])
+    lines.push({
+      id: e.id,
+      kind: isLift ? 'lift' : 'run',
+      name,
+      difficulty,
+      bothWays: pisteType === 'connection',
+      duration: isLift && minutes > 0 ? Math.round(minutes * 60) : null,
+      points: e.geometry.map(withHeight),
+      nodeIds: e.nodes,
+    })
+  }
+
+  const { graph, warnings } = buildGraph(lines, config.joinDistance)
+  const problems = check(config, lines, graph)
+
+  const places = source.elements.flatMap((e): Place[] => {
+    const kind = placeKind(e)
+    const at = positionOf(e)
+    if (!kind || !at || !insidePolygon(at, boundary)) return []
+    return [{ kind, name: e.tags!['name']!, at: withHeight(at) }]
+  })
+
+  return {
+    pack: {
+      id: config.id,
+      name: config.name,
+      bbox: config.bbox,
+      mapDate: source.mapDate,
+      attribution: ['© OpenStreetMap contributors (ODbL)', 'Heights © IGN'],
+      liftAliases: config.lifts,
+      boundary,
+      areas,
+      places,
+      graph,
+    },
+    warnings,
+    problems,
+  }
+}
+
+function check(config: ResortConfig, lines: Line[], graph: ResortPack['graph']): string[] {
+  const problems: string[] = []
+  const found = lines.filter((line) => line.kind === 'lift').map((line) => line.name)
+  for (const name of Object.keys(config.lifts)) if (!found.includes(name)) problems.push(`lift "${name}" is not on the map`)
+  for (const name of found) if (!name || !(name in config.lifts)) problems.push(`lift "${name}" is not in resort.json`)
+
+  // Nobody should be stranded: every lift must be reachable from the top of every other.
+  const lifts = graph.edges.filter((edge) => edge.kind === 'lift')
+  for (const from of lifts) {
+    const nodes = reachable(graph, from.to)
+    for (const to of lifts) {
+      if (!nodes.has(to.from)) problems.push(`no way from the top of ${from.name} to the bottom of ${to.name}`)
+    }
+  }
+  return problems
+}
+
+function placeKind({ tags = {} }: OsmElement): Place['kind'] | null {
+  if (!tags['name']) return null
+  if (tags['natural'] === 'peak') return 'peak'
+  if (tags['natural'] === 'saddle') return 'col'
+  if (tags['amenity'] === 'restaurant') return 'restaurant'
+  if (tags['amenity'] === 'parking') return 'parking'
+  if (tags['place']) return 'settlement'
+  return null
+}
+
+/** Compact, stable JSON: about 10 cm for positions and heights. */
+export function serialise(pack: ResortPack): string {
+  const places: Record<string, number> = { lat: 6, lon: 6, ele: 1, length: 1, rise: 1, time: 0 }
+  return (
+    JSON.stringify(pack, (key, value) =>
+      typeof value === 'number' && key in places ? Number(value.toFixed(places[key])) : value,
+    ) + '\n'
+  )
+}

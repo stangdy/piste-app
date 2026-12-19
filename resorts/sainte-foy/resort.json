@@ -1,0 +1,18 @@
+{
+  "id": "sainte-foy",
+  "name": "Sainte Foy Tarentaise",
+  "bbox": [45.54, 6.85, 45.62, 6.98],
+  "boundaryWay": 601128808,
+  "elevation": "ign",
+  "joinDistance": 40,
+  "lifts": {
+    "Grand Plan": ["TSD Grand Plan"],
+    "Arpettaz": ["TSF Arpettaz", "L'Arpettaz"],
+    "Aiguille": ["TSF Aiguille", "L'Aiguille"],
+    "Marquise": ["TSD Marquise", "La Marquise"],
+    "Marmottes": ["Tapis Marmottes"],
+    "Galopins": ["Tapis Galopins"]
+  },
+  "liftHours": null,
+  "officialMapUrls": []
+}

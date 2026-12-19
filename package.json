@@ -14,7 +14,9 @@
     "test": "vitest run",
     "test:e2e": "BASE_PATH=/piste-app/ vite build --outDir ../dist-e2e && playwright test",
     "check": "npm run typecheck && npm test && npm run build && npm run test:e2e",
-    "icons": "node scripts/make-icons.mjs"
+    "icons": "node scripts/make-icons.mjs",
+    "fetch": "node pipeline/fetch.ts",
+    "pack": "node pipeline/build.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
