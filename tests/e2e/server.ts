@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { extname, join } from 'node:path'
-import { test as base } from '@playwright/test'
+import { test as base, type BrowserContext } from '@playwright/test'
 import { encodePng } from '../../pipeline/png.ts'
 
 const BASE = '/piste-app/'
@@ -80,39 +80,39 @@ export interface ResortImage {
   asked: number
 }
 
+/** Answers for the resort's server, with the stand-in drawing. */
+export async function standInForResort(context: BrowserContext): Promise<ResortImage> {
+  const image: ResortImage = { available: true, changed: false, asked: 0 }
+  await context.route(/\/pack-[^/]+\.json$/, async (route) => {
+    const file = new URL(route.request().url()).pathname.slice(BASE.length)
+    const pack = JSON.parse(await readFile(join('dist-e2e', file), 'utf8'))
+    pack.official.url = 'https://resort.test/map.png'
+    pack.official.sha256 = createHash('sha256').update(DRAWING).digest('hex')
+    await route.fulfill({ json: pack })
+  })
+  await context.route('https://resort.test/**', (route) => {
+    image.asked++
+    if (!image.available) return route.abort()
+    const body = image.changed ? TILE : DRAWING
+    return route.fulfill({ contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body })
+  })
+  return image
+}
+
+/** Answers for the map tile servers, and lists every address asked for. */
+export async function standInForTiles(context: BrowserContext): Promise<string[]> {
+  const asked: string[] = []
+  await context.route('https://data.geopf.fr/**', (route) => {
+    asked.push(route.request().url())
+    return route.fulfill({ contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: TILE })
+  })
+  return asked
+}
+
 export const test = base.extend<{ app: AppServer; tiles: string[]; resortImage: ResortImage }>({
-  resortImage: [
-    async ({ context }, use) => {
-      const image: ResortImage = { available: true, changed: false, asked: 0 }
-      await context.route(/\/pack-[^/]+\.json$/, async (route) => {
-        const file = new URL(route.request().url()).pathname.slice(BASE.length)
-        const pack = JSON.parse(await readFile(join('dist-e2e', file), 'utf8'))
-        pack.official.url = 'https://resort.test/map.png'
-        pack.official.sha256 = createHash('sha256').update(DRAWING).digest('hex')
-        await route.fulfill({ json: pack })
-      })
-      await context.route('https://resort.test/**', (route) => {
-        image.asked++
-        if (!image.available) return route.abort()
-        const body = image.changed ? TILE : DRAWING
-        return route.fulfill({ contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body })
-      })
-      await use(image)
-    },
-    { auto: true },
-  ],
+  resortImage: [async ({ context }, use) => use(await standInForResort(context)), { auto: true }],
   /** Addresses of every map tile asked for. */
-  tiles: [
-    async ({ context }, use) => {
-      const asked: string[] = []
-      await context.route('https://data.geopf.fr/**', (route) => {
-        asked.push(route.request().url())
-        return route.fulfill({ contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: TILE })
-      })
-      await use(asked)
-    },
-    { auto: true },
-  ],
+  tiles: [async ({ context }, use) => use(await standInForTiles(context)), { auto: true }],
   app: async ({}, use) => {
     const server = await startServer()
     await use(server)

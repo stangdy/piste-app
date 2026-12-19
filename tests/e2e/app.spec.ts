@@ -1,5 +1,6 @@
+import { rm } from 'node:fs/promises'
 import { expect, type Page } from '@playwright/test'
-import { test } from './server'
+import { standInForResort, standInForTiles, test } from './server'
 
 // Part-way up the Arpettaz lift, and a place far from any resort.
 const ON_LIFT = { latitude: 45.57915, longitude: 6.9102, accuracy: 30 }
@@ -159,14 +160,11 @@ test.describe('official map', () => {
   test.use({
     permissions: ['geolocation'],
     geolocation: ON_LIFT,
-    // These tests use a stand-in drawing with its own hash. Playwright cannot put that in
-    // WebKit's offline copy of the pack, so there the service worker stays out of the way.
-    serviceWorkers: async ({ browserName }, use) => use(browserName === 'webkit' ? 'block' : 'allow'),
   })
   const RESORT = '#official-map'
   const base = (page: Page) => page.locator('#base')
 
-  test('is fetched from the resort, keeps the area on screen, and stays on the device', async ({ page, app, resortImage }, testInfo) => {
+  test('is fetched from the resort and keeps the area on screen', async ({ page, app, resortImage }, testInfo) => {
     await page.goto(app.url)
     await mapReady(page)
     await base(page).click()
@@ -191,13 +189,33 @@ test.describe('official map', () => {
     await base(page).click()
     await expect(base(page)).toHaveText('Resort map')
     await expect(page.locator('#piste-map')).toBeVisible()
-
-    resortImage.available = false
-    await page.reload()
-    expect(await stored()).toBe(1)
-    await expect(base(page)).toHaveText('App map')
-    await expect.poll(() => dotOffset(page, RESORT)).toBeLessThan(3)
     expect(resortImage.asked).toBe(1)
+  })
+
+  test('is still there after closing the browser, without the resort’s server', async ({ playwright, browserName, app }, testInfo) => {
+    // An ordinary profile on disk: the private ones tests normally use may forget saved files.
+    const profile = testInfo.outputPath('profile')
+    const { defaultBrowserType: _, ...device } = testInfo.project.use as Record<string, unknown>
+    const open = async () => {
+      const context = await playwright[browserName].launchPersistentContext(profile, { ...device, serviceWorkers: 'block' })
+      await standInForTiles(context)
+      return { context, resort: await standInForResort(context), page: await context.newPage() }
+    }
+    const first = await open()
+    await first.page.goto(app.url)
+    await base(first.page).click()
+    await expect(base(first.page)).toHaveText('App map', { timeout: 20_000 })
+    await expect(first.page.locator('#notice')).toBeHidden()
+    await first.context.close()
+
+    const second = await open()
+    second.resort.available = false
+    await second.page.goto(app.url)
+    await expect(base(second.page)).toHaveText('App map', { timeout: 20_000 })
+    await expect(second.page.locator(RESORT)).toHaveAttribute('data-ready', '', { timeout: 20_000 })
+    expect(second.resort.asked).toBe(0)
+    await second.context.close()
+    await rm(profile, { recursive: true, force: true })
   })
 
   test('explains when it can’t be fetched or has changed', async ({ page, app, resortImage }) => {
