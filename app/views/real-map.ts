@@ -1,13 +1,13 @@
 import type { ResortPack } from '../../core/resort.ts'
 import { ACCURACY_LAYER, byZoom, FONT, LIFT_COLOUR, resortSources, RUN_COLOUR } from './layers.ts'
-import { createMapView, type MapView } from './map-view.ts'
+import { createScaleView, type MapView } from './map-view.ts'
 
 export const baseLayer = (id: string) => `base-${id}`
 
 /** Satellite or topo, with runs and lifts drawn on top. */
 export function createRealMap(container: HTMLElement, pack: ResortPack): MapView {
   const round = { 'line-cap': 'round', 'line-join': 'round' } as const
-  return createMapView(container, pack, {
+  return createScaleView(container, pack, {
     version: 8,
     sources: {
       ...Object.fromEntries(

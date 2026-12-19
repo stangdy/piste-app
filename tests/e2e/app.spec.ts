@@ -155,6 +155,57 @@ test.describe('far from the resort', () => {
   })
 })
 
+test.describe('official map', () => {
+  test.use({ permissions: ['geolocation'], geolocation: ON_LIFT })
+  const RESORT = '#official-map'
+  const base = (page: Page) => page.locator('#base')
+
+  test('is fetched from the resort, keeps the area on screen, and stays on the device', async ({ page, app, resortImage }, testInfo) => {
+    await page.goto(app.url)
+    await mapReady(page)
+    await base(page).click()
+    await expect(page.locator(RESORT)).toHaveAttribute('data-ready', '')
+    await expect(base(page)).toHaveText('App map')
+    await expect(page.locator('#map-credit')).toContainText('Official map')
+    await expect.poll(() => dotOffset(page, RESORT)).toBeLessThan(3)
+    await page.screenshot({ path: testInfo.outputPath('official-map.png') })
+
+    // There and back, after moving the view.
+    await drag(page, 70, -50)
+    const before = await dotFromCentre(page, RESORT)
+    await page.locator('#switch').click()
+    expect(await dotOffset(page, RESORT)).toBeLessThan(3)
+    await page.locator('#switch').click()
+    const after = await dotFromCentre(page, RESORT)
+    expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThan(5)
+
+    await base(page).click()
+    await expect(base(page)).toHaveText('Resort map')
+    await expect(page.locator('#piste-map')).toBeVisible()
+
+    resortImage.available = false
+    await page.reload()
+    await expect(base(page)).toHaveText('App map')
+    await expect.poll(() => dotOffset(page, RESORT)).toBeLessThan(3)
+    expect(resortImage.asked).toBe(1)
+  })
+
+  test('explains when it can’t be fetched or has changed', async ({ page, app, resortImage }) => {
+    await page.goto(app.url)
+    await mapReady(page)
+    resortImage.available = false
+    await base(page).click()
+    await expect(page.locator('#notice')).toHaveText(/^Couldn’t get/)
+    await expect(base(page)).toHaveText('Resort map')
+
+    resortImage.available = true
+    resortImage.changed = true
+    await base(page).click()
+    await expect(page.locator('#notice')).toHaveText(/new piste map/)
+    await expect(page.locator('#piste-map')).toBeVisible()
+  })
+})
+
 test.describe('saving maps', () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'Playwright supports service workers only in Chromium')
 

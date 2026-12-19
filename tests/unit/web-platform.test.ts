@@ -105,6 +105,22 @@ describe('offlineMaps', () => {
   })
 })
 
+it('stores, returns and removes files', async () => {
+  const files = new Map<string, Response>()
+  const store = {
+    match: async (url: string) => files.get(url),
+    put: async (url: string, response: Response) => void files.set(url, response),
+    delete: async (url: string) => files.delete(url),
+  }
+  const { storage } = createWebPlatform(Object.assign(fakeWindow({}), { caches: { open: async () => store } }))
+  expect(await storage.get('map')).toEqual({ ok: true, value: null })
+  await storage.set('map', new Blob(['drawing']))
+  const found = await storage.get('map')
+  expect(found.ok && (await found.value!.text())).toBe('drawing')
+  await storage.remove('map')
+  expect(await storage.get('map')).toEqual({ ok: true, value: null })
+})
+
 it('reports unsupported features instead of throwing', async () => {
   const platform = createWebPlatform(fakeWindow({}))
   const onError = vi.fn()

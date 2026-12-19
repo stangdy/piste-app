@@ -1,4 +1,4 @@
-import { Map, Marker, setWorkerUrl, type GeoJSONSource, type StyleSpecification } from 'maplibre-gl'
+import { Map, Marker, setWorkerUrl, type GeoJSONSource, type PaddingOptions, type StyleSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { circle } from '../../core/geo.ts'
@@ -36,19 +36,59 @@ export function surroundings({ bbox: [south, west, north, east] }: ResortPack): 
   return [south - MARGIN, west - MARGIN, north + MARGIN, east + MARGIN]
 }
 
-export function createMapView(container: HTMLElement, pack: ResortPack, style: StyleSpecification): MapView {
+/** West, south, east, north, as the map library wants it. */
+type Bounds = [number, number, number, number]
+
+/** Translates between the real world and what a view shows. */
+export interface Projection {
+  toView(camera: Camera): Camera
+  fromView(camera: Camera): Camera
+  /** Where to draw a position and its accuracy circle, or null if it is off the map. */
+  dot(fix: Fix): { at: LatLon; radius: number } | null
+}
+
+export interface ViewOptions {
+  style: StyleSpecification
+  /** Shown when the view opens. */
+  bounds: Bounds
+  maxBounds: Bounds
+  maxZoom: number
+  padding: PaddingOptions
+  projection: Projection
+}
+
+const TRUE_TO_LIFE: Projection = {
+  toView: (camera) => camera,
+  fromView: (camera) => camera,
+  dot: (fix) => ({ at: fix, radius: fix.accuracy }),
+}
+
+/** A view drawn to scale, opening on all the runs and lifts. */
+export function createScaleView(container: HTMLElement, pack: ResortPack, style: StyleSpecification): MapView {
   const [south, west, north, east] = surroundings(pack)
   const points = pack.graph.edges.flatMap((edge) => edge.path)
   const lats = points.map((p) => p.lat)
   const lons = points.map((p) => p.lon)
 
+  return createMapView(container, {
+    style,
+    bounds: [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)],
+    maxBounds: [west, south, east, north],
+    maxZoom: MAX_ZOOM,
+    padding: { top: 150, bottom: 150, left: 24, right: 24 },
+    projection: TRUE_TO_LIFE,
+  })
+}
+
+export function createMapView(container: HTMLElement, options: ViewOptions): MapView {
+  const { style, bounds, maxBounds, maxZoom, padding, projection } = options
   const map = new Map({
     container,
     style,
-    bounds: [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)],
-    fitBoundsOptions: { padding: { top: 150, bottom: 150, left: 24, right: 24 } },
-    maxBounds: [west, south, east, north],
-    maxZoom: MAX_ZOOM,
+    bounds,
+    fitBoundsOptions: { padding },
+    maxBounds,
+    maxZoom,
     dragRotate: false,
     pitchWithRotate: false,
     // The app shows its own credits, clear of the controls.
@@ -77,20 +117,23 @@ export function createMapView(container: HTMLElement, pack: ResortPack, style: S
     showLayer,
     camera() {
       const { lat, lng } = map.getCenter()
-      return { centre: { lat, lon: lng }, zoom: map.getZoom() }
+      return projection.fromView({ centre: { lat, lon: lng }, zoom: map.getZoom() })
     },
-    look({ centre, zoom }, animate = false) {
-      const target = { center: position(centre), zoom: Math.min(zoom, MAX_ZOOM) }
+    look(camera, animate = false) {
+      const { centre, zoom } = projection.toView(camera)
+      const target = { center: position(centre), zoom: Math.min(zoom, maxZoom) }
       if (animate) map.easeTo({ ...target, duration: 500 })
       else map.jumpTo(target)
     },
     showPosition(fix) {
-      marker.setLngLat(position(fix))
-      if (!placed) marker.addTo(map)
-      placed = true
+      const dot = projection.dot(fix)
+      if (dot) marker.setLngLat(position(dot.at))
+      if (dot && !placed) marker.addTo(map)
+      if (!dot) marker.remove()
+      placed = dot !== null
       void loaded.then(() => {
-        const ring = circle(fix, fix.accuracy).map(position)
-        map.getSource<GeoJSONSource>('accuracy')!.setData(feature({ type: 'Polygon', coordinates: [ring] }))
+        const ring = dot ? circle(dot.at, dot.radius).map(position) : []
+        map.getSource<GeoJSONSource>('accuracy')!.setData(feature({ type: 'Polygon', coordinates: dot ? [ring] : [] }))
       })
     },
     showNames(on) {

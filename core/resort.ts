@@ -1,3 +1,4 @@
+import type { Trace } from './drawn-map.ts'
 import type { Difficulty, Graph, Point } from './graph.ts'
 import type { LatLon } from './types.ts'
 
@@ -30,8 +31,6 @@ export interface ResortConfig {
   lifts: Record<string, string[]>
   /** Opening hours per lift and season. Null until confirmed with the resort. */
   liftHours: null
-  /** Pages or files for the official map. */
-  officialMapUrls: string[]
   baseMaps: BaseMap[]
 }
 
@@ -45,6 +44,17 @@ export interface Place {
   kind: 'restaurant' | 'peak' | 'col' | 'parking' | 'settlement'
   name: string
   at: Point
+}
+
+/** The resort's own piste map. The image is never shipped: each phone fetches it from the resort. */
+export interface OfficialMap {
+  url: string
+  /** The traces fit only this exact file. */
+  sha256: string
+  width: number
+  height: number
+  credit: string
+  traces: Trace[]
 }
 
 /** resorts/<id>/pack.json: generated, and everything the app knows about a resort. */
@@ -62,5 +72,6 @@ export interface ResortPack {
   boundary: LatLon[]
   areas: Area[]
   places: Place[]
+  official: OfficialMap | null
   graph: Graph
 }

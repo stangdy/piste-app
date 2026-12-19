@@ -2,6 +2,7 @@ import { insidePolygon } from '../core/geo.ts'
 import { buildGraph, reachable, type Difficulty, type Line, type Point } from '../core/graph.ts'
 import type { Area, Box, Place, ResortConfig, ResortPack } from '../core/resort.ts'
 import type { LatLon } from '../core/types.ts'
+import { matchOfficialMap, type OfficialMatch } from './official.ts'
 import { coordinateKey, positionOf, type OsmElement, type Source } from './source.ts'
 
 const LIFT_TYPES = new Set([
@@ -19,7 +20,7 @@ export interface PackResult {
   problems: string[]
 }
 
-export function buildPack(config: ResortConfig, source: Source, terrain: Box): PackResult {
+export function buildPack(config: ResortConfig, source: Source, terrain: Box, official: OfficialMatch | null): PackResult {
   const boundary = source.elements.find((e) => e.type === 'way' && e.id === config.boundaryWay)?.geometry
   if (!boundary) throw new Error(`boundary way ${config.boundaryWay} is missing from the map data`)
 
@@ -83,6 +84,7 @@ export function buildPack(config: ResortConfig, source: Source, terrain: Box): P
       boundary,
       areas,
       places,
+      official: official && matchOfficialMap(official, graph),
       graph,
     },
     warnings,
