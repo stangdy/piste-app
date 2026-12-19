@@ -37,7 +37,8 @@ OpenStreetMap check for Phase 2 (2026-12-19, Overpass, bbox 45.54,6.85,45.62,6.9
 - Use the resort boundary, way 601128808, to select features. The bounding box alone also returns La Rosière and Les Arcs lifts and runs.
 - Inside it: 4 chairlifts (Grand Plan, Arpettaz, Aiguille, Marquise), 2 carpets (Marmottes, Galopins), 57 run lines and 23 run areas.
 - All lifts and runs form one connected network with a 40 m join distance, and every lift end touches a run.
-- Run ends that do not meet anything: Retour Bataillettaz (135 m away) and Plan Bois (52 m). Check these against the piste map.
+- Plan Bois and Natur'Renard join just outside the boundary; the pipeline now keeps runs that cross it.
+- Retour Bataillettaz is a real dead end. It serves the Bataillettaz chalets, at 1,508 m beside Route de la Guersa, about 350 m in a straight line from the Grand Plan lift. No source found says how to get back; walking by road is an assumption.
 - Heights come from IGN (France). The Aiguille lift tops out at 2,622 m, which agrees with the brief. The 2,552 m in OSM is the nearby col.
 - Lift ride times are tagged (`aerialway:duration`), which helps routing later.
 
