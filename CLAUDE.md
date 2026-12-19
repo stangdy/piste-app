@@ -1,0 +1,46 @@
+# Piste map app
+
+Installable web app showing a skier's GPS position on the resort's piste map and on a real satellite/topo map, with a one-tap switch between them. First resort: Sainte Foy Tarentaise. Adding a resort must be a data task, not a code change.
+
+Read `docs/brief.md` (local only, not in git) and `docs/progress.md` at the start of each session.
+
+## Layout
+
+- `app/`: the web app (UI, views, switching)
+- `app/platform/`: the only place device APIs may be used, behind one interface with an adapter per platform
+- `core/`: pure TypeScript (transforms, snapping, geo maths, routing)
+- `pipeline/`: build-time data pipeline (fetch OSM, detect, match, fit, gate)
+- `resorts/<id>/`: `resort.json` (config), `pack.json` (generated), `private/` (official map, gitignored)
+- `tests/`: unit, Playwright and fit-accuracy tests
+
+## Rules
+
+- Work one phase at a time. Meet its acceptance criteria before starting the next.
+- `core/` has no DOM, browser or map-library imports. Every change to it comes with unit tests.
+- Never call a device API (location, compass, files, share, storage, keep-awake) outside `app/platform/`.
+- No resort-specific names or values in code. They belong in `resorts/<id>/`.
+- Lift names, coordinates and elevations come from OSM or the resort, never from memory.
+- Never commit or publish an official piste map image.
+- Secrets go in environment variables, never in git. Tile URLs go in configuration, not code.
+- Credit OpenStreetMap (ODbL) and each tile provider on screen.
+- The app must work offline after its first load. No account, no server; data stays on the device.
+- UI: large controls, high contrast, usable with gloves, from 360 px wide. Every UI change gets a Playwright screenshot at iPhone size and is tested on iPhone and Pixel profiles.
+- Work on branches. Andy approves anything that deploys.
+- End each session with a short note in `docs/progress.md`.
+
+## Stack
+
+- Node 26, TypeScript, Vite, a service worker for offline use, Vitest, Playwright.
+- MapLibre GL JS for both views, from Phase 2.
+- No ESLint for now: typescript-eslint 8.76 does not support TypeScript 7.
+- Playwright supports service workers only in Chromium, so offline use on iPhone is checked on a real device.
+
+## Phases
+
+1. Foundations: an empty app that installs and loads offline
+2. Sainte Foy MVP: both views, GPS dot, toggle, picture-in-picture
+3. Auto-anchoring and snapping
+4. Public-ready map flow
+5. Maintenance agent
+6. More resorts and native apps
+7. Routing

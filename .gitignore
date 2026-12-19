@@ -1,0 +1,22 @@
+# Official piste maps are copyrighted: never commit them
+resorts/*/private/
+
+# The full brief stays on this Mac; CLAUDE.md holds the technical rules
+docs/brief.md
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
+*.tsbuildinfo
+
+# Local files
+.DS_Store
+.claude/settings.local.json
