@@ -1,20 +1,33 @@
 # Progress
 
-## 2026-12-19: Phase 1 started
+## 2026-12-19: Phase 1, steps 1 to 4
 
 Done:
 - Mac set up: Xcode licence, Homebrew, Node 26, GitHub CLI.
 - Step 1: local git repo, folder layout, `.gitignore`, `CLAUDE.md`.
+- Step 2: app skeleton (Vite + TypeScript).
+- Step 3: platform layer with a web adapter. Working: connectivity, location, share, keep-awake. Reporting "unsupported" until built: compass, files, storage.
+- Step 4: manifest, icons and service worker. Updates wait for a tap on "Update ready".
+
+Checked:
+- Unit tests, type-check and build pass.
+- Playwright on Pixel 7 and a 360 px wide phone: layout, offline opening, update prompt, install requirements.
+- iPhone 16 Pro simulator (iOS 18.5): added to the Home Screen, then opened from a cold start with the server shut down.
+
+Problems on this Mac:
+- The project is in `~/Documents`, which iCloud Drive syncs. With `node_modules` there, `vite build` hung on a file read. Builds were reliable in a copy outside iCloud. Move the project before running `npm install` here.
+- The disk is 99% full (about 3 GB free).
+- Playwright's WebKit crashes at launch, even on a blank page, on macOS 26.0.1. The `iphone` test project therefore fails here, and so does `npm run check`. Try again after a macOS update.
+
+Known and accepted:
+- `npm audit` reports 4 moderate issues from `minimatch`, used by `vite-plugin-pwa` at build time only. It is not in the app.
 
 Decisions:
 - Local git only for now. No GitHub repo exists yet; hosting is undecided.
 - `docs/brief.md` is gitignored, so it can stay private if the repo becomes public.
 
 Next:
-- Step 2: app skeleton (Vite + TypeScript).
-- Step 3: platform layer, web adapter only.
-- Step 4: manifest, icons and service worker.
-- Step 5: CI. Checks can run locally, but CI needs a GitHub repo.
+- Step 5: CI. Needs a GitHub repo.
 - Step 6: deploy over https. Needs the hosting decision.
 - Step 7: flight-mode check on a real iPhone. Needs step 6.
 
