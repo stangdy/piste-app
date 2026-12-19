@@ -1,7 +1,7 @@
 import type { Fix } from '../../core/types'
 
 export type Failure = 'unsupported' | 'denied' | 'failed'
-export type Result<T = void> = { ok: true; value: T } | { ok: false; reason: Failure }
+export type Result<T = void, R = Failure> = { ok: true; value: T } | { ok: false; reason: R }
 export type Stop = () => void
 
 export interface PickedFile {
@@ -37,6 +37,14 @@ export interface Platform {
     get(key: string): Promise<Result<Blob | null>>
     set(key: string, value: Blob): Promise<Result>
     remove(key: string): Promise<Result>
+  }
+  /** Map tiles kept on the device until removed. The service worker serves them offline. */
+  offlineMaps: {
+    /** Which of these addresses are not stored yet. */
+    missing(urls: string[]): Promise<Result<string[]>>
+    save(url: string, signal: AbortSignal): Promise<Result<void, Failure | 'full'>>
+    /** Asks the device not to clear stored maps when it runs short of space. */
+    protect(): Promise<Result>
   }
   keepAwake: {
     /** Keeps the screen on until the returned function is called. */

@@ -155,6 +155,63 @@ test.describe('far from the resort', () => {
   })
 })
 
+test.describe('saving maps', () => {
+  test.skip(({ browserName }) => browserName !== 'chromium', 'Playwright supports service workers only in Chromium')
+
+  test('can pause, carry on, and then show every map with no network', async ({ page, context, app }, testInfo) => {
+    test.setTimeout(90_000)
+    await page.goto(app.url)
+    await offlineReady(page)
+    const button = page.locator('#download')
+    await expect(button).toHaveText(/^Save maps offline \(\d\d MB\)$/)
+
+    await button.click()
+    await expect(button).toHaveText(/^Saving maps [1-9]\d?%/)
+    await page.screenshot({ path: testInfo.outputPath('saving.png') })
+    await button.click()
+    await expect(button).toHaveText(/^Save maps offline/)
+    await expect(page.locator('#maps-ready')).toHaveText(/^Maps \d+% saved$/)
+
+    // What was saved is kept after closing the app.
+    await page.reload()
+    await expect(page.locator('#maps-ready')).toHaveText(/^Maps \d+% saved$/)
+    await button.click()
+    await expect(page.locator('#maps-ready')).toHaveText('Satellite and topo maps saved', { timeout: 60_000 })
+    await expect(button).toBeHidden()
+    await page.close()
+
+    await app.stop()
+    await context.unrouteAll()
+    await context.setOffline(true)
+    // Only the saved copies may be used, not tiles kept because they were looked at.
+    const reopened = await context.newPage()
+    await reopened.goto(app.url)
+    await reopened.evaluate(() => caches.delete('map-tiles'))
+    const failed: string[] = []
+    reopened.on('requestfailed', (request) => {
+      // The map cancels requests it no longer needs; those are not failures.
+      if (request.failure()?.errorText !== 'net::ERR_ABORTED') failed.push(request.url())
+    })
+    await reopened.reload()
+    await mapReady(reopened)
+    await expect(reopened.locator('#maps-ready')).toHaveText('Satellite and topo maps saved')
+    await reopened.locator('#switch').click()
+    await reopened.getByRole('button', { name: 'Show Topo map' }).click()
+    await reopened.waitForTimeout(1500)
+    expect(failed).toEqual([])
+  })
+
+  test('says so when the connection drops, and can carry on', async ({ page, context, app }) => {
+    test.setTimeout(60_000)
+    await page.goto(app.url)
+    await mapReady(page)
+    await context.route('https://data.geopf.fr/**', (route) => route.abort())
+    await page.locator('#download').click()
+    await expect(page.locator('#download-problem')).toHaveText(/^Saving maps stopped/, { timeout: 30_000 })
+    await expect(page.locator('#download')).toHaveText(/^Save maps offline/)
+  })
+})
+
 test.describe('installed app', () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'Playwright supports service workers only in Chromium')
 

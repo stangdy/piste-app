@@ -1,8 +1,10 @@
 import { byId } from './dom.ts'
+import { resortTiles, setUpDownload } from './download.ts'
 import { setUpOffline } from './offline.ts'
 import { createWebPlatform } from './platform/web.ts'
 import { setUpPosition } from './position.ts'
 import { loadResort } from './resorts.ts'
+import { surroundings } from './views/map-view.ts'
 import { createPisteMap } from './views/piste-map.ts'
 import { baseLayer, createRealMap } from './views/real-map.ts'
 import { createSwitcher } from './views/switcher.ts'
@@ -27,6 +29,8 @@ const pisteMap = createPisteMap(byId('piste-map'), pack, terrainUrl)
 const realMap = createRealMap(byId('real-map'), pack)
 const views = createSwitcher(pisteMap, realMap, pack.bbox, () => position.onUserMove())
 const position = setUpPosition(platform, pack, views)
+
+void setUpDownload(platform, resortTiles(pack, surroundings(pack)))
 
 let base = 0
 const nextBase = () => (base + 1) % pack.baseMaps.length

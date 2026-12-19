@@ -14,7 +14,7 @@
     "Galopins": ["Tapis Galopins"]
   },
   "liftHours": null,
-  "officialMapUrls": [],
+  "officialMapUrls": ["https://saintefoy-leat.b-cdn.net/documents/map.jpg"],
   "baseMaps": [
     {
       "id": "satellite",

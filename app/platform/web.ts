@@ -1,6 +1,9 @@
 import type { Failure, Platform, Result } from './types'
 
 const fail = (reason: Failure): { ok: false; reason: Failure } => ({ ok: false, reason })
+/** Also named in vite.config.ts, where the service worker reads it. */
+const MAP_STORE = 'offline-maps'
+
 const unsupported = async () => fail('unsupported')
 
 async function attempt<T>(action: () => Promise<T>): Promise<Result<T>> {
@@ -57,6 +60,36 @@ export function createWebPlatform(win: Window = window): Platform {
     share: {
       url: async (title, url) =>
         'share' in nav ? attempt(() => nav.share({ title, url })) : fail('unsupported'),
+    },
+
+    offlineMaps: {
+      missing: async (urls) => {
+        if (!win.caches) return fail('unsupported')
+        return attempt(async () => {
+          const store = await win.caches.open(MAP_STORE)
+          const stored = new Set((await store.keys()).map((request) => request.url))
+          return urls.filter((url) => !stored.has(new URL(url).href))
+        })
+      },
+      save: async (url, signal) => {
+        if (!win.caches) return fail('unsupported')
+        try {
+          // 'no-store' tells the service worker not to keep a second copy.
+          const response = await win.fetch(url, { signal, cache: 'no-store' })
+          if (response.status !== 200) throw new Error(`${response.status} for ${url}`)
+          await (await win.caches.open(MAP_STORE)).put(url, response)
+          return { ok: true, value: undefined }
+        } catch (error) {
+          const full = error instanceof Error && error.name === 'QuotaExceededError'
+          return { ok: false, reason: full ? 'full' : 'failed' }
+        }
+      },
+      protect: async () => {
+        if (!nav.storage?.persist) return fail('unsupported')
+        return attempt(async () => {
+          if (!(await nav.storage.persist())) throw new Error('Not granted')
+        })
+      },
     },
 
     keepAwake: {

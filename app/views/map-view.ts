@@ -2,7 +2,7 @@ import { Map, Marker, setWorkerUrl, type GeoJSONSource, type StyleSpecification 
 import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { circle } from '../../core/geo.ts'
-import type { ResortPack } from '../../core/resort.ts'
+import type { Box, ResortPack } from '../../core/resort.ts'
 import type { Fix, LatLon } from '../../core/types.ts'
 import { feature, position } from './layers.ts'
 
@@ -29,9 +29,15 @@ export interface MapView {
 }
 
 const MAX_ZOOM = 19
+const MARGIN = 0.1
+
+/** As far as the map can be moved: a little beyond the resort, so its edges can be centred. */
+export function surroundings({ bbox: [south, west, north, east] }: ResortPack): Box {
+  return [south - MARGIN, west - MARGIN, north + MARGIN, east + MARGIN]
+}
 
 export function createMapView(container: HTMLElement, pack: ResortPack, style: StyleSpecification): MapView {
-  const [south, west, north, east] = pack.bbox
+  const [south, west, north, east] = surroundings(pack)
   const points = pack.graph.edges.flatMap((edge) => edge.path)
   const lats = points.map((p) => p.lat)
   const lons = points.map((p) => p.lon)
@@ -41,8 +47,7 @@ export function createMapView(container: HTMLElement, pack: ResortPack, style: S
     style,
     bounds: [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)],
     fitBoundsOptions: { padding: { top: 150, bottom: 150, left: 24, right: 24 } },
-    // A little room around the resort, so its edges can be centred.
-    maxBounds: [west - 0.1, south - 0.1, east + 0.1, north + 0.1],
+    maxBounds: [west, south, east, north],
     maxZoom: MAX_ZOOM,
     dragRotate: false,
     pitchWithRotate: false,
