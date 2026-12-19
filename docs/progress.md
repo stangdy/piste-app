@@ -67,3 +67,8 @@ Phase 2 progress:
 
 Needed for Phase 2:
 - The prototype, `sainte-foy-piste-overlay.html`.
+
+Next version (asked for by Andy, 2026-12-19):
+- Rotate the map with two fingers, kept in step across the piste, resort and real maps.
+- A compass button that flips between facing the way the phone points and the standard layout, as in Google Maps.
+- Points to settle: the resort's drawing looks from the west, so "up" on it is roughly east, and its rotation must be translated like its position is (`core/drawn-map.ts`). iPhones allow compass access only after a tap, through `app/platform/`. Names, arrows and the dot must stay readable at any angle.
