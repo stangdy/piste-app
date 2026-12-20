@@ -1,3 +1,4 @@
+import { headingFromAngles, normalise } from '../../core/heading'
 import type { Failure, Platform, Result } from './types'
 
 const fail = (reason: Failure): { ok: false; reason: Failure } => ({ ok: false, reason })
@@ -7,6 +8,13 @@ const MAP_STORE = 'offline-maps'
 /** Stored files need an address, though nothing is ever fetched from it. */
 const FILE_STORE = 'files'
 const fileUrl = (key: string) => `https://files.invalid/${encodeURIComponent(key)}`
+
+/** A device with no compass stays silent, so this is how long to wait for one. Milliseconds. */
+const COMPASS_PATIENCE = 3000
+
+/** iPhones add a ready-made compass direction. They and newer Android phones ask permission first. */
+type OrientationEvent = DeviceOrientationEvent & { webkitCompassHeading?: number }
+type OrientationSensor = { requestPermission?: () => Promise<'granted' | 'denied'> }
 
 const unsupported = async () => fail('unsupported')
 
@@ -125,14 +133,48 @@ export function createWebPlatform(win: Window = window): Platform {
       },
     },
 
-    // Not built yet. Compass is due in Phase 3; files when first needed.
     compass: {
-      requestPermission: unsupported,
-      watch(_onHeading, onError) {
-        onError('unsupported')
-        return () => {}
+      requestPermission: async () => {
+        const sensor = (win as { DeviceOrientationEvent?: OrientationSensor }).DeviceOrientationEvent
+        if (!sensor) return fail('unsupported')
+        if (!sensor.requestPermission) return { ok: true, value: undefined }
+        const answer = await attempt(() => sensor.requestPermission!())
+        if (!answer.ok) return answer
+        return answer.value === 'granted' ? { ok: true, value: undefined } : fail('denied')
+      },
+      watch(onHeading, onError) {
+        if (!('DeviceOrientationEvent' in win)) {
+          onError('unsupported')
+          return () => {}
+        }
+        // Android keeps true compass directions apart from ones that start at zero.
+        const name = 'ondeviceorientationabsolute' in win ? 'deviceorientationabsolute' : 'deviceorientation'
+        const silent = setTimeout(() => onError('failed'), COMPASS_PATIENCE)
+        const onEvent = (event: Event) => {
+          const { webkitCompassHeading: ready, absolute, alpha, beta, gamma } = event as OrientationEvent
+          let heading: number
+          let turned = win.screen?.orientation?.angle ?? 0
+          // iPhones report -1 until the compass has settled.
+          if (typeof ready === 'number') {
+            if (ready < 0) return
+            heading = ready
+            // Apple's devices are taller than wide when upright, so any turn reported then is wrong.
+            if (win.innerHeight > win.innerWidth) turned = 0
+          } else if (absolute && alpha !== null && beta !== null && gamma !== null) {
+            heading = headingFromAngles(alpha, beta, gamma)
+          } else return
+          clearTimeout(silent)
+          // Sensors measure from the phone's own top edge, wherever the screen's top is now.
+          onHeading(normalise(heading + turned))
+        }
+        win.addEventListener(name, onEvent)
+        return () => {
+          clearTimeout(silent)
+          win.removeEventListener(name, onEvent)
+        }
       },
     },
+    // Not built until first needed.
     files: { pick: unsupported, save: unsupported },
   }
 }

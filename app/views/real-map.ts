@@ -1,5 +1,5 @@
 import type { ResortPack } from '../../core/resort.ts'
-import { ACCURACY_LAYER, byZoom, FONT, LIFT_COLOUR, resortSources, RUN_COLOUR } from './layers.ts'
+import { ACCURACY_LAYER, pathLayers, byZoom, FONT, LIFT_COLOUR, resortSources, RUN_COLOUR } from './layers.ts'
 import { createScaleView, type MapView } from './map-view.ts'
 
 export const baseLayer = (id: string) => `base-${id}`
@@ -27,6 +27,7 @@ export function createRealMap(container: HTMLElement, pack: ResortPack): MapView
         layout: { visibility: i === 0 ? ('visible' as const) : ('none' as const) },
       })),
       { id: 'areas', type: 'fill', source: 'areas', paint: { 'fill-color': RUN_COLOUR, 'fill-opacity': 0.22 } },
+      ...pathLayers(11, 20),
       { id: 'runs-casing', type: 'line', source: 'runs', layout: round, paint: { 'line-color': '#fff', 'line-width': byZoom(4, 10) } },
       { id: 'runs', type: 'line', source: 'runs', layout: round, paint: { 'line-color': RUN_COLOUR, 'line-width': byZoom(2.5, 6) } },
       { id: 'lifts-casing', type: 'line', source: 'lifts', paint: { 'line-color': '#fff', 'line-width': byZoom(5, 9) } },

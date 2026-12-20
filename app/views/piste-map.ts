@@ -1,5 +1,5 @@
 import type { ResortPack } from '../../core/resort.ts'
-import { ACCURACY_LAYER, byZoom, FONT, LIFT_COLOUR, resortSources, RUN_COLOUR } from './layers.ts'
+import { ACCURACY_LAYER, pathLayers, byZoom, FONT, LIFT_COLOUR, resortSources, RUN_COLOUR } from './layers.ts'
 import { createScaleView, type MapView } from './map-view.ts'
 
 const BLACK = '#111'
@@ -22,6 +22,7 @@ export function createPisteMap(container: HTMLElement, pack: ResortPack, terrain
       { id: 'background', type: 'background', paint: { 'background-color': '#dbe6ee' } },
       { id: 'terrain', type: 'raster', source: 'terrain', paint: { 'raster-fade-duration': 0 } },
       { id: 'areas', type: 'fill', source: 'areas', paint: { 'fill-color': '#fff', 'fill-opacity': 0.9 } },
+      ...pathLayers(13, 30),
       { id: 'runs-casing', type: 'line', source: 'runs', layout: round, paint: { 'line-color': '#fff', 'line-width': byZoom(6, 18) } },
       { id: 'runs', type: 'line', source: 'runs', layout: round, paint: { 'line-color': RUN_COLOUR, 'line-width': byZoom(4, 13) } },
       { id: 'lifts-casing', type: 'line', source: 'lifts', paint: { 'line-color': '#fff', 'line-width': byZoom(5, 9) } },

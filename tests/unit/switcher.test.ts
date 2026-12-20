@@ -4,7 +4,7 @@ import type { Camera, MapView } from '../../app/views/map-view'
 import { createSwitcher } from '../../app/views/switcher'
 
 function fakeView(zoom: number) {
-  let camera: Camera = { centre: { lat: 45.58, lon: 6.9 }, zoom }
+  let camera: Camera = { centre: { lat: 45.58, lon: 6.9 }, zoom, bearing: null }
   let moved = (_byUser: boolean) => {}
   const classes = new Set<string>()
   const container = {
@@ -14,8 +14,17 @@ function fakeView(zoom: number) {
   const view: MapView = {
     container,
     camera: () => camera,
-    look: (next) => void (camera = { centre: { lat: next.centre.lat, lon: next.centre.lon }, zoom: next.zoom }),
-    showPosition() {}, showNames() {}, showLayer() {}, resize() {},
+    // Like the real map, it reports moves made by the app as well as the user's.
+    look: (next) => {
+      camera = { centre: { lat: next.centre.lat, lon: next.centre.lon }, zoom: next.zoom, bearing: next.bearing }
+      moved(false)
+    },
+    turn: (bearing) => {
+      camera = { ...camera, bearing }
+      moved(false)
+    },
+    north: () => -(camera.bearing ?? 0),
+    showPosition() {}, showHeading() {}, showPath() {}, showNames() {}, showLayer() {}, resize() {},
     onMove: (listener) => void (moved = listener),
   }
   return { view, drag: (next: Camera) => { camera = next; moved(true) } }
@@ -33,7 +42,7 @@ function setUp() {
 describe('switcher', () => {
   it('hands the same camera over when swapping', () => {
     const { piste, real, views } = setUp()
-    const camera = { centre: { lat: 45.575, lon: 6.92 }, zoom: 15.5 }
+    const camera = { centre: { lat: 45.575, lon: 6.92 }, zoom: 15.5, bearing: 40 }
     piste.drag(camera)
     views.swap()
     expect(views.main).toBe(real.view)
@@ -48,12 +57,43 @@ describe('switcher', () => {
     expect(real.view.camera().centre).toEqual(piste.view.camera().centre)
   })
 
+  it('keeps both maps turned the same way, whoever turned them', () => {
+    const { piste, real, views } = setUp()
+    piste.drag({ centre: { lat: 45.575, lon: 6.92 }, zoom: 14, bearing: 70 })
+    expect(views.turned).toBe('turned')
+    expect(real.view.camera().bearing).toBe(70)
+    views.straighten()
+    expect(views.turned).toBe('upright')
+    views.showPosition(SKIER)
+    expect(piste.view.camera().bearing).toBeNull()
+    expect(real.view.camera().bearing).toBeNull()
+  })
+
+  it('turns with the user until they move the map', () => {
+    const { piste, real, views, userMoves } = setUp()
+    views.showPosition(SKIER)
+    views.follow(true)
+    views.face()
+    views.showHeading(0)
+    views.showHeading(120)
+    expect(piste.view.camera().bearing).toBe(120)
+    expect(real.view.camera().bearing).toBe(120)
+    expect(piste.view.camera().centre).toEqual({ lat: SKIER.lat, lon: SKIER.lon })
+    views.swap()
+    expect(real.view.camera().bearing).toBe(120)
+    real.drag({ ...real.view.camera(), bearing: 100 })
+    views.showHeading(200)
+    expect(views.turned).toBe('turned')
+    expect(userMoves()).toBe(1)
+    expect(real.view.camera().bearing).toBe(100)
+  })
+
   it('stops following once the user moves the map, and says so once', () => {
     const { piste, views, userMoves } = setUp()
     views.showPosition(SKIER)
     views.follow(true)
     expect(piste.view.camera().centre).toEqual({ lat: SKIER.lat, lon: SKIER.lon })
-    const moved = { centre: { lat: 45.57, lon: 6.9 }, zoom: 15 }
+    const moved = { centre: { lat: 45.57, lon: 6.9 }, zoom: 15, bearing: null }
     piste.drag(moved)
     piste.drag(moved)
     expect(userMoves()).toBe(1)

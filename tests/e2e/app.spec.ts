@@ -2,8 +2,9 @@ import { rm } from 'node:fs/promises'
 import { expect, type Page } from '@playwright/test'
 import { standInForResort, standInForTiles, test } from './server'
 
-// Part-way up the Arpettaz lift, and a place far from any resort.
+// Part-way up the Arpettaz lift, half-way down La Savonnette, and a place far from any resort.
 const ON_LIFT = { latitude: 45.57915, longitude: 6.9102, accuracy: 30 }
+const ON_RUN = { latitude: 45.578098, longitude: 6.897545, accuracy: 8 }
 const LONDON = { latitude: 51.5, longitude: -0.12, accuracy: 30 }
 
 async function mapReady(page: Page) {
@@ -118,6 +119,226 @@ test.describe('position', () => {
     await locate.click()
     await expect(locate).toHaveAttribute('aria-pressed', 'true')
     await expect.poll(() => dotOffset(page)).toBeLessThan(3)
+  })
+})
+
+test.describe('turning the map', () => {
+  test.use({ permissions: ['geolocation'], geolocation: ON_LIFT })
+  const near = (angle: number, wanted: number) => Math.abs(((angle - wanted + 540) % 360) - 180)
+
+  test('the compass button flips between facing and normal on every map', async ({ page, app }, testInfo) => {
+    await addCompass(page)
+    await page.goto(app.url)
+    await mapReady(page)
+    await expect.poll(() => dotOffset(page)).toBeLessThan(3)
+    const compass = page.locator('#compass')
+    await expect(compass).toHaveAccessibleName('Turn the map the way I face')
+    await compass.click()
+    await face(page, 120)
+    await expect(compass).toHaveAttribute('aria-pressed', 'true')
+    // Facing south-east puts north to the back left, and the beam straight up.
+    await expect.poll(async () => near(await pointing(page, '#needle'), 240)).toBeLessThan(4)
+    expect(near(await pointing(page, '#piste-map .you'), 0)).toBeLessThan(4)
+    expect(near(await pointing(page, '#real-map .you'), 0)).toBeLessThan(4)
+    await expect.poll(() => dotOffset(page)).toBeLessThan(3)
+    await page.screenshot({ path: testInfo.outputPath('facing.png') })
+
+    await page.locator('#switch').click()
+    await expect.poll(async () => near(await pointing(page, '#needle'), 240)).toBeLessThan(4)
+    await page.locator('#switch').click()
+    await page.locator('#base').click()
+    await expect(page.locator('#official-map')).toBeVisible()
+    await expect.poll(async () => near(await pointing(page, '#needle'), 240)).toBeLessThan(4)
+    await page.waitForTimeout(500)
+    await page.screenshot({ path: testInfo.outputPath('facing-resort-map.png') })
+
+    await compass.click()
+    await expect(compass).toHaveAttribute('aria-pressed', 'false')
+    // The resort's drawing has north to its left when it is the normal way up.
+    await expect.poll(async () => near(await pointing(page, '#needle'), 260)).toBeLessThan(6)
+    await page.locator('#base').click()
+    await expect.poll(async () => near(await pointing(page, '#needle'), 0)).toBeLessThan(1)
+  })
+
+  test('two fingers turn the map, but a pinch does not', async ({ page, context, app, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Only Chromium can pretend to have fingers')
+    await page.goto(app.url)
+    await mapReady(page)
+    await expect.poll(() => dotOffset(page)).toBeLessThan(3)
+    await page.waitForTimeout(600)
+    const { width, height } = page.viewportSize()!
+    const devtools = await context.newCDPSession(page)
+    const touch = async (angleTo: number, radiusTo: number) => {
+      const at = (share: number) => {
+        const [angle, radius] = [(angleTo * share * Math.PI) / 180, 60 + (radiusTo - 60) * share]
+        return [1, -1].map((side, id) => ({ id, x: width / 2 + side * radius * Math.cos(angle), y: height / 2 + side * radius * Math.sin(angle) }))
+      }
+      await devtools.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) })
+      for (let i = 1; i <= 12; i++) {
+        await devtools.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(i / 12) })
+        await page.waitForTimeout(20)
+      }
+      await page.waitForTimeout(200)
+      await devtools.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      await page.waitForTimeout(600)
+    }
+    await touch(6, 110)
+    expect(await pointing(page, '#needle')).toBe(0)
+
+    await touch(80, 60)
+    const turned = await pointing(page, '#needle')
+    expect(turned).toBeGreaterThan(40)
+    expect(turned).toBeLessThan(90)
+    await page.locator('#switch').click()
+    expect(await pointing(page, '#needle')).toBe(turned)
+
+    await page.getByRole('button', { name: 'Turn the map back to normal' }).click()
+    await expect.poll(() => pointing(page, '#needle')).toBe(0)
+  })
+})
+
+test.describe('routes', () => {
+  test.use({ permissions: ['geolocation'], geolocation: ON_LIFT })
+  async function goTo(page: Page, group: string, name: string) {
+    await page.getByRole('button', { name: 'Find the way somewhere' }).click()
+    await page.locator('summary', { hasText: group }).click()
+    await page.locator('#picker').getByRole('button', { name, exact: true }).click()
+  }
+
+  test('guides the skier, finds a new way after a wrong turn, and ends', async ({ page, context, app }, testInfo) => {
+    await page.goto(app.url)
+    await mapReady(page)
+    await expect(page.locator('#here')).toContainText('Arpettaz lift')
+    await page.getByRole('button', { name: 'Find the way somewhere' }).click()
+    await page.locator('summary', { hasText: 'Lifts' }).click()
+    await page.screenshot({ path: testInfo.outputPath('picker.png') })
+    await page.locator('#picker').getByRole('button', { name: 'Aiguille', exact: true }).click()
+
+    const card = page.locator('#route')
+    await expect(card).toContainText('Ride Arpettaz')
+    await expect(card).toContainText(/To Aiguille: about \d+\smin/)
+    await expect(page.locator('#here')).toBeHidden()
+    await page.waitForTimeout(800)
+    await page.screenshot({ path: testInfo.outputPath('route.png') })
+    await page.locator('#base').click()
+    await expect(page.locator('#official-map')).toBeVisible()
+    await page.waitForTimeout(800)
+    await page.screenshot({ path: testInfo.outputPath('route-resort-map.png') })
+    await page.locator('#route-steps').click()
+    await expect(page.locator('#steps-list li').first()).toContainText('Ride Arpettaz')
+    await page.screenshot({ path: testInfo.outputPath('steps.png') })
+    await page.locator('#steps').getByRole('button', { name: 'Close' }).click()
+
+    // Off down another run: three readings there are a wrong turn.
+    for (let i = 0; i < 4; i++) {
+      await context.setGeolocation({ ...ON_RUN, latitude: ON_RUN.latitude - i * 0.00002 })
+      await page.waitForTimeout(300)
+    }
+    await expect(page.locator('#notice')).toContainText('new one')
+    await expect(card).toContainText('La Savonnette')
+
+    await page.getByRole('button', { name: 'End' }).click()
+    await expect(card).toBeHidden()
+    await expect(page.locator('#here')).toContainText('La Savonnette')
+  })
+
+  test('says when a colour limit makes it impossible', async ({ page, app }) => {
+    await page.goto(app.url)
+    await mapReady(page)
+    await expect(page.locator('#here')).toBeVisible()
+    await page.getByRole('button', { name: 'Find the way somewhere' }).click()
+    await page.getByText('Blue', { exact: true }).click()
+    await page.locator('summary', { hasText: 'passes' }).click()
+    await page.locator('#picker').getByRole('button', { name: 'Col de l\'Aiguille' }).click()
+    await expect(page.locator('#picker-problem')).toContainText('without a red run')
+  })
+
+  test('can be tried from home', async ({ page, context, app }) => {
+    await context.setGeolocation(LONDON)
+    await page.goto(app.url)
+    await mapReady(page)
+    await expect(page.locator('#message')).toContainText('km from')
+    await goTo(page, 'Food', 'Les Brevettes')
+    await expect(page.locator('#route')).toContainText('From the Grand Plan lift.')
+    await expect(page.locator('#route')).toContainText('Ride Grand Plan')
+  })
+})
+
+test.describe('where you are', () => {
+  test.use({ permissions: ['geolocation'], geolocation: ON_LIFT })
+
+  test('names the run or lift and the next lift', async ({ page, context, app }, testInfo) => {
+    await page.goto(app.url)
+    await mapReady(page)
+    const card = page.locator('#here')
+    await expect(card).toContainText('Arpettaz lift')
+    await expect(card).toContainText(/Next lift: Aiguille, \d+\sm from the top/)
+    await page.waitForTimeout(800)
+    await page.screenshot({ path: testInfo.outputPath('on-a-lift.png') })
+
+    await context.setGeolocation(ON_RUN)
+    await expect(card).toContainText('La Savonnette, red run')
+    await expect(card).toContainText('Nearest lift: Grand Plan')
+    await page.waitForTimeout(800)
+    await page.screenshot({ path: testInfo.outputPath('on-a-run.png') })
+    await page.locator('#switch').click()
+    await page.waitForTimeout(800)
+    await page.screenshot({ path: testInfo.outputPath('on-a-run-real-map.png') })
+
+    await context.setGeolocation({ latitude: 45.595, longitude: 6.9, accuracy: 10 })
+    await expect(card).toContainText('Not on a run or lift')
+    await context.setGeolocation(LONDON)
+    await expect(card).toBeHidden()
+  })
+})
+
+/** Gives the test browsers, which have no sensors, a compass that has been allowed. */
+const addCompass = (page: Page) =>
+  page.addInitScript(() => {
+    const sensor = Object.assign(class extends Event {}, { requestPermission: async () => 'granted' })
+    Object.defineProperty(window, 'DeviceOrientationEvent', { value: sensor })
+  })
+
+/** Holds the phone facing one way for a moment, as its compass would report it. */
+async function face(page: Page, degrees: number) {
+  await page.evaluate(async (heading) => {
+    const name = 'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation'
+    for (let i = 0; i < 20; i++) {
+      const event = new Event(name)
+      Object.assign(event, { absolute: true, alpha: (360 - heading) % 360, beta: 0, gamma: 0, webkitCompassHeading: heading })
+      dispatchEvent(event)
+      await new Promise((resolve) => setTimeout(resolve, 70))
+    }
+  }, degrees)
+}
+/** Which way something points on screen, in degrees clockwise from up. */
+const pointing = (page: Page, selector: string) =>
+  page.locator(selector).evaluate((element) => {
+    const { a, b } = new DOMMatrix(getComputedStyle(element).transform)
+    return Math.round((Math.atan2(b, a) * 180) / Math.PI + 360) % 360
+  })
+
+test.describe('facing', () => {
+  test.use({ permissions: ['geolocation'], geolocation: ON_LIFT })
+
+  test('shows a beam the way the phone faces', async ({ page, app }, testInfo) => {
+    await addCompass(page)
+    await page.goto(app.url)
+    await mapReady(page)
+    await expect(page.locator('#piste-map .position-dot')).toBeVisible()
+    await expect(page.locator('#piste-map .beam')).toBeHidden()
+    await page.getByRole('button', { name: 'Follow my position' }).click()
+    await face(page, 90)
+    await expect(page.locator('#piste-map .beam')).toBeVisible()
+    expect(Math.abs((await pointing(page, '#piste-map .you')) - 90)).toBeLessThan(4)
+    await page.screenshot({ path: testInfo.outputPath('beam.png') })
+
+    // The resort's drawing looks from the west, so east is up its page.
+    await page.locator('#base').click()
+    await expect(page.locator('#official-map .beam')).toBeVisible()
+    const up = await pointing(page, '#official-map .you')
+    expect(Math.min(up, 360 - up)).toBeLessThan(50)
+    await page.screenshot({ path: testInfo.outputPath('beam-resort-map.png') })
   })
 })
 

@@ -1,4 +1,5 @@
-import { nearestOnPath, pathLength } from './geo.ts'
+import { destination, nearestOnPath, pathLength } from './geo.ts'
+import { normalise } from './heading.ts'
 import type { LatLon } from './types.ts'
 
 /** A spot on a drawing, in image pixels from the top left. */
@@ -16,8 +17,12 @@ export interface DrawnMap {
   /** A smooth version of the above, for moving the view around. */
   toDrawing(p: LatLon): Pixel
   toGround(p: Pixel): LatLon
+  /** Which way a compass direction points on the drawing around a spot, in degrees clockwise from up. */
+  direction(p: LatLon, bearing: number): number
   /** Pixels drawn per metre, on average. */
   scale: number
+  /** Where north points on the drawing overall, in degrees clockwise from up. Steady, unlike `direction`. */
+  north: number
 }
 
 /** GPS is this uncertain at best, so closer lines count as no closer. Metres. */
@@ -28,6 +33,9 @@ const ESTIMATE = 60
 const PULL = 4
 /** Keeps weights finite on top of a known point. Metres. */
 const SOFTEN = 8
+
+/** Directions are measured across this far each way. Any less picks up the drawing's small wiggles. Metres. */
+const LOOK_AROUND = 100
 
 const METRES_PER_DEGREE = 111_195
 
@@ -146,6 +154,25 @@ export function createDrawnMap(traces: readonly Trace[]): DrawnMap {
       }
       return { lat: lat0 + best.north / METRES_PER_DEGREE, lon: lon0 + best.east / perLon }
     },
+    direction(p, bearing) {
+      const back = smooth(destination(p, -LOOK_AROUND, bearing))
+      const ahead = smooth(destination(p, LOOK_AROUND, bearing))
+      return normalise((Math.atan2(ahead.x - back.x, back.y - ahead.y) * 180) / Math.PI)
+    },
     scale: drawn / ground,
+    north: overallNorth(pairs),
   }
+}
+
+/** The one turn that best lines the ground up with the drawing as a whole. */
+function overallNorth(pairs: readonly Pair[]): number {
+  const mean = (pick: (p: Pair) => number) => pairs.reduce((sum, p) => sum + pick(p), 0) / pairs.length
+  const [me, mn, mx, my] = [mean((p) => p.east), mean((p) => p.north), mean((p) => p.x), mean((p) => p.y)]
+  let [along, across] = [0, 0]
+  for (const p of pairs) {
+    const [east, north, right, up] = [p.east - me, p.north - mn, p.x - mx, my - p.y]
+    along += east * right + north * up
+    across += north * right - east * up
+  }
+  return normalise((Math.atan2(across, along) * 180) / Math.PI)
 }

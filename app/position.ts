@@ -11,8 +11,11 @@ const MESSAGES: Record<Failure, string> = {
   unsupported: 'This device can’t share its position.',
 }
 
-/** Shows the user's position, and keeps it centred while the button is on. */
-export function setUpPosition(platform: Platform, pack: ResortPack, views: Switcher) {
+/**
+ * Shows the user's position, and keeps it centred while the button is on.
+ * Calls back with each reading, and whenever the button is tapped.
+ */
+export function setUpPosition(platform: Platform, pack: ResortPack, views: Switcher, onPosition: (fix: Fix, atResort: boolean) => void, onAsk: () => void) {
   const button = byId('locate')
   const message = byId('message')
   let stop: Stop | null = null
@@ -33,7 +36,9 @@ export function setUpPosition(platform: Platform, pack: ResortPack, views: Switc
     const first = fix === null
     fix = next
     views.showPosition(next)
-    if (insideBox(next, pack.bbox)) {
+    const atResort = insideBox(next, pack.bbox)
+    onPosition(next, atResort)
+    if (atResort) {
       say('')
       if (first && following) setFollowing(true)
     } else {
@@ -58,6 +63,7 @@ export function setUpPosition(platform: Platform, pack: ResortPack, views: Switc
 
   button.addEventListener('click', () => {
     start()
+    onAsk()
     if (!fix) following = true
     else setFollowing(insideBox(fix, pack.bbox))
   })
@@ -70,5 +76,11 @@ export function setUpPosition(platform: Platform, pack: ResortPack, views: Switc
   })
   start()
 
-  return { onUserMove: () => setFollowing(false) }
+  return {
+    onUserMove: () => setFollowing(false),
+    /** Centres the map on the user, if they are at the resort. */
+    follow() {
+      if (fix && insideBox(fix, pack.bbox)) setFollowing(true)
+    },
+  }
 }
