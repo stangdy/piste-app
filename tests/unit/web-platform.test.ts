@@ -79,6 +79,7 @@ describe('offlineMaps', () => {
     const stored = new Map<string, Response>()
     const store = {
       keys: async () => [...stored.keys()].map((url) => ({ url })),
+      delete: async ({ url }: { url: string }) => stored.delete(url),
       put: put ?? (async (url: string, response: Response) => void stored.set(url, response)),
     }
     return createWebPlatform(Object.assign(fakeWindow({}), { fetch, caches: { open: async () => store } })).offlineMaps
@@ -88,6 +89,14 @@ describe('offlineMaps', () => {
   it('lists only what is not stored yet', async () => {
     const maps = fakeStore(async () => new Response('tile'))
     expect(await maps.save(TILE, signal)).toEqual({ ok: true, value: undefined })
+    expect(await maps.missing([TILE, `${TILE}3`])).toEqual({ ok: true, value: [`${TILE}3`] })
+  })
+
+  it('removes maps that are no longer used', async () => {
+    const maps = fakeStore(async () => new Response('tile'))
+    await maps.save(TILE, signal)
+    await maps.save(`${TILE}3`, signal)
+    expect(await maps.keepOnly([TILE])).toEqual({ ok: true, value: undefined })
     expect(await maps.missing([TILE, `${TILE}3`])).toEqual({ ok: true, value: [`${TILE}3`] })
   })
 
@@ -194,4 +203,5 @@ it('reports unsupported features instead of throwing', async () => {
   expect(await platform.keepAwake.start()).toEqual(unsupported)
   expect(await platform.offlineMaps.missing(['a'])).toEqual(unsupported)
   expect(await platform.offlineMaps.protect()).toEqual(unsupported)
+  expect(await platform.offlineMaps.keepOnly(['a'])).toEqual(unsupported)
 })

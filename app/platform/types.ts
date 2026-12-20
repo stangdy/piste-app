@@ -43,6 +43,8 @@ export interface Platform {
     /** Which of these addresses are not stored yet. */
     missing(urls: string[]): Promise<Result<string[]>>
     save(url: string, signal: AbortSignal): Promise<Result<void, Failure | 'full'>>
+    /** Removes stored maps that are not in this list. */
+    keepOnly(urls: string[]): Promise<Result>
     /** Asks the device not to clear stored maps when it runs short of space. */
     protect(): Promise<Result>
   }

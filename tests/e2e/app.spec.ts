@@ -90,10 +90,10 @@ test('switches between satellite and topo', async ({ page, app, tiles }) => {
   await expect(topo).toBeHidden()
   await page.locator('#switch').click()
   await expect.poll(() => tiles.some((url) => url.includes('ORTHOPHOTOS'))).toBe(true)
-  expect(tiles.some((url) => url.includes('PLANIGN'))).toBe(false)
+  expect(tiles.some((url) => url.includes('PLAN.IGN'))).toBe(false)
 
   await topo.click()
-  await expect.poll(() => tiles.some((url) => url.includes('PLANIGN'))).toBe(true)
+  await expect.poll(() => tiles.some((url) => url.includes('PLAN.IGN'))).toBe(true)
   await expect(page.getByRole('button', { name: 'Show Satellite map' })).toBeVisible()
 })
 

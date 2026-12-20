@@ -13,6 +13,8 @@ export interface BaseMap {
   /** Tile address with {z}, {x} and {y}. */
   tiles: string
   maxZoom: number
+  /** For maps drawn on the phone, the name of a file in styles/. Pictures have none. */
+  style?: string
   attribution: string
 }
 

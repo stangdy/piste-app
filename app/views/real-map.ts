@@ -1,31 +1,45 @@
-import type { ResortPack } from '../../core/resort.ts'
+import type { LayerSpecification } from 'maplibre-gl'
+import type { BaseMap, ResortPack } from '../../core/resort.ts'
+import planIgn from '../../styles/plan-ign.json'
 import { ACCURACY_LAYER, pathLayers, byZoom, FONT, LIFT_COLOUR, resortSources, RUN_COLOUR } from './layers.ts'
 import { createScaleView, type MapView } from './map-view.ts'
 
-export const baseLayer = (id: string) => `base-${id}`
+const STYLES: Record<string, unknown> = { 'plan-ign': planIgn }
+const sourceOf = (base: BaseMap) => `base-${base.id}`
+
+/** The layers that draw one background map: a single picture, or many parts drawn on the phone. */
+function layersOf(base: BaseMap): LayerSpecification[] {
+  const source = sourceOf(base)
+  if (!base.style) return [{ id: source, type: 'raster', source }]
+  const parts = STYLES[base.style] as LayerSpecification[] | undefined
+  if (!parts) throw new Error(`No style called ${base.style}`)
+  return parts.map((part) => ({ ...part, id: `${source}: ${part.id}`, source }) as LayerSpecification)
+}
+
+export const baseLayers = (base: BaseMap): string[] => layersOf(base).map((layer) => layer.id)
 
 /** Satellite or topo, with runs and lifts drawn on top. */
 export function createRealMap(container: HTMLElement, pack: ResortPack): MapView {
   const round = { 'line-cap': 'round', 'line-join': 'round' } as const
+  const background = pack.baseMaps.flatMap((base, i) =>
+    layersOf(base).map((layer) => ({ ...layer, layout: { ...layer.layout, visibility: i === 0 ? 'visible' : 'none' } }) as LayerSpecification),
+  )
   return createScaleView(container, pack, {
     version: 8,
     sources: {
       ...Object.fromEntries(
         pack.baseMaps.map((base) => [
-          baseLayer(base.id),
-          { type: 'raster', tiles: [base.tiles], tileSize: 256, maxzoom: base.maxZoom },
+          sourceOf(base),
+          base.style
+            ? { type: 'vector', tiles: [base.tiles], maxzoom: base.maxZoom }
+            : { type: 'raster', tiles: [base.tiles], tileSize: 256, maxzoom: base.maxZoom },
         ]),
       ),
       ...resortSources(pack),
     },
     layers: [
       { id: 'background', type: 'background', paint: { 'background-color': '#dfe6ea' } },
-      ...pack.baseMaps.map((base, i) => ({
-        id: baseLayer(base.id),
-        type: 'raster' as const,
-        source: baseLayer(base.id),
-        layout: { visibility: i === 0 ? ('visible' as const) : ('none' as const) },
-      })),
+      ...background.filter((layer) => layer.type !== 'symbol'),
       { id: 'areas', type: 'fill', source: 'areas', paint: { 'fill-color': RUN_COLOUR, 'fill-opacity': 0.22 } },
       ...pathLayers(11, 20),
       { id: 'runs-casing', type: 'line', source: 'runs', layout: round, paint: { 'line-color': '#fff', 'line-width': byZoom(4, 10) } },
@@ -35,6 +49,8 @@ export function createRealMap(container: HTMLElement, pack: ResortPack): MapView
         id: 'lifts', type: 'line', source: 'lifts',
         paint: { 'line-color': LIFT_COLOUR, 'line-width': byZoom(3, 5), 'line-dasharray': [2, 1] },
       },
+      // The background's names go over the runs, or the runs would hide them. The app's own names come first where they clash.
+      ...background.filter((layer) => layer.type === 'symbol'),
       ACCURACY_LAYER,
       {
         id: 'run-names', type: 'symbol', source: 'runs', minzoom: 13.5,
