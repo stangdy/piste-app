@@ -31,8 +31,17 @@ export interface Step {
   seconds: number
 }
 
+/** A stretch of one run or lift, for drawing. Unlike steps, nothing is folded together. */
+export interface Piece {
+  kind: Edge['kind']
+  name: string | null
+  difficulty: Difficulty | null
+  path: LatLon[]
+}
+
 export interface Route {
   steps: Step[]
+  pieces: Piece[]
   path: LatLon[]
   metres: number
   seconds: number
@@ -52,6 +61,9 @@ const share = (edge: Edge, metres: number) => (edge.length === 0 ? 0 : (metres /
 /** Runs no harder than the limit. Lifts and ungraded level connections are always fine. */
 export const upTo = (hardest: Difficulty) => (edge: Edge) =>
   edge.difficulty === null || ORDER.indexOf(edge.difficulty) <= ORDER.indexOf(hardest)
+
+/** The runs on a route that are harder than someone asked for. */
+export const harderThan = (hardest: Difficulty, { steps }: Pick<Route, 'steps'>): Step[] => steps.filter((step) => isHarder(step.difficulty, hardest))
 
 /** Which runs someone has had to watch for since their last lift. */
 interface Runs {
@@ -203,8 +215,11 @@ function pop(heap: Move[]): Move | undefined {
 function describe(legs: Leg[], end: Spot, offLift: boolean): Route {
   const path: LatLon[] = []
   const all: Step[] = []
+  const pieces: Piece[] = []
   for (const { edge, from, to } of legs) {
-    for (const point of stretch(edge.path, from, to)) {
+    const part = stretch(edge.path, from, to)
+    pieces.push({ kind: edge.kind, name: edge.name, difficulty: edge.difficulty, path: part })
+    for (const point of part) {
       const last = path.at(-1)
       if (!last || distance(last, point) > 0.5) path.push(point)
     }
@@ -218,15 +233,15 @@ function describe(legs: Leg[], end: Spot, offLift: boolean): Route {
     all.push(step)
   }
   const seconds = all.reduce((sum, step) => sum + step.seconds, 0)
-  return { steps: foldShort(simplify(all), offLift), path, metres: pathLength(path), seconds, end }
+  return { steps: foldShort(simplify(all), offLift), pieces, path, metres: pathLength(path), seconds, end }
 }
 
 /** A step with the length of the run itself, without any connections folded into it. */
-type Piece = Step & { own: number }
+type Counted = Step & { own: number }
 
 /** Counts a short way through as part of the run before it or, straight off a lift, the run after. */
-function foldShort(steps: Piece[], offLift: boolean): Step[] {
-  const out: Piece[] = []
+function foldShort(steps: Counted[], offLift: boolean): Step[] {
+  const out: Counted[] = []
   steps.forEach((step, i) => {
     const last = out.at(-1)
     const next = steps[i + 1]
@@ -248,8 +263,8 @@ function foldShort(steps: Piece[], offLift: boolean): Step[] {
 }
 
 /** Joins pieces of the same run, and folds short nameless connections into whatever comes next. */
-function simplify(pieces: Step[]): Piece[] {
-  const steps: Piece[] = []
+function simplify(pieces: Step[]): Counted[] {
+  const steps: Counted[] = []
   let carried = { metres: 0, seconds: 0 }
   for (const piece of pieces) {
     if (piece.name === null && piece.metres < (piece.difficulty ? MINOR_RUN : MINOR_CONNECTION)) {

@@ -12,7 +12,7 @@ async function fetchMap(config: ResortConfig) {
   const query = `[out:json][timeout:60][bbox:${config.bbox.join(',')}];
     (way(${config.boundaryWay});way[aerialway];way["piste:type"~"^(downhill|connection)$"];)->.lines;
     (node[natural~"^(peak|saddle)$"][name];node[place~"^(village|hamlet)$"][name];
-     nwr[amenity~"^(restaurant|parking)$"][name];)->.places;
+     nwr[amenity~"^(restaurant|parking)$"][name];nwr[amenity=toilets];)->.places;
     .lines out body geom; .places out body center;`
   const data = await post(OVERPASS, { body: new URLSearchParams({ data: query }) })
   return { mapDate: data.osm3s.timestamp_osm_base as string, elements: data.elements as OsmElement[] }

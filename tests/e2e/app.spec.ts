@@ -12,6 +12,8 @@ async function mapReady(page: Page) {
     await expect(page.locator(id)).toHaveAttribute('data-ready', '', { timeout: 20_000 })
   }
 }
+/** Where north is on every map when it is the normal way up: to the left, as on the resort's drawing. */
+const NORTH = 260
 const offlineReady = (page: Page) => expect(page.locator('#offline-ready')).toHaveText('Ready for offline use')
 
 /** Where a view's position dot is, in pixels from the middle of that view. */
@@ -55,7 +57,7 @@ test('shows the map without errors or overflow', async ({ page, app }, testInfo)
   await page.waitForTimeout(500)
   await page.screenshot({ path: testInfo.outputPath('real-map.png') })
 
-  await page.getByRole('button', { name: 'About this app' }).click()
+  await page.getByRole('button', { name: 'Menu and SOS' }).click()
   await expect(page.getByRole('heading', { name: 'Piste Map' })).toBeVisible()
   await expect(page.locator('#connection')).toHaveText('Online')
   await expect(page.locator('#version')).toContainText('Version 0.1.0')
@@ -122,6 +124,18 @@ test.describe('position', () => {
   })
 })
 
+/** Waits until the map has stopped turning, however slow the machine is. */
+async function settled(page: Page) {
+  await page.waitForTimeout(600)
+  let before = NaN
+  await expect.poll(async () => {
+    const now = await pointing(page, '#needle')
+    const still = now === before
+    before = now
+    return still
+  }, { intervals: [300] }).toBe(true)
+}
+
 test.describe('turning the map', () => {
   test.use({ permissions: ['geolocation'], geolocation: ON_LIFT })
   const near = (angle: number, wanted: number) => Math.abs(((angle - wanted + 540) % 360) - 180)
@@ -154,10 +168,12 @@ test.describe('turning the map', () => {
 
     await compass.click()
     await expect(compass).toHaveAttribute('aria-pressed', 'false')
-    // The resort's drawing has north to its left when it is the normal way up.
-    await expect.poll(async () => near(await pointing(page, '#needle'), 260)).toBeLessThan(6)
-    await page.locator('#base').click()
-    await expect.poll(async () => near(await pointing(page, '#needle'), 0)).toBeLessThan(1)
+    // Every map has the same normal way up, so switching never turns anyone round.
+    for (const button of ['#base', '#switch', '#switch', '#base']) {
+      await expect.poll(async () => near(await pointing(page, '#needle'), NORTH)).toBeLessThan(2)
+      await page.locator(button).click()
+    }
+    await expect.poll(async () => near(await pointing(page, '#needle'), NORTH)).toBeLessThan(2)
   })
 
   test('two fingers turn the map, but a pinch does not', async ({ page, context, app, browserName }) => {
@@ -180,20 +196,21 @@ test.describe('turning the map', () => {
       }
       await page.waitForTimeout(200)
       await devtools.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-      await page.waitForTimeout(600)
+      await settled(page)
     }
     await touch(6, 110)
-    expect(await pointing(page, '#needle')).toBe(0)
+    const normal = await pointing(page, '#needle')
+    expect(near(normal, NORTH)).toBeLessThan(2)
 
     await touch(80, 60)
     const turned = await pointing(page, '#needle')
-    expect(turned).toBeGreaterThan(40)
-    expect(turned).toBeLessThan(90)
+    expect(near(turned, normal)).toBeGreaterThan(40)
+    expect(near(turned, normal)).toBeLessThan(90)
     await page.locator('#switch').click()
-    expect(await pointing(page, '#needle')).toBe(turned)
+    await expect.poll(() => pointing(page, '#needle')).toBe(turned)
 
     await page.getByRole('button', { name: 'Turn the map back to normal' }).click()
-    await expect.poll(() => pointing(page, '#needle')).toBe(0)
+    await expect.poll(() => pointing(page, '#needle')).toBe(normal)
   })
 })
 
@@ -260,11 +277,11 @@ test.describe('routes', () => {
 
     await page.getByRole('button', { name: 'End' }).click()
     await expect(banner).toBeHidden()
-    await expect.poll(() => pointing(page, '#needle')).toBe(0)
+    await expect.poll(async () => Math.abs((await pointing(page, '#needle')) - NORTH)).toBeLessThan(2)
     await expect(page.locator('#here')).toContainText('La Savonnette')
   })
 
-  test('says when a colour limit makes it impossible', async ({ page, app }) => {
+  test('asks before using a run harder than the limit', async ({ page, app }, testInfo) => {
     await page.goto(app.url)
     await mapReady(page)
     await expect(page.locator('#here')).toBeVisible()
@@ -273,9 +290,27 @@ test.describe('routes', () => {
     await page.locator('summary', { hasText: 'passes' }).click()
     await page.locator('#picker').getByRole('button', { name: 'Col de l\'Aiguille' }).click()
     await expect(page.locator('#picker-problem')).toContainText('without a red run')
+    await page.screenshot({ path: testInfo.outputPath('harder.png') })
+    await page.getByRole('button', { name: 'Show with a red run' }).click()
+    await expect(page.locator('#preview-warning')).toContainText(/Harder than you chose: .*\(red\)/)
+    await page.waitForTimeout(800)
+    await page.screenshot({ path: testInfo.outputPath('harder-preview.png') })
+
+    // That was for one trip only.
+    await page.getByRole('button', { name: 'Close route' }).click()
+    await page.getByRole('button', { name: 'Find the way somewhere' }).click()
+    await expect(page.locator('#picker-trouble')).toBeHidden()
+    await page.locator('#picker').getByRole('button', { name: 'Col de l\'Aiguille' }).click()
+    await expect(page.locator('#picker-problem')).toContainText('without a red run')
+    await page.getByText('Red', { exact: true }).click()
+    await expect(page.locator('#picker-trouble')).toBeHidden()
+    await page.locator('#picker').getByRole('button', { name: 'Col de l\'Aiguille' }).click()
+    await expect(page.locator('#preview')).toBeVisible()
+    await expect(page.locator('#preview-warning')).toBeHidden()
   })
 
-  test('can be tried from home', async ({ page, context, app }) => {
+  test('can be tried from home', async ({ page, context, app }, testInfo) => {
+    test.setTimeout(120_000)
     await context.setGeolocation(LONDON)
     await page.goto(app.url)
     await mapReady(page)
@@ -285,6 +320,19 @@ test.describe('routes', () => {
     await expect(page.getByRole('button', { name: 'Start' })).toBeHidden()
     await page.getByRole('button', { name: 'Steps' }).click()
     await expect(page.locator('#steps-list')).toContainText('Ride Grand Plan')
+    await page.locator('#steps').getByRole('button', { name: 'Close' }).click()
+
+    await page.getByRole('button', { name: 'Try it' }).click()
+    await expect(page.locator('#demo-badge')).toBeVisible()
+    await expect(page.locator('#banner')).toContainText('Ride Grand Plan')
+    await page.waitForTimeout(4000)
+    await page.screenshot({ path: testInfo.outputPath('demo.png') })
+    await expect(page.locator('#banner')).toContainText('You’ve arrived at Les Brevettes', { timeout: 90_000 })
+    // The pretend position goes, and the real one is back.
+    await page.getByRole('button', { name: 'Done' }).click()
+    await expect(page.locator('#demo-badge')).toBeHidden()
+    await expect(page.locator('#here')).toBeHidden()
+    await expect(page.locator('#message')).toContainText('km from')
   })
 })
 
@@ -296,6 +344,137 @@ async function hold(page: Page, dx: number, dy: number) {
   await page.waitForTimeout(700)
   await page.mouse.up()
 }
+
+test.describe('runs and lifts', () => {
+  test.use({ permissions: ['geolocation'], geolocation: ON_RUN })
+
+  test('can be tapped to see what they are like', async ({ page, app }, testInfo) => {
+    await page.goto(app.url)
+    await mapReady(page)
+    await expect(page.locator('#here')).toBeVisible()
+    await page.waitForTimeout(800)
+    const { width, height } = page.viewportSize()!
+    const card = page.locator('#line')
+    await page.mouse.click(width / 2, height / 2)
+    await expect(card).toContainText('La Savonnette, red run')
+    await expect(card).toContainText('Steepest')
+    await expect(card).toContainText('You’re on it')
+    await page.waitForTimeout(800)
+    await page.screenshot({ path: testInfo.outputPath('run.png') })
+
+    // Leaning back, the run still ends up in the clear above the card.
+    await page.getByRole('button', { name: '3D' }).click()
+    await page.waitForTimeout(1500)
+    await expect.poll(async () => {
+      const [dot, top] = [await page.locator('#piste-map .position-dot').boundingBox(), (await card.boundingBox())!.y]
+      return dot !== null && dot.y > 0 && dot.y + dot.height < top
+    }, { timeout: 15_000 }).toBe(true)
+    await page.screenshot({ path: testInfo.outputPath('run-3d.png') })
+
+    // A finger on the chart marks the same spot on the map.
+    const chart = (await page.locator('#line-chart').boundingBox())!
+    await page.mouse.click(chart.x + chart.width / 2, chart.y + chart.height / 2)
+    await expect(page.locator('#line-read')).toContainText('steep')
+    await expect(page.locator('#piste-map .spot')).toBeVisible()
+
+    // The card follows from map to map, and from run to route and back.
+    await page.locator('#switch').click()
+    await expect(card).toBeVisible()
+    await page.locator('#line-go').click()
+    await expect(page.locator('#preview-title')).toContainText('To La Savonnette')
+    await expect(page.locator('.spot')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Close route' }).click()
+    await expect(card).toBeVisible()
+    await page.getByRole('button', { name: 'Close details' }).click()
+    await expect(card).toBeHidden()
+    await expect(page.locator('#here')).toBeVisible()
+  })
+
+  test('are not opened by a long press, even while the map follows the skier', async ({ page, context, app }) => {
+    await page.goto(app.url)
+    await mapReady(page)
+    await expect(page.locator('#here')).toBeVisible()
+    await page.waitForTimeout(800)
+    const { width, height } = page.viewportSize()!
+    await page.mouse.move(width / 2, height / 2)
+    await page.mouse.down()
+    await page.waitForTimeout(150)
+    await context.setGeolocation({ ...ON_RUN, latitude: ON_RUN.latitude + 0.0001 })
+    await page.waitForTimeout(700)
+    await page.mouse.up()
+    await expect(page.locator('#pin-card')).toBeVisible()
+    await page.waitForTimeout(500)
+    await expect(page.locator('#line')).toBeHidden()
+  })
+
+  test('are not opened by a long press when the phone is too busy to notice it', async ({ page, app }) => {
+    await page.goto(app.url)
+    await mapReady(page)
+    await expect(page.locator('#here')).toBeVisible()
+    await page.waitForTimeout(800)
+    const { width, height } = page.viewportSize()!
+    await page.mouse.move(width / 2, height / 2)
+    await page.mouse.down()
+    const busy = page.evaluate(() => {
+      const until = performance.now() + 900
+      while (performance.now() < until);
+    })
+    await new Promise((resolve) => setTimeout(resolve, 700))
+    await Promise.all([busy, page.mouse.up()])
+    await expect(page.locator('#pin-card')).toBeVisible()
+    await page.waitForTimeout(500)
+    await expect(page.locator('#line')).toBeHidden()
+  })
+
+  test('make way for a pin, and a double tap only zooms', async ({ page, app }) => {
+    await page.goto(app.url)
+    await mapReady(page)
+    await expect(page.locator('#here')).toBeVisible()
+    await page.waitForTimeout(800)
+    const { width, height } = page.viewportSize()!
+    await page.mouse.dblclick(width / 2, height / 2)
+    await page.waitForTimeout(600)
+    await expect(page.locator('#line')).toBeHidden()
+    await page.mouse.click(width / 2, height / 2)
+    await expect(page.locator('#line')).toBeVisible()
+    await page.waitForTimeout(800)
+    await hold(page, 0, -height / 3)
+    await expect(page.locator('#pin-card')).toBeVisible()
+    await expect(page.locator('#line')).toBeHidden()
+  })
+})
+
+test.describe('SOS', () => {
+  test.use({ permissions: ['geolocation'], geolocation: ON_RUN })
+
+  test('gives the numbers and the real position, even during a demo', async ({ page, context, app }, testInfo) => {
+    await page.goto(app.url)
+    await mapReady(page)
+    await expect(page.locator('#here')).toBeVisible()
+    await page.getByRole('button', { name: 'Menu and SOS' }).click()
+    await page.waitForTimeout(400)
+    await page.screenshot({ path: testInfo.outputPath('menu.png') })
+    await page.getByRole('button', { name: 'SOS: get help' }).click()
+    await expect(page.locator('#sos a')).toHaveCount(2)
+    await expect(page.getByRole('link', { name: 'Call ski patrol' })).toHaveAttribute('href', 'tel:+33479069515')
+    await expect(page.getByRole('link', { name: 'Call 112' })).toHaveAttribute('href', 'tel:112')
+    await expect(page.locator('#sos-position')).toHaveText(`${ON_RUN.latitude.toFixed(5)}, ${ON_RUN.longitude.toFixed(5)}`)
+    await expect(page.locator('#sos-where')).toContainText('run')
+    await page.waitForTimeout(400)
+    await page.screenshot({ path: testInfo.outputPath('sos.png') })
+    await page.locator('#sos').getByRole('button', { name: 'Close' }).click()
+
+    await context.setGeolocation({ latitude: 51.5, longitude: -0.12, accuracy: 8 })
+    await expect(page.locator('#message')).toContainText('km from')
+    await page.getByRole('button', { name: 'Find the way somewhere' }).click()
+    await page.getByRole('button', { name: 'Nearest restaurant' }).click()
+    await page.getByRole('button', { name: 'Try it' }).click()
+    await page.getByRole('button', { name: 'Menu and SOS' }).click()
+    await page.getByRole('button', { name: 'SOS: get help' }).click()
+    await expect(page.locator('#sos-position')).toHaveText('51.50000, -0.12000')
+    await expect(page.locator('#sos-where')).toContainText('Away from')
+  })
+})
 
 test.describe('pins', () => {
   test.use({ permissions: ['geolocation'], geolocation: ON_RUN })
@@ -326,7 +505,7 @@ test.describe('pins', () => {
     await page.getByRole('button', { name: 'Follow my position' }).click()
     await page.waitForTimeout(800)
 
-    await hold(page, 52, -60)
+    await hold(page, -68, -41)
     await expect(card(page)).toContainText('La Savonnette')
     await expect(page.locator('#piste-map .pin')).toBeVisible()
     await page.screenshot({ path: testInfo.outputPath('pin.png') })
@@ -373,6 +552,69 @@ test.describe('pins', () => {
     await expect(page.locator('#here')).toBeVisible()
   })
 
+  test('can set a home and be taken there in one tap', async ({ page, app }, testInfo) => {
+    await there(page, app)
+    const house = page.getByRole('button', { name: 'Take me home' })
+    await expect(page.locator('#home')).toBeHidden()
+    await page.getByRole('button', { name: 'Find the way somewhere' }).click()
+    // Choosing a colour lights up every easier one too.
+    const lit = () => page.locator('fieldset label').evaluateAll((labels) => labels.filter((label) => getComputedStyle(label).color === 'rgb(255, 255, 255)').map((label) => label.textContent))
+    expect(await lit()).toEqual(['Green', 'Blue', 'Red'])
+    await page.getByText('Green', { exact: true }).click()
+    expect(await lit()).toEqual(['Green'])
+    await page.getByText('Red', { exact: true }).click()
+    await page.screenshot({ path: testInfo.outputPath('picker.png') })
+    await page.getByRole('button', { name: 'Set your home' }).click()
+    await expect(page.locator('#aim-card')).toContainText('where you’re staying')
+    const { width, height } = page.viewportSize()!
+    await page.mouse.move(width / 2, height / 2)
+    await page.mouse.down()
+    await page.mouse.move(width / 2 + 60, height / 2 + 40, { steps: 8 })
+    await page.mouse.up()
+    await page.waitForTimeout(800)
+    await page.screenshot({ path: testInfo.outputPath('set-home.png') })
+    await page.getByRole('button', { name: 'Set home' }).click()
+    await expect(card(page)).toContainText('Home')
+    await page.getByRole('button', { name: 'Remove pin' }).click()
+
+    // It is still there next time, on the map itself.
+    await page.reload()
+    await mapReady(page)
+    await expect(page.locator('#here')).toBeVisible()
+    await page.screenshot({ path: testInfo.outputPath('house.png') })
+    await house.click()
+    await expect(page.locator('#preview')).toContainText('To Home')
+    await page.waitForTimeout(800)
+    await page.screenshot({ path: testInfo.outputPath('home-route.png') })
+    await page.getByRole('button', { name: 'Close route' }).click()
+    await expect(page.locator('#here')).toBeVisible()
+    await expect(card(page)).toBeHidden()
+
+    await page.getByRole('button', { name: 'Find the way somewhere' }).click()
+    await page.getByRole('button', { name: 'Remove Home' }).click()
+    await page.getByRole('button', { name: 'Yes, remove Home' }).click()
+    await expect(page.getByRole('button', { name: 'Set your home' })).toBeVisible()
+    await page.locator('#picker').getByRole('button', { name: 'Close' }).click()
+    await expect(page.locator('#home')).toBeHidden()
+  })
+
+  test('can find the nearest toilet and restaurant', async ({ page, context, app }, testInfo) => {
+    await there(page, app)
+    for (const [button, kind] of [['Nearest toilet', /To Toilet/], ['Nearest restaurant', /To \S/]] as const) {
+      await page.getByRole('button', { name: 'Find the way somewhere' }).click()
+      await page.getByRole('button', { name: button }).click()
+      await expect(page.locator('#preview-title')).toContainText(kind)
+      await page.waitForTimeout(600)
+      await page.screenshot({ path: testInfo.outputPath(`${button.split(' ')[1]}.png`) })
+      await page.getByRole('button', { name: 'Close route' }).click()
+    }
+    await context.setGeolocation({ latitude: 45.57942, longitude: 6.90441, accuracy: 8 })
+    await page.waitForTimeout(800)
+    await page.getByRole('button', { name: 'Find the way somewhere' }).click()
+    await page.getByRole('button', { name: 'Nearest toilet' }).click()
+    await expect(page.locator('#picker-problem')).toContainText('You’re already there: Toilettes Grand Plan')
+  })
+
   test('works on the resort’s drawing, and asks when it isn’t sure', async ({ page, context, app }, testInfo) => {
     await context.setGeolocation(JUNCTION)
     await there(page, app)
@@ -393,7 +635,7 @@ test.describe('pins', () => {
       Object.defineProperty(navigator, 'share', { value: async (data: object) => void Object.assign(window, { shared: data }) })
     })
     await there(page, app)
-    await hold(page, 52, -60)
+    await hold(page, -68, -41)
     await page.getByRole('button', { name: 'Share' }).click()
     const { url } = await page.evaluate(() => (window as unknown as { shared: { url: string } }).shared)
     expect(url).toContain(`${app.url}#pin=45.5`)
@@ -417,7 +659,7 @@ test.describe('glove mode', () => {
     await page.goto(app.url)
     await mapReady(page)
     await expect(page.locator('#drop')).toBeHidden()
-    await page.getByRole('button', { name: 'About this app' }).click()
+    await page.getByRole('button', { name: 'Menu and SOS' }).click()
     await page.locator('#about').getByLabel('Glove mode').check()
     await page.locator('#about').getByRole('button', { name: 'Close' }).click()
     await page.reload()
@@ -452,7 +694,7 @@ test.describe('glove mode', () => {
 test.describe('3D', () => {
   test.use({ permissions: ['geolocation'], geolocation: ON_RUN })
 
-  test('leans the real map back, and leaves the others flat', async ({ page, app }, testInfo) => {
+  test('leans the app map and the real map back, but not the resort’s drawing', async ({ page, app }, testInfo) => {
     const heights: string[] = []
     page.on('request', (request) => {
       if (request.url().includes('/heights/')) heights.push(request.url())
@@ -462,10 +704,13 @@ test.describe('3D', () => {
     await page.goto(app.url)
     await mapReady(page)
     const button = page.getByRole('button', { name: '3D' })
-    await expect(button).toBeHidden()
-    await page.locator('#switch').click()
     expect(heights).toEqual([])
     await button.click()
+    await expect.poll(() => heights.length).toBeGreaterThan(0)
+    await page.waitForTimeout(1500)
+    await expect.poll(() => dotOffset(page, '#piste-map')).toBeLessThan(4)
+    await page.screenshot({ path: testInfo.outputPath('3d-app.png') })
+    await page.locator('#switch').click()
     await expect(button).toHaveAttribute('aria-pressed', 'true')
     await expect.poll(() => heights.length).toBeGreaterThan(0)
     await page.waitForTimeout(1500)
@@ -476,8 +721,10 @@ test.describe('3D', () => {
     await page.screenshot({ path: testInfo.outputPath('3d-topo.png') })
 
     await page.locator('#switch').click()
+    await page.locator('#base').click()
+    await expect(page.locator('#official-map')).toBeVisible()
     await expect(button).toBeHidden()
-    await expect.poll(() => dotOffset(page, '#piste-map')).toBeLessThan(3)
+    await expect.poll(() => dotOffset(page, '#official-map')).toBeLessThan(3)
     expect(problems).toEqual([])
   })
 })
@@ -548,7 +795,8 @@ test.describe('facing', () => {
     await page.getByRole('button', { name: 'Follow my position' }).click()
     await face(page, 90)
     await expect(page.locator('#piste-map .beam')).toBeVisible()
-    expect(Math.abs((await pointing(page, '#piste-map .you')) - 90)).toBeLessThan(4)
+    // East is nearly straight up, on every map.
+    expect(Math.abs((await pointing(page, '#piste-map .you')) - 350)).toBeLessThan(4)
     await page.screenshot({ path: testInfo.outputPath('beam.png') })
 
     // The resort's drawing looks from the west, so east is up its page.
@@ -742,8 +990,11 @@ test.describe('saving maps', () => {
     await reopened.locator('#switch').click()
     await reopened.getByRole('button', { name: 'Show Topo map' }).click()
     await reopened.getByRole('button', { name: '3D' }).click()
-    await reopened.waitForTimeout(1500)
-    expect(failed).toEqual([])
+    await reopened.waitForTimeout(2500)
+    await reopened.screenshot({ path: testInfo.outputPath('offline-3d.png') })
+    // Towards the horizon, the map may ask for more detail than was saved, and enlarges the broadest level instead.
+    const level = (url: string) => Number((/TILEMATRIX=(\d+)/.exec(url) ?? /\/(\d+)\/\d+\/\d+(\.pbf)?$/.exec(url))?.[1] ?? 0)
+    expect(failed.filter((url) => level(url) <= 8)).toEqual([])
   })
 
   test('says so when the connection drops, and can carry on', async ({ page, context, app }) => {

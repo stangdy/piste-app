@@ -1,6 +1,7 @@
 import type { Difficulty, Edge } from './graph.ts'
 import { nearestRuns, type Spot } from './locate.ts'
 import type { Place, ResortPack } from './resort.ts'
+import { findRoute, startsFrom, type upTo } from './route.ts'
 
 /** Somewhere the app can guide people to. */
 export interface Destination {
@@ -36,4 +37,20 @@ export function destinations({ graph, places }: ResortPack): Destination[] {
   return [...found.values()]
     .map(({ height: _height, ...destination }) => destination)
     .sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true }))
+}
+
+/** Walking in ski boots to somewhere beside a run. Metres per second. */
+const WALKING = 1
+
+/** Whichever of these is quickest to get to on runs that are allowed, or null if none can be reached. */
+export function quickest({ graph }: Pick<ResortPack, 'graph'>, start: Spot, options: readonly Destination[], allow: ReturnType<typeof upTo>): Destination | null {
+  const starts = startsFrom(graph, start, allow)
+  let best: { to: Destination; seconds: number } | null = null
+  for (const to of options) {
+    const route = findRoute(graph, starts, to.goals, allow)
+    if (!route) continue
+    const seconds = route.seconds + route.end.away / WALKING
+    if (!best || seconds < best.seconds) best = { to, seconds }
+  }
+  return best?.to ?? null
 }

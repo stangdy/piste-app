@@ -4,6 +4,8 @@ export type Mode =
   | 'browse'
   /** Moving the map under a fixed pin. */
   | 'aim'
+  /** Reading about a run or lift. */
+  | 'line'
   /** Looking at a pin. */
   | 'pin'
   /** Looking at a route before setting off. */
@@ -12,4 +14,9 @@ export type Mode =
   | 'navigate'
 
 export const mode = () => document.body.dataset['mode'] as Mode
-export const setMode = (next: Mode) => void (document.body.dataset['mode'] = next)
+const listeners: ((next: Mode) => void)[] = []
+export const onMode = (listener: (next: Mode) => void) => void listeners.push(listener)
+export function setMode(next: Mode) {
+  document.body.dataset['mode'] = next
+  for (const listener of listeners) listener(next)
+}

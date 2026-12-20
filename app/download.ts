@@ -8,6 +8,9 @@ import type { Platform, Stop } from './platform/types.ts'
  * Tile levels to store, with less area covered as the detail grows. Where a level
  * is missing, the map enlarges the one before. At level 17 a pixel is under a metre.
  */
+/** Far-off mountains on the horizon in 3D, this many degrees beyond. Drawn maps are heavy at these levels, so they get only the first. */
+const HORIZON = 0.6
+const HORIZON_LEVELS = [8, 10] as const
 const SURROUNDINGS_LEVELS = [8, 13] as const
 const RESORT_LEVELS = [14, 15] as const
 const SLOPES_LEVELS = [16, 17] as const
@@ -21,6 +24,8 @@ const MB_PER_HEIGHTS = 0.046
 
 /** Every tile needed to use the maps anywhere in the resort, with its rough size in MB. */
 export function resortTiles(pack: ResortPack, surroundings: Box, heights: Heights): Map<string, number> {
+  const [south, west, north, east] = surroundings
+  const horizon = tilesCovering([south - HORIZON, west - HORIZON, north + HORIZON, east + HORIZON], ...HORIZON_LEVELS)
   const tiles = [
     ...tilesCovering(surroundings, ...SURROUNDINGS_LEVELS),
     ...tilesCovering(pack.bbox, ...RESORT_LEVELS),
@@ -28,7 +33,7 @@ export function resortTiles(pack: ResortPack, surroundings: Box, heights: Height
   ]
   return new Map([
     ...pack.baseMaps.flatMap((base) =>
-      tiles
+      [...horizon.filter((tile) => !base.style || tile.z === HORIZON_LEVELS[0]), ...tiles]
         .filter((tile) => tile.z <= base.maxZoom)
         .map((tile): [string, number] => [tileUrl(base.tiles, tile), base.style ? MB_PER_DRAWN : MB_PER_PICTURE]),
     ),

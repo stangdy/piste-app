@@ -1,3 +1,5 @@
+import { createDrawnMap } from '../core/drawn-map.ts'
+import { normalise } from '../core/heading.ts'
 import { setUpCompass } from './compass.ts'
 import { byId } from './dom.ts'
 import { resortTiles, setUpDownload } from './download.ts'
@@ -5,6 +7,7 @@ import { setUpGlove } from './glove.ts'
 import { setUpHeading } from './heading.ts'
 import { setUpHere } from './here.ts'
 import { createOfficialStore } from './official.ts'
+import { setUpLines } from './lines.ts'
 import { setUpOffline } from './offline.ts'
 import { setUpPicker } from './picker.ts'
 import { setUpPins } from './pins.ts'
@@ -13,6 +16,7 @@ import { setUpPosition } from './position.ts'
 import { setUpRoute } from './route.ts'
 import { loadResort } from './resorts.ts'
 import { surroundings, type MapView } from './views/map-view.ts'
+import { setUpSos } from './sos.ts'
 import { createOfficialMap } from './views/official-map.ts'
 import { createPisteMap } from './views/piste-map.ts'
 import { createRealMap } from './views/real-map.ts'
@@ -27,7 +31,7 @@ platform.connectivity.watch((online) => {
 })
 
 const about = byId('about') as HTMLDialogElement
-byId('open-about').addEventListener('click', () => about.showModal())
+for (const id of ['open-about', 'trip-menu']) byId(id).addEventListener('click', () => about.showModal())
 
 setUpOffline()
 void setUpGlove(platform)
@@ -37,15 +41,18 @@ let noticeTimer: ReturnType<typeof setTimeout> | undefined
 const { pack, terrainUrl, heights } = await loadResort()
 byId('credits').textContent = [...pack.attribution, ...pack.baseMaps.map((base) => base.attribution), pack.official?.credit ?? []].flat().join('. ')
 
-const pisteMap = createPisteMap(byId('piste-map'), pack, terrainUrl)
-const realMap = createRealMap(byId('real-map'), pack, heights)
+// Every map has the same direction at the top as the resort's drawing, or switching would turn people round.
+const up = pack.official ? normalise(-createDrawnMap(pack.official.traces).north) : 0
+const pisteMap = createPisteMap(byId('piste-map'), pack, up, terrainUrl, heights)
+const realMap = createRealMap(byId('real-map'), pack, up, heights)
 const views = createSwitcher(pisteMap, realMap, pack.bbox, () => position.onUserMove())
 const heading = setUpHeading(platform, (degrees) => views.showHeading(degrees))
 const here = setUpHere(pack, views)
 const say = (text: string) => notice(text, true)
-const route = setUpRoute({ platform, pack, views, here, heading, follow: () => position.follow(), say })
+const route = setUpRoute({ platform, pack, views, here, heading, follow: () => position.follow(), pretend: (fix) => position.pretend(fix), say })
 const pins = await setUpPins({ platform, pack, views, here, route, release: () => position.onUserMove(), say })
 setUpPicker(pack, route, pins)
+const lines = setUpLines({ pack, views, here, route })
 const position = setUpPosition(
   platform,
   pack,
@@ -55,11 +62,13 @@ const position = setUpPosition(
     here.onFix(atResort ? fix : null)
     route.onFix(atResort ? fix : null)
     pins.onFix(atResort ? fix : null)
+    lines.onFix()
   },
   // The facing beam is an extra, so a refusal needs no message.
   () => void heading.ask(),
   route.onFollow,
 )
+setUpSos(pack, position.real)
 
 void setUpDownload(platform, resortTiles(pack, surroundings(pack), heights))
 
@@ -81,12 +90,14 @@ function label() {
   byId('base').textContent = other
   byId('base').setAttribute('aria-label', onPisteSide ? `Show ${other.toLowerCase()}` : `Show ${other} map`)
 
-  byId('tilt').hidden = onPisteSide
+  // The resort's drawing already shows the mountain's shape.
+  byId('tilt').hidden = views.main === official
 
   const credits = onPisteSide ? pack.attribution : [pack.attribution[0], pack.baseMaps[base]!.attribution]
   byId('map-credit').textContent = piste === official && onPisteSide ? pack.official!.credit : credits.join(' · ')
   // Each map draws the route in its own place.
   route.fit()
+  lines.fit()
 }
 
 /** Shows a message until the next one, or only for a few seconds. */
@@ -147,6 +158,8 @@ byId('tilt').addEventListener('click', () => {
   const on = byId('tilt').getAttribute('aria-pressed') !== 'true'
   byId('tilt').setAttribute('aria-pressed', String(on))
   views.tilt(on)
+  route.fit()
+  lines.fit()
 })
 label()
 

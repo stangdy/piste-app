@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { tilesCovering, tileUrl } from '../../core/tiles'
+import { coveredBy, tilesCovering, tileUrl } from '../../core/tiles'
 
 it('finds the tile holding a point', () => {
   // Greenwich, from the OpenStreetMap wiki's tile formula: x = 2^z / 2 on the meridian.
@@ -16,4 +16,14 @@ it('covers the whole box at every level', () => {
 
 it('fills in an address', () => {
   expect(tileUrl('https://t.test/{z}?r={y}&c={x}', { z: 3, x: 4, y: 5 })).toBe('https://t.test/3?r=5&c=4')
+})
+
+it('knows the box that tiles cover, touching no others', () => {
+  const tiles = tilesCovering([45.54, 6.85, 45.62, 6.98], 11, 11)
+  expect(tilesCovering(coveredBy(tiles), 11, 11)).toEqual(tiles)
+  const [south, west, north, east] = coveredBy(tiles)
+  expect(south).toBeLessThanOrEqual(45.54)
+  expect(west).toBeLessThanOrEqual(6.85)
+  expect(north).toBeGreaterThanOrEqual(45.62)
+  expect(east).toBeGreaterThanOrEqual(6.98)
 })

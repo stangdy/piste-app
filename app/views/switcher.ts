@@ -1,5 +1,6 @@
 import { insideBox } from '../../core/geo.ts'
 import type { Box } from '../../core/resort.ts'
+import type { Piece } from '../../core/route.ts'
 import type { Fix, LatLon } from '../../core/types.ts'
 import type { MapView, Pointed } from './map-view.ts'
 
@@ -16,11 +17,13 @@ export interface Switcher {
   swap(): void
   /** Puts another view in the place of one of the two, showing the same area. */
   replace(old: MapView, next: MapView): void
-  showPosition(fix: Fix): void
+  showPosition(fix: Fix | null): void
   /** Which way the user faces, in degrees from north, or null if unknown. */
   showHeading(degrees: number | null): void
-  /** Highlights a run, a lift or a route on every view, with any part already covered in grey. An empty list clears it. */
-  showPath(ahead: LatLon[][], done?: LatLon[][]): void
+  /** Highlights a run or a lift on every view. An empty list clears it. */
+  showPath(paths: LatLon[][]): void
+  /** Shows a route on every view, with the part already covered in grey, and fades everything else. No lists clear it. */
+  showRoute(ahead?: Piece[], done?: LatLon[][]): void
   /** Keeps the position centred until the user moves the map. */
   follow(on: boolean): void
   /** 'upright' is each map's normal way up, 'facing' turns with the user, and 'turned' is how they left it. */
@@ -42,6 +45,10 @@ export interface Switcher {
   showPin(at: LatLon | null): void
   /** Calls back when someone presses and holds the map, or drags the pin. */
   onPoint(listener: (place: Pointed) => void): void
+  /** Calls back when someone taps the map once. */
+  onTap(listener: (place: Pointed) => void): void
+  /** Marks a spot on a run on every view, or takes the mark away. */
+  showSpot(at: LatLon | null): void
   /** Calls back whenever the map on screen turns, with where north is on it. */
   onTurn(listener: (north: number) => void): void
 }
@@ -56,9 +63,12 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
   let tell = (_north: number) => {}
   let heading: number | null = null
   let expected: number | null = null
-  let path: [ahead: LatLon[][], done: LatLon[][]] = [[], []]
+  let paths: LatLon[][] = []
+  let route: [ahead: Piece[], done: LatLon[][]] = [[], []]
   let pin: LatLon | null = null
   let point = (_place: Pointed) => {}
+  let tap = (_place: Pointed) => {}
+  let spot: LatLon | null = null
   let tilted = false
   let low = false
   const pose = (over = 0) => main.pose({ tilted, low }, over)
@@ -101,6 +111,9 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
     view.onPoint((place) => {
       if (view === main) point(place)
     })
+    view.onTap((place) => {
+      if (view === main) tap(place)
+    })
     view.onMove((byUser) => {
       if (view !== main) return
       if (byUser) {
@@ -139,10 +152,12 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
       watch(next)
       old.container.hidden = true
       next.container.hidden = false
-      if (latest) next.showPosition(latest)
+      next.showPosition(latest)
       next.showHeading(heading)
-      next.showPath(...path)
+      next.showPath(paths)
+      next.showRoute(...route)
       next.showPin(pin)
+      next.showSpot(spot)
       arrange()
       main.look({ ...camera, bearing })
       if (following) centre(0)
@@ -161,10 +176,15 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
       inset.showHeading(degrees)
       if (facing && degrees !== null) turnTo(degrees, TURN)
     },
-    showPath(ahead, done = []) {
-      path = [ahead, done]
-      main.showPath(...path)
-      inset.showPath(...path)
+    showPath(next) {
+      paths = next
+      main.showPath(paths)
+      inset.showPath(paths)
+    },
+    showRoute(ahead = [], done = []) {
+      route = [ahead, done]
+      main.showRoute(...route)
+      inset.showRoute(...route)
     },
     follow(on) {
       following = on
@@ -207,6 +227,12 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
       inset.showPin(at)
     },
     onPoint: (listener) => void (point = listener),
+    onTap: (listener) => void (tap = listener),
+    showSpot(at) {
+      spot = at
+      main.showSpot(at)
+      inset.showSpot(at)
+    },
     onTurn(listener) {
       tell = listener
       tell(main.north())

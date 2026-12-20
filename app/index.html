@@ -22,17 +22,21 @@
         <span id="banner-next"></span>
         <span id="banner-hint" hidden>Shows all steps</span>
       </button>
+      <p id="demo-badge" class="note">Demo, sped up: not your real position</p>
       <p id="offline-badge" class="note" hidden>Offline</p>
       <p id="message" class="note" role="status" hidden></p>
     </div>
 
     <div id="side">
-      <button id="open-about" class="round" type="button" aria-label="About this app">i</button>
+      <button id="open-about" class="round" type="button" aria-label="Menu and SOS"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg></button>
       <button id="compass" class="round" type="button">
         <svg id="needle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5 16.5 12h-9z" fill="#e0202b" /><path d="M12 22.5 16.5 12h-9z" fill="currentcolor" /></svg>
       </button>
       <button id="go" class="round" type="button" aria-label="Find the way somewhere">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 22V3h12l-3 4.5 3 4.5H6" /></svg>
+      </button>
+      <button id="home" class="round" type="button" aria-label="Take me home" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 10v10h13V10M10 20v-6h4v6" /></svg>
       </button>
       <button id="drop" class="round" type="button" aria-label="Drop a pin">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s-7-7-7-12a7 7 0 0 1 14 0c0 5-7 12-7 12z" /><circle cx="12" cy="10" r="2" /></svg>
@@ -45,7 +49,7 @@
 
     <div id="controls">
       <section id="aim-card" class="card" aria-label="Drop a pin">
-        <p class="card-title">Move the map under the pin</p>
+        <p id="aim-title" class="card-title">Move the map under the pin</p>
         <div class="actions">
           <button id="aim-set" type="button">Set pin</button>
           <button id="aim-close" class="plain" type="button">Cancel</button>
@@ -62,10 +66,25 @@
           <button id="pin-close" class="plain close" type="button" aria-label="Remove pin">✕</button>
         </div>
       </section>
+      <section id="line" class="card" aria-labelledby="line-title">
+        <p id="line-title" class="card-title" role="status"></p>
+        <div id="line-body">
+          <dl id="line-figures"></dl>
+          <div id="line-chart" role="slider" tabindex="0" aria-label="Height along the way" aria-valuemin="0"></div>
+          <p id="line-scale"><span id="line-start"></span><span id="line-read"></span><span id="line-end"></span></p>
+          <div class="actions">
+            <p id="line-way"></p>
+            <button id="line-go" type="button">Directions</button>
+            <button id="line-close" class="plain close" type="button" aria-label="Close details">✕</button>
+          </div>
+          <ul id="line-facts"></ul>
+        </div>
+      </section>
       <section id="preview" class="card" aria-label="Your route">
         <p id="preview-title" class="card-title" role="status"></p>
         <p id="preview-total"></p>
         <p id="preview-way"></p>
+        <p id="preview-warning" hidden></p>
         <p id="preview-note"></p>
         <label class="toggle"><input class="glove" type="checkbox" />Glove mode</label>
         <div class="actions">
@@ -93,20 +112,33 @@
       </div>
       <section id="trip" class="card" aria-label="Time left">
         <p><span id="trip-time" class="card-title"></span><span id="trip-rest"></span></p>
+        <button id="trip-menu" class="round plain" type="button" aria-label="Menu and SOS"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg></button>
         <button id="trip-end" type="button">End</button>
       </section>
       <p id="map-credit"></p>
     </div>
 
     <dialog id="picker" aria-labelledby="picker-title">
-      <h1 id="picker-title">Where to?</h1>
+      <form id="picker-top" method="dialog">
+        <h1 id="picker-title">Where to?</h1>
+        <button class="plain" type="submit" aria-label="Close">✕</button>
+      </form>
       <fieldset>
         <legend>Hardest run you’ll ski</legend>
+        <label><input type="radio" name="hardest" value="novice" />Green</label>
         <label><input type="radio" name="hardest" value="easy" />Blue</label>
         <label><input type="radio" name="hardest" value="intermediate" checked />Red</label>
         <label><input type="radio" name="hardest" value="advanced" />Black</label>
       </fieldset>
-      <p id="picker-problem" class="problem" role="alert" hidden></p>
+      <div id="picker-trouble" hidden>
+        <p id="picker-problem" class="problem" role="alert"></p>
+        <button id="picker-anyway" type="button"></button>
+      </div>
+      <div id="quick">
+        <button id="picker-home" type="button"></button>
+        <button id="nearest-toilets" type="button">Nearest toilet</button>
+        <button id="nearest-restaurant" type="button">Nearest restaurant</button>
+      </div>
       <div id="saved-pins" hidden>
         <h2>Your pins</h2>
         <div id="saved-list"></div>
@@ -120,8 +152,7 @@
           <button type="submit">Open</button>
         </form>
       </details>
-      <p class="caution">This app can’t tell which lifts and runs are open. Check the resort’s boards.</p>
-      <form method="dialog"><button type="submit">Close</button></form>
+      <p class="caution">This app can’t tell which lifts, runs, restaurants and toilets are open. Check the resort’s boards.</p>
     </dialog>
 
     <dialog id="steps" aria-labelledby="steps-title">
@@ -135,7 +166,7 @@
     <dialog id="naming" aria-labelledby="naming-title">
       <h1 id="naming-title">Name this pin</h1>
       <div id="name-ideas">
-        <button class="chip" type="button">Chalet</button>
+        <button class="chip" type="button">Home</button>
         <button class="chip" type="button">Lunch</button>
         <button class="chip" type="button">Car</button>
         <button class="chip" type="button">Meeting point</button>
@@ -147,8 +178,20 @@
       </form>
     </dialog>
 
+    <dialog id="sos" aria-labelledby="sos-title">
+      <h1 id="sos-title">Get help</h1>
+      <div id="sos-calls"></div>
+      <p class="caution">Your phone shows the number before it calls. If you can’t get through, call 112: it can use any phone network.</p>
+      <h2>Tell them where you are</h2>
+      <p id="sos-where"></p>
+      <p id="sos-position"></p>
+      <p id="sos-more"></p>
+      <form method="dialog"><button class="plain" type="submit">Close</button></form>
+    </dialog>
+
     <dialog id="about">
       <h1>Piste Map</h1>
+      <button id="open-sos" type="button">SOS: get help</button>
       <label class="toggle"><input class="glove" type="checkbox" />Glove mode</label>
       <p id="connection" class="status"></p>
       <p id="offline-ready" class="status">Preparing for offline use…</p>

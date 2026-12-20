@@ -2,6 +2,7 @@ import type { Feature, FeatureCollection, GeoJsonProperties, Geometry } from 'ge
 import type { ExpressionSpecification, GeoJSONSourceSpecification, LayerSpecification } from 'maplibre-gl'
 import type { Difficulty } from '../../core/graph.ts'
 import type { ResortPack } from '../../core/resort.ts'
+import type { Piece } from '../../core/route.ts'
 import type { LatLon } from '../../core/types.ts'
 
 /** Standard European run colours. */
@@ -32,12 +33,14 @@ const geojson = (features: Feature[]): GeoJSONSourceSpecification => ({ type: 'g
 function linesOf(pack: ResortPack, kind: 'lift' | 'run'): Feature[] {
   // Level connections appear once per direction; draw them once.
   const seen = new Set<string>()
+  const ways = new Set(pack.graph.edges.map((edge) => `${edge.line}:${edge.from}:${edge.to}`))
   return pack.graph.edges.flatMap((edge) => {
     const key = `${edge.line}:${Math.min(edge.from, edge.to)}:${Math.max(edge.from, edge.to)}`
     if (edge.kind !== kind || seen.has(key)) return []
     seen.add(key)
     const { name, difficulty } = edge
-    return [feature({ type: 'LineString', coordinates: edge.path.map(position) }, { name, difficulty })]
+    const oneWay = !ways.has(`${edge.line}:${edge.to}:${edge.from}`)
+    return [feature({ type: 'LineString', coordinates: edge.path.map(position) }, { name, difficulty, oneWay })]
   })
 }
 
@@ -59,6 +62,7 @@ export function resortSources(pack: ResortPack): Record<string, GeoJSONSourceSpe
       pack.places.map(({ kind, name, at }) => feature({ type: 'Point', coordinates: position(at) }, { kind, name })),
     ),
     path: geojson([]),
+    route: geojson([]),
     accuracy: geojson([]),
   }
 }
@@ -67,23 +71,74 @@ export function resortSources(pack: ResortPack): Record<string, GeoJSONSourceSpe
 export const byZoom = (far: number, near: number): ExpressionSpecification =>
   ['interpolate', ['linear'], ['zoom'], 12, far, 16, near]
 
-const ifDone = (done: string, ahead: string): ExpressionSpecification => ['case', ['get', 'done'], done, ahead]
-/** The part of a route already covered is grey, and the rest bright. */
-export const PATH_COLOUR = ifDone('#9aa4b0', '#ffd60a')
-export const PATH_EDGE = ifDone('#5c6672', '#0a1628')
+/** What the route source holds. The way ahead comes last, so that it stays on top where a route crosses itself. */
+export const routeFeatures = (ahead: Piece[], done: LatLon[][]): FeatureCollection =>
+  collection([
+    ...done.map((path) => feature({ type: 'LineString', coordinates: path.map(position) }, { done: true })),
+    ...ahead.map(({ path, kind, name, difficulty }) => feature({ type: 'LineString', coordinates: path.map(position) }, { done: false, kind, name, difficulty })),
+  ])
 
-/** What the highlight source holds. The way ahead comes last, so that it stays on top where a route crosses itself. */
-export const pathFeatures = (ahead: LatLon[][], done: LatLon[][]): FeatureCollection =>
-  collection([done, ahead].map((lines) => feature({ type: 'MultiLineString', coordinates: lines.map((line) => line.map(position)) }, { done: lines === done })))
+/** The route, in the colours of its runs and lifts. Once covered, it turns grey. */
+export const routeLayers = (far: number, near: number): LayerSpecification[] => {
+  const layout = { 'line-cap': 'round', 'line-join': 'round' } as const
+  const colour = ['case', ['get', 'done'], '#9aa4b0', ['==', ['get', 'kind'], 'lift'], LIFT_COLOUR, RUN_COLOUR] as unknown as ExpressionSpecification
+  return [
+    { id: 'route-edge', type: 'line', source: 'route', layout, paint: { 'line-color': '#0a1628', 'line-width': byZoom(far + 4, near + 7) } },
+    { id: 'route-casing', type: 'line', source: 'route', layout, paint: { 'line-color': '#fff', 'line-width': byZoom(far + 2.5, near + 5) } },
+    { id: 'route', type: 'line', source: 'route', layout, paint: { 'line-color': colour, 'line-width': byZoom(far, near) } },
+  ]
+}
+
+/** Goes over every other name. */
+export const ROUTE_NAMES = (far: number, near: number): LayerSpecification => ({
+  id: 'route-names', type: 'symbol', source: 'route', minzoom: 13, filter: ['!', ['get', 'done']],
+  layout: { 'symbol-placement': 'line', 'symbol-spacing': 300, 'text-field': ['coalesce', ['get', 'name'], ''], 'text-font': FONT, 'text-size': byZoom(far, near), 'text-offset': [0, -1.1] },
+  paint: { 'text-color': ['case', ['==', ['get', 'kind'], 'lift'], LIFT_COLOUR, RUN_COLOUR] as unknown as ExpressionSpecification, 'text-halo-color': '#fff', 'text-halo-width': 3 },
+})
+
+/** How much of each of these stays while a route is shown, so that the route stands out. */
+const SHARES: Record<string, number> = {
+  drawing: 0.45, areas: 0.4, 'runs-casing': 0.3, runs: 0.35, 'lifts-casing': 0.3, lifts: 0.35, stations: 0.45,
+  restaurants: 0.5, 'run-directions': 0.4, 'place-names': 0.6, 'run-names': 0.5, 'lift-names': 0.5,
+}
+export const stepBack = (layers: LayerSpecification[]): LayerSpecification[] =>
+  layers.map((layer) => (layer.id in SHARES ? { ...layer, metadata: { share: SHARES[layer.id] } } : layer))
+type Opacity = `${'line' | 'fill' | 'text' | 'raster' | 'circle' | 'circle-stroke'}-opacity`
+const OPACITIES: Partial<Record<LayerSpecification['type'], Opacity[]>> = {
+  line: ['line-opacity'], fill: ['fill-opacity'], symbol: ['text-opacity'], raster: ['raster-opacity'], circle: ['circle-opacity', 'circle-stroke-opacity'],
+}
+/** What to change to fade a layer, or bring it back. Empty for layers that never fade. */
+export function fadeOf(layer: LayerSpecification, faded: boolean): [property: Opacity, value: number][] {
+  const share = (layer.metadata as { share?: number } | undefined)?.share
+  if (share === undefined) return []
+  return (OPACITIES[layer.type] ?? []).map((name) => {
+    const usual = (layer.paint as Record<string, number> | undefined)?.[name] ?? 1
+    return [name, faded ? usual * share : usual]
+  })
+}
 
 /** A highlighter stroke under the run or route that matters now. Dark edges keep it clear on snow. */
 export const pathLayers = (far: number, near: number): LayerSpecification[] => {
   const layout = { 'line-cap': 'round', 'line-join': 'round' } as const
   return [
-    { id: 'path-edge', type: 'line', source: 'path', layout, paint: { 'line-color': PATH_EDGE, 'line-width': byZoom(far + 3, near + 4) } },
-    { id: 'path', type: 'line', source: 'path', layout, paint: { 'line-color': PATH_COLOUR, 'line-width': byZoom(far, near) } },
+    { id: 'path-edge', type: 'line', source: 'path', layout, paint: { 'line-color': '#0a1628', 'line-width': byZoom(far + 3, near + 4) } },
+    { id: 'path', type: 'line', source: 'path', layout, paint: { 'line-color': '#ffd60a', 'line-width': byZoom(far, near) } },
   ]
 }
+
+/** Small arrows in the runs. They are stored downhill, so arrows along the line point the way to ski. */
+export const directions = (far: number, near: number, apart: number, edge: number, onRoute = false): LayerSpecification => ({
+  id: onRoute ? 'route-directions' : 'run-directions', type: 'symbol', source: onRoute ? 'route' : 'runs', minzoom: 14,
+  // Level connections are skied both ways, but a route has only one.
+  filter: onRoute ? ['all', ['!', ['get', 'done']], ['!=', ['get', 'kind'], 'lift']] : ['get', 'oneWay'],
+  layout: {
+    'symbol-placement': 'line', 'symbol-spacing': apart,
+    'text-field': '›', 'text-font': FONT, 'text-size': byZoom(far, near), 'text-keep-upright': false,
+    'text-allow-overlap': true, 'text-ignore-placement': true,
+  },
+  // Where the line is thinner than the arrow, an edge in the run's colour keeps it readable.
+  paint: { 'text-color': '#fff', 'text-halo-color': RUN_COLOUR, 'text-halo-width': edge },
+})
 
 export const ACCURACY_LAYER: LayerSpecification = {
   id: 'accuracy', type: 'fill', source: 'accuracy',

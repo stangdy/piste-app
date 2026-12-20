@@ -1,0 +1,229 @@
+import { nearestOnPath } from '../core/geo.ts'
+import type { Edge } from '../core/graph.ts'
+import type { Spot } from '../core/locate.ts'
+import { lineAt, lineDetails, liftAfter, liftTo, progress, runsFrom, slopeAt, type LineDetails } from '../core/line-details.ts'
+import type { Destination } from '../core/places.ts'
+import type { ResortPack } from '../core/resort.ts'
+import { byId } from './dom.ts'
+import type { Here } from './here.ts'
+import { mode, onMode, setMode } from './mode.ts'
+import type { RouteGuide } from './route.ts'
+import { COLOURS, LIFT_COLOUR, UNGRADED } from './views/layers.ts'
+import type { Switcher } from './views/switcher.ts'
+import { COLOUR_NAMES, describeLine, metres, sign } from './words.ts'
+
+/** Places this close to a run are on the way. Metres. */
+const BESIDE = 60
+/** Lifts further than this from a run aren't how people get to it. Metres. */
+const NEAR = 400
+/** Flat connections are no place to talk of steepness. */
+const FLAT = 0.1
+const HEIGHT = 76
+/** Room in the chart for the line's own thickness. */
+const EDGE = 6
+/** The chart never makes less than this look like a mountain. Metres. */
+const LEAST_RISE = 60
+const COMPASS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west']
+
+const percent = (slope: number) => `${Math.round(slope * 100)}%`
+const height = (ele: number) => `${Math.round(ele).toLocaleString('en-GB')}\u00a0m`
+
+interface Surroundings {
+  pack: ResortPack
+  views: Switcher
+  here: Here
+  route: RouteGuide
+}
+
+/** Tap a run or lift: it stands out, everything else fades, and a card says what it is like. */
+export function setUpLines({ pack, views, here, route }: Surroundings) {
+  const { graph } = pack
+  const chart = byId('line-chart')
+  let open: LineDetails | null = null
+  let chosen: number | null = null
+
+  const destination = ({ edge, start }: LineDetails): Destination => ({
+    kind: edge.kind === 'lift' ? 'lift' : 'run',
+    name: edge.name ?? describeLine(edge).toLowerCase(),
+    difficulty: edge.difficulty,
+    goals: [start],
+  })
+
+  const facts = (details: LineDetails): string[] => {
+    const { edge, parts, length, steepest, facing, branches } = details
+    const out: string[] = []
+    const away = progress(graph, details, here.spot())
+    if (away !== null) out.push(`You’re on it, with ${metres(length - away)} to go.`)
+    if (edge.kind === 'lift') {
+      const runs = runsFrom(graph, edge).map((run) => `${run.name} (${COLOUR_NAMES[run.difficulty!]})`)
+      if (runs.length) out.push(`Runs from the top: ${runs.join(', ')}.`)
+    } else {
+      const [before, after] = [liftTo(graph, details), liftAfter(graph, details)]
+      if (before && before.metres < NEAR) out.push(before.metres < BESIDE ? `Starts at the top of the ${before.lift.name} lift.` : `Starts ${metres(before.metres)} from the top of the ${before.lift.name} lift.`)
+      if (after) out.push(after.metres < BESIDE ? `Ends at the ${after.lift.name} lift.` : `Then it’s ${metres(after.metres)} to the ${after.lift.name} lift.`)
+      if (steepest.slope > FLAT) out.push(`Faces ${COMPASS[Math.round(facing / 45) % 8]}.`)
+    }
+    const beside = pack.places.filter(({ kind, at }) => (kind === 'restaurant' || kind === 'toilets') && parts.some((part) => nearestOnPath(at, part.path)!.distance < BESIDE))
+    if (beside.length) out.push(`On the way: ${[...new Set(beside.map((place) => place.name))].join(', ')}.`)
+    if (branches) out.push('It splits, so these figures are for its longest way down.')
+    return out
+  }
+
+  const draw = () => {
+    if (!open) return
+    const { edge, length, rise, seconds, steepest, samples } = open
+    byId('line-title').replaceChildren(sign({ ...edge, kind: edge.kind }), describeLine(edge))
+    const lift = edge.kind === 'lift'
+    byId('line-figures').replaceChildren(
+      ...[
+        ['Length', metres(length)],
+        [rise > 0 ? 'Climb' : 'Drop', `${Math.round(Math.abs(rise))}\u00a0m`],
+        // A lift's cable says nothing about how steep the skiing is.
+        ...(lift ? [] : [['Steepest', percent(steepest.slope)]]),
+        [lift ? 'Ride' : 'Time', `${Math.max(1, Math.round(seconds / 60))}\u00a0min`],
+      ].map(([name, value]) => {
+        const item = document.createElement('div')
+        const [term, figure] = [document.createElement('dt'), document.createElement('dd')]
+        term.textContent = name!
+        figure.textContent = value!
+        item.append(term, figure)
+        return item
+      }),
+    )
+    byId('line-facts').replaceChildren(
+      ...facts(open).map((text) => {
+        const line = document.createElement('li')
+        line.textContent = text
+        return line
+      }),
+    )
+    const way = route.estimate(destination(open))
+    const on = progress(graph, open, here.spot()) !== null
+    byId('line-way').textContent = on && !way.harder ? way.text.replace(' away', ' to get back to its start') : way.text
+    byId('line-go').textContent = way.harder ? 'Show it anyway' : 'Directions'
+    byId('line-go').hidden = way.route === false
+
+    const width = Math.max(200, chart.clientWidth)
+    const heights = samples.map((each) => each.ele)
+    const [low, high] = [Math.min(...heights), Math.max(...heights)]
+    const spare = Math.max(0, LEAST_RISE - (high - low)) / 2
+    const x = (along: number) => EDGE + (along / length) * (width - 2 * EDGE)
+    const y = (ele: number) => HEIGHT - EDGE - ((ele - low + spare) / (high - low + 2 * spare)) * (HEIGHT - 2 * EDGE)
+    const line = (from: number, to: number) =>
+      samples.filter(({ along }) => along >= from && along <= to).map(({ along, ele }, i) => `${i ? 'L' : 'M'}${x(along).toFixed(1)} ${y(ele).toFixed(1)}`).join('')
+    const colour = lift ? LIFT_COLOUR : edge.difficulty ? COLOURS[edge.difficulty] : UNGRADED
+    const whole = line(0, length)
+    const dot = (along: number, name: string) => {
+      const at = samples.reduce((a, b) => (Math.abs(b.along - along) < Math.abs(a.along - along) ? b : a))
+      return `<circle class="${name}" cx="${x(at.along)}" cy="${y(at.ele)}" r="7"/>`
+    }
+    const away = progress(graph, open, here.spot())
+    const picked = chosen === null ? null : samples[chosen]!
+    chart.innerHTML = `<svg viewBox="0 0 ${width} ${HEIGHT}" aria-hidden="true" style="--run: ${colour}">
+      <path class="ground" d="${whole}L${x(length)} ${HEIGHT}L${x(0)} ${HEIGHT}Z"/>
+      <path class="slope" d="${whole}"/>
+      ${lift || steepest.slope < FLAT ? '' : `<path class="slope steep" d="${line(steepest.from, steepest.to)}"/>`}
+      ${away === null ? '' : dot(away, 'skier')}
+      ${picked ? `<path class="cursor" d="M${x(picked.along)} 0V${HEIGHT}"/>${dot(picked.along, 'picked')}` : ''}
+    </svg>`
+    byId('line-start').textContent = height(samples[0]!.ele)
+    byId('line-end').textContent = height(samples.at(-1)!.ele)
+    byId('line-read').textContent = picked
+      ? `${height(picked.ele)}${lift ? '' : `, ${percent(slopeAt(samples, chosen!).slope)} steep`}`
+      : 'Slide along the chart'
+    chart.setAttribute('aria-valuemax', String(samples.length - 1))
+    chart.setAttribute('aria-valuenow', String(chosen ?? 0))
+    chart.setAttribute('aria-valuetext', byId('line-read').textContent!)
+  }
+
+  const pick = (index: number | null) => {
+    if (!open) return
+    chosen = index === null ? null : Math.max(0, Math.min(open.samples.length - 1, index))
+    views.showSpot(chosen === null ? null : open.samples[chosen]!.at)
+    draw()
+  }
+
+  /** Fits it between the top of the screen and the card. */
+  const fit = () => {
+    if (open && mode() === 'line') views.frame(open.parts.map((part) => part.path), { top: 40, bottom: innerHeight - byId('controls').getBoundingClientRect().top })
+  }
+
+  const show = (edge: Edge) => {
+    open = lineDetails(graph, edge)
+    chosen = null
+    setMode('line')
+    here.yield(true)
+    views.showPath([])
+    views.showSpot(null)
+    views.showRoute(open.parts.map(({ kind, name, difficulty, path }) => ({ kind, name, difficulty, path })))
+    byId('line-body').scrollTop = 0
+    draw()
+    fit()
+  }
+
+  const close = () => {
+    open = null
+    views.showSpot(null)
+    views.showRoute()
+    setMode('browse')
+    here.yield(false)
+  }
+
+  // A long press or a pin link takes over the screen.
+  onMode((next) => {
+    if (!open || next === 'line' || next === 'browse') return
+    open = null
+    views.showSpot(null)
+    if (next !== 'preview') views.showRoute()
+  })
+
+  views.onTap(({ at, reach }) => {
+    if (mode() !== 'browse' && mode() !== 'line') return
+    const edge = lineAt(graph, at, reach)
+    if (edge) show(edge)
+    else if (mode() === 'line') close()
+  })
+  byId('line-close').addEventListener('click', close)
+  byId('line-go').addEventListener('click', () => {
+    if (!open) return
+    const { edge } = open
+    const to = destination(open)
+    route.preview(to, route.estimate(to).harder, (how) => {
+      if (how === 'back') show(edge)
+    })
+  })
+
+  const slide = (event: PointerEvent) => {
+    if (!open) return
+    const { left, width } = chart.getBoundingClientRect()
+    const share = (event.clientX - left - EDGE) / (width - 2 * EDGE)
+    pick(Math.round(share * (open.samples.length - 1)))
+  }
+  chart.addEventListener('pointerdown', (event) => {
+    chart.setPointerCapture(event.pointerId)
+    slide(event)
+  })
+  chart.addEventListener('pointermove', (event) => {
+    if (event.pointerType === 'mouse' || chart.hasPointerCapture(event.pointerId)) slide(event)
+  })
+  chart.addEventListener('keydown', (event) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1, ArrowUp: 1, ArrowDown: -1 }[event.key]
+    if (!step) return
+    event.preventDefault()
+    pick((chosen ?? 0) + step)
+  })
+  for (const box of document.querySelectorAll('input.glove')) {
+    box.addEventListener('change', () => requestAnimationFrame(() => (draw(), fit())))
+  }
+
+  let last: Spot | null = null
+  return {
+    fit,
+    /** Call with each position, as they may be on the run being shown. */
+    onFix() {
+      const spot = here.spot()
+      if (open && (spot || last)) draw()
+      last = spot
+    },
+  }
+}

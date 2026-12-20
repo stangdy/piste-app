@@ -13,6 +13,11 @@
     "Marmottes": ["Tapis Marmottes"],
     "Galopins": ["Tapis Galopins"]
   },
+  "toiletsAtLifts": ["Marquise"],
+  "emergency": [
+    { "name": "ski patrol", "phone": "+33479069515", "shown": "+33 4 79 06 95 15" },
+    { "name": "112, emergency services", "phone": "112", "shown": "Anywhere in Europe" }
+  ],
   "liftHours": null,
   "baseMaps": [
     {

@@ -2,7 +2,7 @@ import { createDrawnMap, type Pixel } from '../../core/drawn-map.ts'
 import { spaced } from '../../core/geo.ts'
 import type { OfficialMap, ResortPack } from '../../core/resort.ts'
 import type { LatLon } from '../../core/types.ts'
-import { ACCURACY_LAYER, byZoom, PATH_COLOUR, PATH_EDGE } from './layers.ts'
+import { ACCURACY_LAYER, byZoom, directions, routeLayers, stepBack } from './layers.ts'
 import { createMapView, type MapView } from './map-view.ts'
 
 /** Further than this from any run or lift, the drawing can't show where someone is. Metres. */
@@ -58,9 +58,10 @@ export function createOfficialMap(container: HTMLElement, pack: ResortPack, offi
   let skier: LatLon | null = null
 
   return createMapView(container, {
+    upright: 0,
     bounds: [...corner(0, height), ...corner(width, 0)],
     // Room to bring the edges to the middle of the screen.
-    maxBounds: [...corner(-width / 2, height * 1.5), ...corner(width * 1.5, -height / 2)],
+    maxBounds: [...corner(-width / 2, height * 2.2), ...corner(width * 1.5, -height / 2)],
     maxZoom: FULL_SIZE + 2.5,
     padding: { top: 0, bottom: 0, left: 0, right: 0 },
     style: {
@@ -72,22 +73,25 @@ export function createOfficialMap(container: HTMLElement, pack: ResortPack, offi
           coordinates: [corner(0, 0), corner(width, 0), corner(width, height), corner(0, height)],
         },
         path: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+        route: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
         accuracy: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       },
-      layers: [
+      layers: stepBack([
         { id: 'background', type: 'background', paint: { 'background-color': '#dbe6ee' } },
         { id: 'drawing', type: 'raster', source: 'drawing', paint: { 'raster-fade-duration': 0 } },
         {
           id: 'path-edge', type: 'line', source: 'path', layout: { 'line-cap': 'round', 'line-join': 'round' },
-          paint: { 'line-color': PATH_EDGE, 'line-width': byZoom(5, 10), 'line-gap-width': byZoom(4, 16.5) },
+          paint: { 'line-color': '#0a1628', 'line-width': byZoom(5, 10), 'line-gap-width': byZoom(4, 16.5) },
         },
         {
           // Runs along both sides, as yellow over the artwork would turn a blue run green.
           id: 'path', type: 'line', source: 'path', layout: { 'line-cap': 'round', 'line-join': 'round' },
-          paint: { 'line-color': PATH_COLOUR, 'line-width': byZoom(3, 7), 'line-gap-width': byZoom(5, 18) },
+          paint: { 'line-color': '#ffd60a', 'line-width': byZoom(3, 7), 'line-gap-width': byZoom(5, 18) },
         },
+        ...routeLayers(3.5, 11),
+        directions(14, 30, 90, 2, true),
         ACCURACY_LAYER,
-      ],
+      ]),
     },
     projection: {
       toView({ centre, zoom }) {
