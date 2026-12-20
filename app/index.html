@@ -13,10 +13,9 @@
     <div id="real-map" class="map" role="region" aria-label="Real map"></div>
     <div id="piste-map" class="map" role="region" aria-label="Piste map"></div>
     <div id="official-map" class="map" role="region" aria-label="Resort piste map" hidden></div>
-    <button id="inset" type="button"></button>
-
     <div id="top">
       <button id="banner" type="button" aria-describedby="banner-hint">
+        <svg id="banner-way" viewBox="0 0 24 24" aria-hidden="true"><path /></svg>
         <span id="banner-far"></span>
         <span id="banner-now" role="status"></span>
         <span id="banner-next"></span>
@@ -31,18 +30,13 @@
     </div>
 
     <div id="side">
-      <button id="open-about" class="round" type="button" aria-label="Menu and SOS"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg></button>
-      <button id="compass" class="round" type="button">
-        <svg id="needle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5 16.5 12h-9z" fill="#e0202b" /><path d="M12 22.5 16.5 12h-9z" fill="currentcolor" /></svg>
-      </button>
-      <button id="go" class="round" type="button" aria-label="Find the way somewhere">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 22V3h12l-3 4.5 3 4.5H6" /></svg>
-      </button>
-      <button id="home" class="round" type="button" aria-label="Take me home" hidden>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 10v10h13V10M10 20v-6h4v6" /></svg>
-      </button>
-      <button id="drop" class="round" type="button" aria-label="Drop a pin">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s-7-7-7-12a7 7 0 0 1 14 0c0 5-7 12-7 12z" /><circle cx="12" cy="10" r="2" /></svg>
+      <div class="stack">
+        <button id="open-maps" type="button" aria-label="Choose a map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5" transform="translate(0 -.8)" /></svg></button>
+        <button id="tilt" type="button" aria-pressed="false" hidden>3D</button>
+        <button id="locate" type="button" aria-label="Follow my position" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 3 10.5l8 2.5 2.5 8z" /></svg></button>
+      </div>
+      <button id="compass" type="button">
+        <svg id="needle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 16 12H8z" fill="#ff3b30" /><path d="M12 22 16 12H8z" fill="currentcolor" /></svg>
       </button>
     </div>
 
@@ -51,82 +45,105 @@
     </div>
 
     <div id="controls">
-      <section id="aim-card" class="card" aria-label="Drop a pin">
-        <p id="aim-title" class="card-title">Move the map under the pin</p>
-        <div class="actions">
-          <button id="aim-set" type="button">Set pin</button>
-          <button id="aim-close" class="plain" type="button">Cancel</button>
+      <div id="floating">
+        <button id="inset" type="button"><span id="inset-name"></span></button>
+        <div id="notes">
+          <button id="update" type="button" hidden>Update ready: tap to install</button>
+          <p id="notice" class="note" role="status" hidden></p>
+          <p id="download-problem" class="note" role="status" hidden></p>
+          <button id="recentre" type="button" hidden>Re-centre</button>
+          <p id="map-credit"></p>
         </div>
-      </section>
-      <section id="pin-card" class="card" aria-label="Your pin">
-        <p id="pin-title" class="card-title" role="status"></p>
-        <div id="pin-choices" role="group" aria-label="Which did you mean?"></div>
-        <p id="pin-note"></p>
-        <div class="actions">
-          <button id="pin-go" type="button">Directions</button>
-          <button id="pin-save" class="plain" type="button">Save</button>
-          <button id="pin-share" class="plain" type="button">Share</button>
-          <button id="pin-close" class="plain close" type="button" aria-label="Remove pin">✕</button>
-        </div>
-      </section>
-      <section id="line" class="card" aria-labelledby="line-title">
-        <p id="line-title" class="card-title" role="status"></p>
-        <div id="line-body">
-          <dl id="line-figures"></dl>
-          <div id="line-chart" role="slider" tabindex="0" aria-label="Height along the way" aria-valuemin="0"></div>
-          <p id="line-scale"><span id="line-start"></span><span id="line-read"></span><span id="line-end"></span></p>
-          <div class="actions">
-            <p id="line-way"></p>
-            <button id="line-go" type="button">Directions</button>
-            <button id="line-close" class="plain close" type="button" aria-label="Close details">✕</button>
-          </div>
-          <ul id="line-facts"></ul>
-        </div>
-      </section>
-      <section id="preview" class="card" aria-label="Your route">
-        <p id="preview-title" class="card-title" role="status"></p>
-        <p id="preview-total"></p>
-        <p id="preview-way"></p>
-        <p id="preview-warning" hidden></p>
-        <p id="preview-note"></p>
-        <label class="toggle"><input class="glove" type="checkbox" />Glove mode</label>
-        <div class="actions">
-          <button id="preview-start" type="button">Start</button>
-          <button id="preview-steps" class="plain" type="button">Steps</button>
-          <button id="preview-close" class="plain close" type="button" aria-label="Close route">✕</button>
-        </div>
-      </section>
-      <section id="here" class="card" aria-label="Where you are" hidden>
-        <p id="here-name" class="card-title"></p>
-        <p id="here-lift"></p>
-      </section>
-      <button id="update" type="button" hidden>Update ready: tap to install</button>
-      <p id="notice" class="note" role="status" hidden></p>
-      <p id="download-problem" class="note" role="status" hidden></p>
-      <button id="download" type="button" hidden></button>
-      <div class="row">
-        <button id="switch" type="button"></button>
-        <button id="base" type="button"></button>
-        <button id="tilt" type="button" aria-pressed="false" hidden>3D</button>
-        <button id="recentre" type="button" hidden>Re-centre</button>
-        <button id="locate" class="round" type="button" aria-label="Follow my position" aria-pressed="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 20 21 12 17 4 21z" /></svg>
-        </button>
       </div>
-      <section id="trip" class="card" aria-label="Time left">
-        <p><span id="trip-time" class="card-title"></span><span id="trip-rest"></span></p>
-        <button id="trip-menu" class="round plain" type="button" aria-label="Menu and SOS"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg></button>
-        <button id="trip-end" type="button">End</button>
-      </section>
-      <p id="map-credit"></p>
+      <div id="sheet">
+        <button id="grabber" type="button" aria-label="Shortcuts" aria-expanded="true"></button>
+        <section id="browse" aria-label="Find your way">
+          <div id="here" role="group" aria-label="Where you are" hidden>
+            <p id="here-name" class="card-title"></p>
+            <p id="here-lift"></p>
+          </div>
+          <div class="find">
+            <button id="go" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7" /><path d="m16 16 5 5" /></svg>Where to?</button>
+            <button id="open-about" class="soft" type="button" aria-label="Menu and SOS"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" /></svg></button>
+          </div>
+          <div id="shortcuts">
+            <button id="home" type="button"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8M6 9v11h12V9M10 20v-6h4v6" /></svg></span>Home</button>
+            <button id="food" type="button"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21v-7M17 14c-3 0-3-11 0-11z" /></svg></span>Food</button>
+            <button id="toilets" type="button"><span class="disc" aria-hidden="true">WC</span>Toilets</button>
+            <button id="lifts" type="button"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7 21 3M12 5v5M7 10h10v3H7zM8 13v4h9" /></svg></span>Lifts</button>
+            <button id="drop" type="button"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-7.5 7-13a7 7 0 0 0-14 0c0 5.5 7 13 7 13z" /><circle cx="12" cy="9" r="2.3" /></svg></span>Pin</button>
+          </div>
+          <button id="download" class="tinted" type="button" hidden></button>
+        </section>
+        <section id="aim-card" aria-label="Drop a pin">
+          <p id="aim-title" class="card-title">Move the map under the pin</p>
+          <div class="actions">
+            <button id="aim-set" type="button">Set pin</button>
+            <button id="aim-close" class="plain" type="button">Cancel</button>
+          </div>
+        </section>
+        <section id="pin-card" data-mode-of="pin" aria-label="Your pin">
+          <div class="heading"><p id="pin-title" class="card-title" role="status"></p><button id="pin-close" class="x" type="button" aria-label="Remove pin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button></div>
+          <div id="pin-choices" role="group" aria-label="Which did you mean?"></div>
+          <p id="pin-note"></p>
+          <div class="actions">
+            <button id="pin-go" type="button">Directions</button>
+            <button id="pin-save" class="plain" type="button">Save</button>
+            <button id="pin-share" class="plain" type="button">Share</button>
+          </div>
+        </section>
+        <section id="line" data-mode-of="line" aria-labelledby="line-title">
+          <div class="heading">
+            <div><p id="line-title" class="card-title" role="status"></p><p id="line-kind"></p></div>
+            <button id="line-close" class="x" type="button" aria-label="Close details"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+          </div>
+          <div id="line-body">
+            <dl id="line-figures"></dl>
+            <div class="group">
+              <div id="line-chart" role="slider" tabindex="0" aria-label="Height along the way" aria-valuemin="0"></div>
+              <p id="line-scale"><span id="line-start"></span><span id="line-read"></span><span id="line-end"></span></p>
+            </div>
+            <button id="line-go" type="button">Directions</button>
+            <p id="line-way"></p>
+            <ul id="line-facts"></ul>
+          </div>
+        </section>
+        <section id="preview" data-mode-of="preview" aria-label="Your route">
+          <div class="heading"><p id="preview-title" class="card-title" role="status"></p><button id="preview-close" class="x" type="button" aria-label="Close route"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button></div>
+          <p id="preview-total"></p>
+          <p id="preview-way"></p>
+          <p id="preview-warning" hidden></p>
+          <p id="preview-note"></p>
+          <label class="toggle">Glove mode<input class="glove switch" type="checkbox" role="switch" /></label>
+          <div class="actions">
+            <button id="preview-start" type="button">Start</button>
+            <button id="preview-steps" class="plain" type="button">Steps</button>
+          </div>
+        </section>
+        <section id="trip" aria-label="Time left">
+          <p id="trip-arrived" class="card-title" hidden>Arrived</p>
+          <p class="figure"><b id="trip-clock"></b> <small>arrive</small></p>
+          <p class="figure"><b id="trip-time"></b> <small>min</small></p>
+          <p class="figure"><b id="trip-far"></b> <small id="trip-unit"></small></p>
+          <button id="trip-menu" class="soft" type="button" aria-label="Menu and SOS"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" /></svg></button>
+          <button id="trip-end" type="button">End</button>
+        </section>
+      </div>
     </div>
 
+    <dialog id="maps" aria-labelledby="maps-title">
+      <form class="heading" method="dialog"><h1 id="maps-title">Map</h1><button class="x" type="submit" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button></form>
+      <div id="map-tiles" role="group" aria-labelledby="maps-title"></div>
+      <div class="group">
+        <label id="tilt-row" class="toggle">3D mountain<input id="tilt-switch" class="switch" type="checkbox" role="switch" /></label>
+        <label id="places-row" class="toggle">Food and toilets<input id="places-switch" class="switch" type="checkbox" role="switch" /></label>
+      </div>
+    </dialog>
+
     <dialog id="picker" aria-labelledby="picker-title">
-      <form id="picker-top" method="dialog">
-        <h1 id="picker-title">Where to?</h1>
-        <button class="plain" type="submit" aria-label="Close">✕</button>
-      </form>
-      <fieldset>
+      <form class="heading" method="dialog"><h1 id="picker-title">Where to?</h1><button class="x" type="submit" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button></form>
+      <input id="search" type="search" autocomplete="off" aria-label="Search for a place" placeholder="Run, lift, restaurant…" />
+      <fieldset id="limit">
         <legend>Hardest run you’ll ski</legend>
         <label><input type="radio" name="hardest" value="novice" />Green</label>
         <label><input type="radio" name="hardest" value="easy" />Blue</label>
@@ -146,7 +163,8 @@
         <h2>Your pins</h2>
         <div id="saved-list"></div>
       </div>
-      <button id="picker-drop" class="plain" type="button">Drop a pin on the map</button>
+      <button id="picker-drop" class="tinted" type="button">Drop a pin on the map</button>
+      <div id="found"></div>
       <div id="picker-list"></div>
       <details>
         <summary>Open a pin link</summary>
@@ -159,11 +177,10 @@
     </dialog>
 
     <dialog id="steps" aria-labelledby="steps-title">
-      <h1 id="steps-title"></h1>
+      <form class="heading" method="dialog"><h1 id="steps-title"></h1><button class="x" type="submit" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button></form>
       <ol id="steps-list"></ol>
       <p id="steps-end"></p>
       <p class="caution">Times are rough. This app can’t tell which lifts and runs are open.</p>
-      <form method="dialog"><button type="submit">Close</button></form>
     </dialog>
 
     <dialog id="naming" aria-labelledby="naming-title">
@@ -182,26 +199,35 @@
     </dialog>
 
     <dialog id="sos" aria-labelledby="sos-title">
-      <h1 id="sos-title">Get help</h1>
+      <form class="heading" method="dialog"><h1 id="sos-title">Get help</h1><button class="x" type="submit" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button></form>
       <div id="sos-calls"></div>
       <p class="caution">Your phone shows the number before it calls. If you can’t get through, call 112: it can use any phone network.</p>
       <h2>Tell them where you are</h2>
       <p id="sos-where"></p>
       <p id="sos-position"></p>
       <p id="sos-more"></p>
-      <form method="dialog"><button class="plain" type="submit">Close</button></form>
     </dialog>
 
     <dialog id="about">
-      <h1>Piste Map</h1>
+      <form class="heading" method="dialog"><h1>Piste Map</h1><button class="x" type="submit" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button></form>
       <button id="open-sos" type="button">SOS: get help</button>
-      <label class="toggle"><input class="glove" type="checkbox" />Glove mode</label>
+      <div class="group">
+        <label class="toggle">Glove mode<input class="glove switch" type="checkbox" role="switch" /></label>
+        <div class="setting" role="radiogroup" aria-labelledby="detail-title" aria-describedby="detail-note">
+          <p id="detail-title">3D detail</p>
+          <div class="segments">
+            <label><input type="radio" name="detail" value="auto" />Automatic</label>
+            <label><input type="radio" name="detail" value="on" />On</label>
+            <label><input type="radio" name="detail" value="off" />Off</label>
+          </div>
+          <p id="detail-note"></p>
+        </div>
+      </div>
       <p id="connection" class="status"></p>
       <p id="offline-ready" class="status">Preparing for offline use…</p>
       <p id="maps-ready" class="status"></p>
       <p id="version"></p>
       <p id="credits"></p>
-      <form method="dialog"><button type="submit">Close</button></form>
     </dialog>
     <script type="module" src="/main.ts"></script>
   </body>

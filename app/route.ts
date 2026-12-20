@@ -1,4 +1,4 @@
-import { createFollower, remaining, split } from '../core/follow.ts'
+import { createFollower, remaining, split, turnAt } from '../core/follow.ts'
 import { bearing, distance, pathLength, stretch } from '../core/geo.ts'
 import type { Difficulty } from '../core/graph.ts'
 import { nearestRuns, type Spot } from '../core/locate.ts'
@@ -33,7 +33,7 @@ const LONGEST_FRAME = 0.1
 const LIMITS: Difficulty[] = ['novice', 'easy', 'intermediate', 'advanced']
 
 const minutes = (seconds: number) => `${Math.max(1, Math.round(seconds / 60))}\u00a0min`
-const clock = (seconds: number) => new Date(Date.now() + seconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+const clock = (seconds: number) => new Date(Date.now() + seconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 const called = (step: Step) => (step.kind === 'lift' ? `${step.name ?? 'the'} lift` : describeLine(step))
 const instruction = (step: Step) =>
   step.kind === 'lift'
@@ -67,6 +67,15 @@ interface Trip {
   arrived: boolean
   /** Told whether they backed out before setting off, or came to the end of the trip. */
   onClose: (how: 'back' | 'ended') => void
+}
+
+/** The sign beside the instruction: what to do next, seen from where they are heading. */
+const SIGNS = {
+  straight: 'M12 21V4M6 10l6-6 6 6',
+  right: 'M7 21v-8a4 4 0 0 1 4-4h8M14.5 4.5 19 9l-4.5 4.5',
+  left: 'M17 21v-8a4 4 0 0 0-4-4H5M9.5 4.5 5 9l4.5 4.5',
+  lift: 'M3 7 21 3M12 5v5M7 10h10v3H7zM8 13v5h9',
+  arrived: 'M6 22V3h12l-3 4.5 3 4.5H6',
 }
 
 export type RouteGuide = ReturnType<typeof setUpRoute>
@@ -160,8 +169,10 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     const left = remaining(route, along)
     const [now, next] = left.steps
     const start = along === 0 ? origin() : null
+    let way: keyof typeof SIGNS = now?.kind === 'lift' ? 'lift' : 'straight'
     let [far, title, after]: [string, (string | Node)[], string] = ['', [], '']
     if (arrived || !now) {
+      way = 'arrived'
       title = [arrived ? `You’ve arrived at ${to.name}` : 'You’re nearly there']
       if (arrived && route.end.away > OFF_PISTE) after = `Your route ends ${metres(route.end.away)} from ${to.name}`
     } else if (start && start.away > OFF_PISTE) {
@@ -171,17 +182,22 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     } else if (next && now.metres < SOON) {
       far = `In ${metres(now.metres)}`
       title = [sign(next), instruction(next)]
+      way = next.kind === 'lift' ? 'lift' : turnAt(route.path, along + now.metres)
       after = `For ${metres(next.metres)}`
     } else {
       far = metres(now.metres)
       title = [sign(now), instruction(now)]
       after = `Then ${next ? called(next) : to.name}`
     }
+    byId('banner-way').querySelector('path')!.setAttribute('d', SIGNS[way])
     byId('banner-far').textContent = far
     byId('banner-now').replaceChildren(...title)
     byId('banner-next').textContent = after
-    byId('trip-time').textContent = arrived ? 'Arrived' : minutes(left.seconds)
-    byId('trip-rest').textContent = arrived ? to.name : `${metres(left.metres)} · ${demo ? 'demo' : clock(left.seconds)}`
+    byId('trip-arrived').hidden = !arrived
+    for (const figure of byId('trip').querySelectorAll<HTMLElement>('.figure')) figure.hidden = arrived
+    byId('trip-clock').textContent = clock(left.seconds)
+    byId('trip-time').textContent = String(Math.max(1, Math.round(left.seconds / 60)))
+    ;[byId('trip-far').textContent, byId('trip-unit').textContent] = metres(left.metres).split('\u00a0') as [string, string]
     byId('trip-end').textContent = arrived ? 'Done' : 'End'
     drawSteps(left.steps)
     const covered = arrived ? length : along
@@ -247,6 +263,7 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
   const showPace = () => {
     const text = `${Number(pace().toFixed(pace() < 1 ? 2 : 1))}×`
     byId('demo-pace').textContent = text
+    slider.style.setProperty('--at', String((Number(slider.value) - Number(slider.min)) / (Number(slider.max) - Number(slider.min))))
     slider.setAttribute('aria-valuetext', `${text} speed`)
   }
   slider.addEventListener('input', showPace)

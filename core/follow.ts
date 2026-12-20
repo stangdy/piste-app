@@ -1,4 +1,5 @@
-import { distance, nearestOnPath, pathLength, stretch } from './geo.ts'
+import { bearing, distance, nearestOnPath, pathLength, stretch } from './geo.ts'
+import { turnBetween } from './heading.ts'
 import type { Piece, Route, Step } from './route.ts'
 import type { Fix, LatLon } from './types.ts'
 
@@ -75,4 +76,17 @@ export function remaining(route: Route, along: number): { steps: Step[]; metres:
   })
   const sum = (pick: (step: Step) => number) => steps.reduce((total, step) => total + pick(step), 0)
   return { steps: steps.length ? steps : route.steps.slice(-1), metres: sum((s) => s.metres), seconds: sum((s) => s.seconds) }
+}
+
+/** How far each side of a junction to look for the way the route turns there. Metres. */
+const LOOK = 40
+/** Anything gentler is straight on. Degrees. */
+const GENTLE = 30
+
+/** Which way the route turns this many metres along it. */
+export function turnAt(path: readonly LatLon[], along: number): 'left' | 'right' | 'straight' {
+  const [before, after] = [stretch(path, Math.max(0, along - LOOK), along), stretch(path, along, along + LOOK)]
+  if (before.length < 2 || after.length < 2) return 'straight'
+  const turn = turnBetween(bearing(before[0]!, before.at(-1)!), bearing(after[0]!, after.at(-1)!))
+  return Math.abs(turn) < GENTLE ? 'straight' : turn < 0 ? 'left' : 'right'
 }

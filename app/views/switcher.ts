@@ -237,6 +237,8 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
     tilt(on) {
       tilted = on
       pose(GLIDE)
+      // Leaning takes over from any move still going on, such as the one to the user.
+      if (following) centre(GLIDE)
     },
     lower(on) {
       low = on

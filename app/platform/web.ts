@@ -12,6 +12,9 @@ const fileUrl = (key: string) => `https://files.invalid/${encodeURIComponent(key
 /** A device with no compass stays silent, so this is how long to wait for one. Milliseconds. */
 const COMPASS_PATIENCE = 3000
 
+/** Phones with less than this struggle with 3D scenery. Gigabytes. */
+const ENOUGH_MEMORY = 4
+
 /** iPhones add a ready-made compass direction. They and newer Android phones ask permission first. */
 type OrientationEvent = DeviceOrientationEvent & { webkitCompassHeading?: number }
 type OrientationSensor = { requestPermission?: () => Promise<'granted' | 'denied'> }
@@ -137,6 +140,11 @@ export function createWebPlatform(win: Window = window): Platform {
           if (!(await nav.storage.persist())) throw new Error('Not granted')
         })
       },
+    },
+
+    device: {
+      // iPhones keep this to themselves.
+      modest: () => ((nav as Navigator & { deviceMemory?: number }).deviceMemory ?? Infinity) < ENOUGH_MEMORY,
     },
 
     keepAwake: {

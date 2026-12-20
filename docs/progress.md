@@ -112,4 +112,12 @@ Smooth demo (2026-12-20, branch `smooth-demo`):
 - Fixed: in 3D, a tapped run could stay at the edge of the screen on slow phones, as the map stopped checking before the mountain's shape had arrived (`centreLeaning` in `app/views/map-view.ts`).
 - The browser tests in 3D get longer limits: GitHub's machines have no graphics chip and can take seconds over a frame.
 
-For later: Andy wants to work on the app's overall design and theme (colours, fonts, font sizes).
+Scenery, new look and moving lifts (2026-12-20, branch `scenery`, waiting for Andy's OK to publish):
+- **Scenery** (`core/scenery.ts`, `app/views/scenery.ts`): about 34,000 trees and 1,257 buildings, placed from IGN's laser survey and building data by `npm run terrain <resort>`. They are fewer and shorter beside runs than in life, so that runs stay visible in 3D. Nothing above the tree line counts as a tree: what the survey shows there is boulders.
+- **Lifts** (`core/cable.ts`): chairs move at each lift's real speed, spaced by its capacity. The app can't tell whether a lift is open. They stop a minute after the last touch, to save battery. Bubbles show where OpenStreetMap has `aerialway:bubble=yes`; no lift here has.
+- **3D detail** (`app/detail.ts`, `core/pace.ts`): Automatic, On or Off. Automatic starts off on phones with under 4 GB of memory, and turns itself off when drawing is slow. iPhones don't say how much memory they have, so there it goes by speed alone.
+- **New look** (`app/sheet.ts`, `app/chooser.ts`): a panel at the bottom with a handle, shortcuts and search; a map chooser behind the layers button; a small map that swaps in one tap. Glove mode and SOS stay. `npm run pictures <resort>` retakes the chooser's pictures, never the resort's own drawing.
+- The yellow highlight under the current run is now a pale blue glow.
+- **Glass** (Andy asked for the latest iOS look): panels, buttons and the side controls are see-through and blurred, with light along their edges; switch and slider thumbs swell into clear glass while held. Off with glove mode, with 3D detail off, and when the phone asks for less transparency or more contrast. Every label measured at 4.6:1 or better over the satellite map.
+- Browser tests run as a phone with little memory, so without scenery, except the "3D detail" test.
+- Not checked: speed, heat and battery with scenery on a real iPhone. It runs at 60 frames a second on Andy's Mac.

@@ -1,13 +1,17 @@
 import { insidePolygon } from '../core/geo.ts'
 import { buildGraph, reachable, type Difficulty, type Line, type Point } from '../core/graph.ts'
-import type { Area, Box, Place, ResortConfig, ResortPack } from '../core/resort.ts'
+import type { Area, Box, LiftStyle, Place, ResortConfig, ResortPack } from '../core/resort.ts'
 import type { LatLon } from '../core/types.ts'
 import { matchOfficialMap, type OfficialMatch } from './official.ts'
 import { coordinateKey, positionOf, type OsmElement, type Source } from './source.ts'
 
-const LIFT_TYPES = new Set([
-  'cable_car', 'gondola', 'mixed_lift', 'chair_lift', 'drag_lift', 't-bar', 'j-bar', 'platter', 'rope_tow', 'magic_carpet',
+const LIFT_TYPES = new Map<string, LiftStyle['type']>([
+  ['cable_car', 'cabin'], ['gondola', 'cabin'], ['mixed_lift', 'chair'], ['chair_lift', 'chair'],
+  ['drag_lift', 'drag'], ['t-bar', 'drag'], ['j-bar', 'drag'], ['platter', 'drag'], ['rope_tow', 'drag'], ['magic_carpet', 'carpet'],
 ])
+/** Metres between chairs where the map doesn't say how many people the lift carries, and the limits of belief. */
+const USUALLY_APART = 40
+const [CLOSEST, FURTHEST] = [8, 400]
 const DIFFICULTIES: Record<string, Difficulty> = {
   novice: 'novice', easy: 'easy', intermediate: 'intermediate', advanced: 'advanced', expert: 'advanced', extreme: 'advanced',
 }
@@ -94,6 +98,7 @@ export function buildPack(config: ResortConfig, source: Source, terrain: Box, of
       areas,
       places,
       emergency: config.emergency,
+      liftStyles: liftStyles(source.elements, graph),
       official: official && matchOfficialMap(official, graph),
       graph,
     },
@@ -122,6 +127,21 @@ function resortLines(elements: OsmElement[], boundary: LatLon[]): Set<number> {
     }
   }
   return belongs
+}
+
+function liftStyles(elements: OsmElement[], graph: ResortPack['graph']): Record<string, LiftStyle> {
+  return Object.fromEntries(
+    graph.edges.filter((edge) => edge.kind === 'lift' && edge.name).map((edge): [string, LiftStyle] => {
+      const tags = elements.find((e) => e.id === edge.line)?.tags ?? {}
+      const [people, seats] = [Number(tags['aerialway:capacity']), Number(tags['aerialway:occupancy'])]
+      const apart = people > 0 && seats > 0 ? ((edge.length / edge.time) * 3600 * seats) / people : USUALLY_APART
+      return [edge.name!, {
+        type: LIFT_TYPES.get(tags['aerialway'] ?? '') ?? 'chair',
+        bubble: tags['aerialway:bubble'] === 'yes',
+        apart: Math.round(Math.max(CLOSEST, Math.min(FURTHEST, apart))),
+      }]
+    }),
+  )
 }
 
 const nameOf = ({ tags = {} }: OsmElement) => tags['piste:name'] ?? tags['name'] ?? null

@@ -98,8 +98,8 @@ export const ROUTE_NAMES = (far: number, near: number): LayerSpecification => ({
 
 /** How much of each of these stays while a route is shown, so that the route stands out. */
 const SHARES: Record<string, number> = {
-  drawing: 0.45, areas: 0.4, 'runs-casing': 0.3, runs: 0.35, 'lifts-casing': 0.3, lifts: 0.35, stations: 0.45,
-  restaurants: 0.5, 'run-directions': 0.4, 'place-names': 0.6, 'run-names': 0.5, 'lift-names': 0.5,
+  drawing: 0.45, terrain: 0.7, areas: 0.4, 'runs-casing': 0.3, runs: 0.35, 'lifts-casing': 0.3, lifts: 0.35, stations: 0.45,
+  restaurants: 0.5, 'run-directions': 0.4, 'place-names': 0.6, 'peak-names': 0.6, 'run-names': 0.5, 'lift-names': 0.5,
 }
 export const stepBack = (layers: LayerSpecification[]): LayerSpecification[] =>
   layers.map((layer) => (layer.id in SHARES ? { ...layer, metadata: { share: SHARES[layer.id] } } : layer))
@@ -117,12 +117,12 @@ export function fadeOf(layer: LayerSpecification, faded: boolean): [property: Op
   })
 }
 
-/** A highlighter stroke under the run or route that matters now. Dark edges keep it clear on snow. */
+/** A glow under the run or lift they are on. White edges keep it clear of what is behind. */
 export const pathLayers = (far: number, near: number): LayerSpecification[] => {
   const layout = { 'line-cap': 'round', 'line-join': 'round' } as const
   return [
-    { id: 'path-edge', type: 'line', source: 'path', layout, paint: { 'line-color': '#0a1628', 'line-width': byZoom(far + 3, near + 4) } },
-    { id: 'path', type: 'line', source: 'path', layout, paint: { 'line-color': '#ffd60a', 'line-width': byZoom(far, near) } },
+    { id: 'path-edge', type: 'line', source: 'path', layout, paint: { 'line-color': '#fff', 'line-width': byZoom(far + 3, near + 5) } },
+    { id: 'path', type: 'line', source: 'path', layout, paint: { 'line-color': '#7cc0ff', 'line-width': byZoom(far, near) } },
   ]
 }
 

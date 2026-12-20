@@ -3,8 +3,8 @@ import type { Edge } from '../core/graph.ts'
 import type { Spot } from '../core/locate.ts'
 import { lineAt, lineDetails, liftAfter, liftTo, progress, runsFrom, slopeAt, type LineDetails } from '../core/line-details.ts'
 import type { Destination } from '../core/places.ts'
-import type { ResortPack } from '../core/resort.ts'
-import { byId } from './dom.ts'
+import type { LiftStyle, ResortPack } from '../core/resort.ts'
+import { byId, freeSpace } from './dom.ts'
 import type { Here } from './here.ts'
 import { mode, onMode, setMode } from './mode.ts'
 import type { RouteGuide } from './route.ts'
@@ -18,12 +18,15 @@ const BESIDE = 60
 const NEAR = 400
 /** Flat connections are no place to talk of steepness. */
 const FLAT = 0.1
+/** Until the page says otherwise. Pixels. */
 const HEIGHT = 76
 /** Room in the chart for the line's own thickness. */
 const EDGE = 6
 /** The chart never makes less than this look like a mountain. Metres. */
 const LEAST_RISE = 60
 const COMPASS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west']
+
+const LIFT_NAMES: Record<LiftStyle['type'], string> = { chair: 'chairlift', cabin: 'gondola', drag: 'drag lift', carpet: 'moving carpet' }
 
 const percent = (slope: number) => `${Math.round(slope * 100)}%`
 const height = (ele: number) => `${Math.round(ele).toLocaleString('en-GB')}\u00a0m`
@@ -75,8 +78,11 @@ export function setUpLines({ pack, views, here, route, follow }: Surroundings) {
   const draw = () => {
     if (!open) return
     const { edge, length, rise, seconds, steepest, samples } = open
-    byId('line-title').replaceChildren(sign({ ...edge, kind: edge.kind }), describeLine(edge))
     const lift = edge.kind === 'lift'
+    const style = edge.name ? pack.liftStyles[edge.name] : undefined
+    const kind = !lift ? (edge.difficulty ? `${COLOUR_NAMES[edge.difficulty]} run` : 'connecting path') : style ? LIFT_NAMES[style.type] : 'lift'
+    byId('line-title').textContent = edge.name ?? `Unnamed ${kind}`
+    byId('line-kind').replaceChildren(sign({ ...edge, kind: edge.kind }), kind[0]!.toUpperCase() + kind.slice(1))
     byId('line-figures').replaceChildren(
       ...[
         ['Length', metres(length)],
@@ -106,12 +112,13 @@ export function setUpLines({ pack, views, here, route, follow }: Surroundings) {
     byId('line-go').textContent = way.harder ? 'Show it anyway' : 'Directions'
     byId('line-go').hidden = way.route === false
 
+    const tall = chart.clientHeight || HEIGHT
     const width = Math.max(200, chart.clientWidth)
     const heights = samples.map((each) => each.ele)
     const [low, high] = [Math.min(...heights), Math.max(...heights)]
     const spare = Math.max(0, LEAST_RISE - (high - low)) / 2
     const x = (along: number) => EDGE + (along / length) * (width - 2 * EDGE)
-    const y = (ele: number) => HEIGHT - EDGE - ((ele - low + spare) / (high - low + 2 * spare)) * (HEIGHT - 2 * EDGE)
+    const y = (ele: number) => tall - EDGE - ((ele - low + spare) / (high - low + 2 * spare)) * (tall - 2 * EDGE)
     const line = (from: number, to: number) =>
       samples.filter(({ along }) => along >= from && along <= to).map(({ along, ele }, i) => `${i ? 'L' : 'M'}${x(along).toFixed(1)} ${y(ele).toFixed(1)}`).join('')
     const colour = lift ? LIFT_COLOUR : edge.difficulty ? COLOURS[edge.difficulty] : UNGRADED
@@ -122,12 +129,12 @@ export function setUpLines({ pack, views, here, route, follow }: Surroundings) {
     }
     const away = progress(graph, open, here.spot())
     const picked = chosen === null ? null : samples[chosen]!
-    chart.innerHTML = `<svg viewBox="0 0 ${width} ${HEIGHT}" aria-hidden="true" style="--run: ${colour}">
-      <path class="ground" d="${whole}L${x(length)} ${HEIGHT}L${x(0)} ${HEIGHT}Z"/>
+    chart.innerHTML = `<svg viewBox="0 0 ${width} ${tall}" aria-hidden="true" style="--run: ${colour}">
+      <path class="ground" d="${whole}L${x(length)} ${tall}L${x(0)} ${tall}Z"/>
       <path class="slope" d="${whole}"/>
       ${lift || steepest.slope < FLAT ? '' : `<path class="slope steep" d="${line(steepest.from, steepest.to)}"/>`}
       ${away === null ? '' : dot(away, 'skier')}
-      ${picked ? `<path class="cursor" d="M${x(picked.along)} 0V${HEIGHT}"/>${dot(picked.along, 'picked')}` : ''}
+      ${picked ? `<path class="cursor" d="M${x(picked.along)} 0V${tall}"/>${dot(picked.along, 'picked')}` : ''}
     </svg>`
     byId('line-start').textContent = height(samples[0]!.ele)
     byId('line-end').textContent = height(samples.at(-1)!.ele)
@@ -148,7 +155,7 @@ export function setUpLines({ pack, views, here, route, follow }: Surroundings) {
 
   /** Fits it between the top of the screen and the card. */
   const fit = () => {
-    if (open && mode() === 'line') views.frame(open.parts.map((part) => part.path), { top: 40, bottom: innerHeight - byId('controls').getBoundingClientRect().top })
+    if (open && mode() === 'line') views.frame(open.parts.map((part) => part.path), { ...freeSpace(), top: 40 })
   }
 
   const show = (edge: Edge, again = false) => {

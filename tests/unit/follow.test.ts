@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { createFollower, remaining, split } from '../../core/follow'
+import { createFollower, remaining, split, turnAt } from '../../core/follow'
 import { destination, pathLength, stretch } from '../../core/geo'
 import { locate, type Spot } from '../../core/locate'
 import { destinations } from '../../core/places'
@@ -82,4 +82,14 @@ describe('destinations', () => {
     const unreachable = destinations(pack).filter((d) => !findRoute(graph, village, d.goals, upTo('intermediate')))
     expect(unreachable.map((d) => d.name)).toEqual([])
   })
+})
+
+it('tells which way the route turns at a junction', () => {
+  const start = { lat: 45.58, lon: 6.9 }
+  const junction = destination(start, 200, 0)
+  const path = (degrees: number) => [start, junction, destination(junction, 200, degrees)]
+  expect(turnAt(path(90), 200)).toBe('right')
+  expect(turnAt(path(280), 200)).toBe('left')
+  expect(turnAt(path(10), 200)).toBe('straight')
+  expect(turnAt(path(90), 0)).toBe('straight')
 })

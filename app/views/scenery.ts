@@ -1,0 +1,270 @@
+import { MercatorCoordinate, type CustomLayerInterface, type Map } from 'maplibre-gl'
+import { hangOn, type Cable, type Spot } from '../../core/cable.ts'
+import type { ResortPack } from '../../core/resort.ts'
+import { EIGHTH, FULL, shareOf, type Scenery } from '../../core/scenery.ts'
+import { chalets, CORNER, hanging, liftWorks, tree } from './shapes.ts'
+
+/** Something extra to draw on a map, among its own layers. */
+export interface Drawing {
+  layer: CustomLayerInterface
+  /** The layer of the map's own that it goes under. */
+  under: string
+  /** Steps back, so that a route stands out. */
+  fade(on: boolean): void
+}
+
+/** Trees look better a little taller than they are. */
+const STRETCH = 1.25
+const CHAIR_SIZE = 1.25
+/** The trees are stored a square at a time, this many to a side. */
+const SQUARES = 16
+/** Further off, where a tree is only a few pixels tall, fewer of them look the same. */
+const ALL_FROM = 9 // pixels
+const FEWEST = 0.4
+/** Chairs move only where they can be made out: this many pixels to a metre. */
+const VISIBLE = 0.3
+const FRAME = 33 // milliseconds
+/** The lifts rest this long after the last touch, to spare the battery. Milliseconds. */
+const REST = 60_000
+
+const FRAGMENT = `#version 300 es
+precision mediump float;
+uniform float fade;
+in vec3 colour;
+out vec4 result;
+void main() { result = vec4(mix(colour, vec3(.87, .91, .95), fade * .55), 1.); }`
+const vertex = (inputs: string, main: string) => `#version 300 es
+uniform mat4 matrix;
+uniform float lifted;
+in vec4 corner;
+in vec3 paint;
+${inputs}
+out vec3 colour;
+void main() { colour = paint; vec3 place; ${main} gl_Position = matrix * vec4(place, 1.); }`
+const STANDING = vertex('', 'place = vec3(corner.xy, corner.z * lifted + corner.w);')
+const TREES = vertex(
+  'in vec4 at; uniform vec2 size;',
+  `float tall = at.w * ${((FULL / 5) * STRETCH).toFixed(1)};
+   place = vec3(at.xy * size, at.z * ${(FULL / EIGHTH).toFixed(3)} * lifted - 1.) + vec3(corner.xy, corner.w) * tall;
+   colour *= .9 + .16 * fract(at.x * 917. + at.y * 613.);
+   // From straight above there is less frost to see, and the forest would look black.
+   colour = mix(mix(colour, vec3(.5, .64, .58), .4), colour, lifted);`,
+)
+const HANGING = vertex(
+  'in vec4 at; in vec2 way;',
+  `vec3 part = vec3(corner.xy, corner.w) * ${CHAIR_SIZE.toFixed(2)};
+   place = vec3(at.xy + vec2(part.x * way.x - part.y * way.y, part.x * way.y + part.y * way.x), at.z * lifted + at.w + part.z);`,
+)
+
+type Attribute = [name: string, count: number, kind: 'float' | 'share' | 'colour', stride: number, offset: number, each: 0 | 1]
+const CORNERS: Attribute[] = [['corner', 4, 'float', CORNER, 0, 0], ['paint', 3, 'colour', CORNER, 16, 0]]
+
+/**
+ * Draws trees, buildings and working lifts. They stand on the mountain in 3D, and on the
+ * flat map they are seen from straight above. `heights` names the map's source of heights.
+ */
+export function createScenery(pack: ResortPack, scenery: Scenery, heights: string): Drawing {
+  const [south, west, north, east] = pack.terrain
+  const corner = MercatorCoordinate.fromLngLat([west, north], 0)
+  const far = MercatorCoordinate.fromLngLat([east, south], 0)
+  const metre = MercatorCoordinate.fromLngLat([(west + east) / 2, (south + north) / 2], 0).meterInMercatorCoordinateUnits()
+  const size: [number, number] = [(far.x - corner.x) / metre, (far.y - corner.y) / metre]
+
+  const { trees } = scenery
+  const places = new Uint16Array(trees.x.length * 4)
+  /** Where each square's trees begin, and its middle: metres east, south and up. */
+  const squares: { first: number; count: number; middle: [number, number, number] }[] = []
+  let current = -1
+  for (let i = 0; i < trees.x.length; i++) {
+    places.set([trees.x[i]!, trees.y[i]!, trees.ground[i]!, trees.height[i]!], i * 4)
+    const [column, row] = [trees.x[i]!, trees.y[i]!].map((share) => Math.min(SQUARES - 1, Math.floor((share / (FULL + 1)) * SQUARES))) as [number, number]
+    if (row * SQUARES + column !== current) {
+      current = row * SQUARES + column
+      squares.push({ first: i, count: 0, middle: [((column + 0.5) / SQUARES) * size[0], ((row + 0.5) / SQUARES) * size[1], trees.ground[i]! / EIGHTH] })
+    }
+    squares.at(-1)!.count++
+  }
+  /** From a square's middle to its furthest tree, allowing for steep ground. Metres. */
+  const REACH = Math.hypot(...size) / SQUARES / 2 + 150
+
+  const lifts = pack.graph.edges.flatMap((edge) => {
+    const style = edge.kind === 'lift' && edge.name ? pack.liftStyles[edge.name] : undefined
+    if (!style) return []
+    const line = edge.path.map((p): Spot => {
+      const [x, y] = shareOf(p, pack.terrain)
+      return [x * size[0], y * size[1], p.ele, 0]
+    })
+    return [{ line, style, speed: edge.length / edge.time }]
+  })
+
+  let map: Map
+  let fading = 0
+  let onGround = false
+  /** Seconds that the lifts have run for. */
+  let running = 0
+  let drawn = 0
+  let touched = performance.now()
+  let next: ReturnType<typeof setTimeout> | undefined
+  const wake = () => {
+    touched = performance.now()
+    map.triggerRepaint()
+  }
+  let draw = (_gl: WebGL2RenderingContext, _matrix: Float32Array, _lifted: number) => {}
+
+  const layer: CustomLayerInterface = {
+    id: 'scenery',
+    type: 'custom',
+    renderingMode: '3d',
+    onAdd(added, context) {
+      map = added
+      touched = performance.now()
+      const gl = context as WebGL2RenderingContext
+      const program = (source: string) => {
+        const made = gl.createProgram()!
+        for (const [kind, text] of [[gl.VERTEX_SHADER, source], [gl.FRAGMENT_SHADER, FRAGMENT]] as const) {
+          const shader = gl.createShader(kind)!
+          gl.shaderSource(shader, text)
+          gl.compileShader(shader)
+          gl.attachShader(made, shader)
+        }
+        gl.linkProgram(made)
+        if (!gl.getProgramParameter(made, gl.LINK_STATUS)) throw new Error(`Scenery: ${gl.getProgramInfoLog(made)}`)
+        return made
+      }
+      const store = (data: ArrayBuffer | Uint16Array<ArrayBuffer> | null) => {
+        const buffer = gl.createBuffer()!
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+        if (data) gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW)
+        return buffer
+      }
+      const attach = (made: WebGLProgram, buffer: WebGLBuffer, attributes: Attribute[], skip = 0) => {
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+        for (const [name, count, kind, stride, offset, each] of attributes) {
+          const slot = gl.getAttribLocation(made, name)
+          gl.enableVertexAttribArray(slot)
+          gl.vertexAttribPointer(slot, count, { float: gl.FLOAT, share: gl.UNSIGNED_SHORT, colour: gl.UNSIGNED_BYTE }[kind], kind !== 'float', stride, offset + skip * stride)
+          gl.vertexAttribDivisor(slot, each)
+        }
+      }
+      const arrange = (fill: () => void) => {
+        const made = gl.createVertexArray()!
+        gl.bindVertexArray(made)
+        fill()
+        gl.bindVertexArray(null)
+        return made
+      }
+
+      const [standing, forest, moving] = [program(STANDING), program(TREES), program(HANGING)]
+      const works = liftWorks(lifts)
+      const still = [chalets(scenery, size), works.shape].map((shape) => {
+        const buffer = store(shape)
+        return { count: shape.byteLength / CORNER, shape: arrange(() => attach(standing, buffer, CORNERS)) }
+      })
+      const one = tree()
+      const [treeBuffer, placeBuffer] = [store(one), store(places)]
+      const treeShape = arrange(() => attach(forest, treeBuffer, CORNERS))
+      const hung = lifts.flatMap(({ style, speed, line }, i) => {
+        const cables: Cable[] = works.cables[i]!
+        if (cables.length === 0) return []
+        const shape = hanging(style)
+        const [buffer, spots] = [store(shape), store(null)]
+        return [{
+          style, speed, line, cables, spots, count: shape.byteLength / CORNER,
+          shape: arrange(() => {
+            attach(moving, buffer, CORNERS)
+            attach(moving, spots, [['at', 4, 'float', 24, 0, 1], ['way', 2, 'float', 24, 16, 1]])
+          }),
+        }]
+      })
+
+      draw = (_, matrix, lifted) => {
+        gl.enable(gl.DEPTH_TEST)
+        gl.depthFunc(gl.LEQUAL)
+        gl.depthMask(true)
+        for (const off of [gl.CULL_FACE, gl.BLEND, gl.STENCIL_TEST]) gl.disable(off)
+        const use = (made: WebGLProgram) => {
+          gl.useProgram(made)
+          gl.uniformMatrix4fv(gl.getUniformLocation(made, 'matrix'), false, matrix)
+          gl.uniform1f(gl.getUniformLocation(made, 'lifted'), lifted)
+          gl.uniform1f(gl.getUniformLocation(made, 'fade'), fading)
+        }
+        const part = (row: number, [x, y, z]: readonly [number, number, number]) => matrix[row]! * x + matrix[4 + row]! * y + matrix[8 + row]! * z * lifted + matrix[12 + row]!
+        const steepness = (row: number) => Math.hypot(matrix[row]!, matrix[4 + row]!, matrix[8 + row]!)
+        const [across, down, away] = [steepness(0), steepness(1), steepness(3)]
+        const tall = map.getCanvas().clientHeight
+        /** Pixels to a metre there, or 0 if nothing within this many metres can be on screen. */
+        const scaleAt = (place: readonly [number, number, number], reach: number) => {
+          const w = part(3, place) + reach * away
+          if (w <= 0 || Math.abs(part(0, place)) > w + reach * across || Math.abs(part(1, place)) > w + reach * down) return 0
+          return ((down * tall) / 2) / Math.max(1e-9, part(3, place) - (reach * away) / 2)
+        }
+
+        use(standing)
+        for (const { count, shape } of still) {
+          gl.bindVertexArray(shape)
+          gl.drawArrays(gl.TRIANGLES, 0, count)
+        }
+
+        use(forest)
+        gl.uniform2f(gl.getUniformLocation(forest, 'size'), ...size)
+        gl.bindVertexArray(treeShape)
+        for (const { first, count, middle } of squares) {
+          const scale = scaleAt(middle, REACH)
+          if (scale === 0) continue
+          const share = Math.max(FEWEST, Math.min(1, (scale * 20) / ALL_FROM))
+          attach(forest, placeBuffer, [['at', 4, 'share', 8, 0, 1]], first)
+          gl.drawArraysInstanced(gl.TRIANGLES, 0, one.byteLength / CORNER, Math.ceil(count * share))
+        }
+
+        const now = performance.now()
+        const awake = now - touched < REST
+        if (awake) running += Math.min(0.2, (now - drawn) / 1000)
+        drawn = now
+        let seen = false
+        use(moving)
+        for (const { style, speed, line, cables, spots, count, shape } of hung) {
+          if (line.some(([x, y, ground]) => scaleAt([x, y, ground], 60) > VISIBLE)) seen = true
+          const out: number[] = []
+          for (const cable of cables) hangOn(cable, style, running * speed, out)
+          gl.bindVertexArray(shape)
+          gl.bindBuffer(gl.ARRAY_BUFFER, spots)
+          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(out), gl.DYNAMIC_DRAW)
+          gl.drawArraysInstanced(gl.TRIANGLES, 0, count, out.length / 6)
+        }
+        gl.bindVertexArray(null)
+        clearTimeout(next)
+        if (seen && awake) next = setTimeout(() => map.triggerRepaint(), FRAME)
+      }
+      for (const kind of ['touchstart', 'mousedown', 'wheel'] as const) map.getContainer().addEventListener(kind, wake, { capture: true, passive: true })
+    },
+    onRemove(removed) {
+      clearTimeout(next)
+      for (const kind of ['touchstart', 'mousedown', 'wheel'] as const) removed.getContainer().removeEventListener(kind, wake, { capture: true })
+    },
+    render(gl, { defaultProjectionData }) {
+      const leaning = map.getTerrain() !== null
+      if (!leaning) onGround = false
+      // Until the mountain's shape has come, things would float above it. It may never come, if it was not saved.
+      else if (!onGround) {
+        if (!map.isSourceLoaded(heights)) return
+        onGround = Boolean(map.queryTerrainElevation(map.getCenter()))
+      }
+      // Worked out in full precision here, as the graphics chip has too little for places on the whole Earth.
+      const m = defaultProjectionData.mainMatrix
+      const matrix = new Float32Array(16)
+      for (let i = 0; i < 4; i++) {
+        for (const column of [0, 4, 8]) matrix[column + i] = m[column + i]! * metre
+        matrix[12 + i] = m[i]! * corner.x + m[4 + i]! * corner.y + m[12 + i]!
+      }
+      draw(gl as WebGL2RenderingContext, matrix, onGround ? 1 : 0)
+    },
+  }
+  return {
+    layer,
+    under: 'route-directions',
+    fade(on) {
+      fading = on ? 1 : 0
+      map?.triggerRepaint()
+    },
+  }
+}
