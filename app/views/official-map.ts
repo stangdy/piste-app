@@ -2,7 +2,7 @@ import { createDrawnMap, type Pixel } from '../../core/drawn-map.ts'
 import { spaced } from '../../core/geo.ts'
 import type { OfficialMap, ResortPack } from '../../core/resort.ts'
 import type { LatLon } from '../../core/types.ts'
-import { ACCURACY_LAYER, byZoom } from './layers.ts'
+import { ACCURACY_LAYER, byZoom, PATH_COLOUR, PATH_EDGE } from './layers.ts'
 import { createMapView, type MapView } from './map-view.ts'
 
 /** Further than this from any run or lift, the drawing can't show where someone is. Metres. */
@@ -43,6 +43,18 @@ export function createOfficialMap(container: HTMLElement, pack: ResortPack, offi
   const metresAcross = EARTH * Math.cos((((south + north) / 2) * Math.PI) / 180)
   const zoomGap = Math.log2((drawing.scale * metresAcross) / WORLD)
 
+  // Placing a point is slow, and a route is drawn again at every step along it.
+  const drawnBefore = new Map<string, LatLon>()
+  const drawnAt = (point: LatLon): LatLon => {
+    const key = `${point.lat},${point.lon}`
+    let at = drawnBefore.get(key)
+    if (!at) {
+      if (drawnBefore.size > 5000) drawnBefore.clear()
+      drawnBefore.set(key, (at = onSheet(drawing.place(point))))
+    }
+    return at
+  }
+
   let skier: LatLon | null = null
 
   return createMapView(container, {
@@ -67,12 +79,12 @@ export function createOfficialMap(container: HTMLElement, pack: ResortPack, offi
         { id: 'drawing', type: 'raster', source: 'drawing', paint: { 'raster-fade-duration': 0 } },
         {
           id: 'path-edge', type: 'line', source: 'path', layout: { 'line-cap': 'round', 'line-join': 'round' },
-          paint: { 'line-color': '#0a1628', 'line-width': byZoom(5, 10), 'line-gap-width': byZoom(4, 16.5) },
+          paint: { 'line-color': PATH_EDGE, 'line-width': byZoom(5, 10), 'line-gap-width': byZoom(4, 16.5) },
         },
         {
           // Runs along both sides, as yellow over the artwork would turn a blue run green.
           id: 'path', type: 'line', source: 'path', layout: { 'line-cap': 'round', 'line-join': 'round' },
-          paint: { 'line-color': '#ffd60a', 'line-width': byZoom(3, 7), 'line-gap-width': byZoom(5, 18) },
+          paint: { 'line-color': PATH_COLOUR, 'line-width': byZoom(3, 7), 'line-gap-width': byZoom(5, 18) },
         },
         ACCURACY_LAYER,
       ],
@@ -98,7 +110,7 @@ export function createOfficialMap(container: HTMLElement, pack: ResortPack, offi
       pin: (at) => onSheet(drawing.place(at)),
       // A tap on a drawn run means that run, even where the drawing is badly out of scale.
       pointed: (at, reach) => drawing.onLine(fromSheet(at), reach * drawing.scale) ?? drawing.toGround(fromSheet(at)),
-      line: (path) => spaced(path, SPACING).map((point) => onSheet(drawing.place(point))),
+      line: (path) => spaced(path, SPACING).map(drawnAt),
     },
   })
 }

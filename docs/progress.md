@@ -82,7 +82,7 @@ Compass, current run, rotation and routes (2026-12-20, published the same day):
 - Run browser tests with `npm run test:e2e`, not `npx playwright test` alone: they use their own build, `dist-e2e`.
 
 Navigation, pins, glove mode and 3D (2026-12-20, branch `navigation`):
-- **Screens**: `app/mode.ts` says what the screen is for (browse, aim, pin, preview, navigate) and the stylesheet shows and hides controls to suit. Choosing somewhere shows a preview; Start begins navigation, with the map turning, the skier low on screen and the screen kept on.
+- **Screens**: `app/mode.ts` says what the screen is for (browse, aim, pin, preview, navigate) and the stylesheet shows and hides controls to suit. Choosing somewhere shows a preview; Start begins navigation, with the map turning, the skier low on screen and the screen kept on. The part of the route already covered turns grey.
 - **Pins** (`core/pin.ts`, `app/pins.ts`): press and hold, or "Drop a pin". A pin within 50 m of a run moves onto it; further off, the route stops on the run and says how far the pin is. Routes never cross ground off the pistes. Where a finger could mean more than one run, the card asks. On the resort's drawing a tap uses the drawn line (`onLine`).
 - **Saved pins** stay on the device (`app/saved.ts`). **Pin links** (`core/pin-link.ts`) keep the place after the `#`, which browsers don't send to the server. On iPhones a link opens in Safari, not the installed app, so "Where to?" also has "Open a pin link" to paste one.
 - **Glove mode**: one class on `body`; fewer buttons, none under 68 px. The normal buttons are now finger-sized.

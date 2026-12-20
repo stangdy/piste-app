@@ -151,6 +151,8 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, say }
     byId('trip-rest').textContent = arrived ? to.name : `${metres(left.metres)} · ${clock(left.seconds)}`
     byId('trip-end').textContent = arrived ? 'Done' : 'End'
     drawSteps(left.steps)
+    const covered = arrived ? length : along
+    views.showPath(covered < length ? [stretch(route.path, covered, length)] : [], covered > 0 ? [stretch(route.path, 0, covered)] : [])
 
     const at = (along: number) => stretch(route.path, Math.max(0, along - 1), Math.max(1, along)).at(-1)
     const [from, towards] = [at(Math.max(0, Math.min(along, length - AHEAD))), at(Math.min(length, along + AHEAD))]

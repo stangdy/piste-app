@@ -19,8 +19,8 @@ export interface Switcher {
   showPosition(fix: Fix): void
   /** Which way the user faces, in degrees from north, or null if unknown. */
   showHeading(degrees: number | null): void
-  /** Highlights a run, a lift or a route on every view. An empty list clears it. */
-  showPath(paths: LatLon[][]): void
+  /** Highlights a run, a lift or a route on every view, with any part already covered in grey. An empty list clears it. */
+  showPath(ahead: LatLon[][], done?: LatLon[][]): void
   /** Keeps the position centred until the user moves the map. */
   follow(on: boolean): void
   /** 'upright' is each map's normal way up, 'facing' turns with the user, and 'turned' is how they left it. */
@@ -56,7 +56,7 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
   let tell = (_north: number) => {}
   let heading: number | null = null
   let expected: number | null = null
-  let paths: LatLon[][] = []
+  let path: [ahead: LatLon[][], done: LatLon[][]] = [[], []]
   let pin: LatLon | null = null
   let point = (_place: Pointed) => {}
   let tilted = false
@@ -141,7 +141,7 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
       next.container.hidden = false
       if (latest) next.showPosition(latest)
       next.showHeading(heading)
-      next.showPath(paths)
+      next.showPath(...path)
       next.showPin(pin)
       arrange()
       main.look({ ...camera, bearing })
@@ -161,10 +161,10 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
       inset.showHeading(degrees)
       if (facing && degrees !== null) turnTo(degrees, TURN)
     },
-    showPath(next) {
-      paths = next
-      main.showPath(paths)
-      inset.showPath(paths)
+    showPath(ahead, done = []) {
+      path = [ahead, done]
+      main.showPath(...path)
+      inset.showPath(...path)
     },
     follow(on) {
       following = on

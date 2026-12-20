@@ -5,7 +5,7 @@ import { circle } from '../../core/geo.ts'
 import { normalise } from '../../core/heading.ts'
 import type { Box, ResortPack } from '../../core/resort.ts'
 import type { Fix, LatLon } from '../../core/types.ts'
-import { feature, position } from './layers.ts'
+import { feature, pathFeatures, position } from './layers.ts'
 
 // Bundled with the app so that the map also works offline.
 setWorkerUrl(workerUrl)
@@ -57,8 +57,8 @@ export interface MapView {
   onPoint(listener: (place: Pointed) => void): void
   /** The place in the middle of the view. */
   middle(): Pointed
-  /** Highlights a run, a lift or a route. An empty list clears it. */
-  showPath(paths: LatLon[][]): void
+  /** Highlights a run, a lift or a route, with any part already covered in grey. Empty lists clear it. */
+  showPath(ahead: LatLon[][], done: LatLon[][]): void
   /** Names are left off in the small inset, where they would only be clutter. */
   showNames(on: boolean): void
   showLayers(ids: string[], on: boolean): void
@@ -309,9 +309,9 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
       heading = degrees
       aimBeam()
     },
-    showPath(paths) {
-      const coordinates = paths.map((path) => projection.line(path).map(position))
-      void loaded.then(() => map.getSource<GeoJSONSource>('path')!.setData(feature({ type: 'MultiLineString', coordinates })))
+    showPath(ahead, done) {
+      const drawn = pathFeatures(ahead.map(projection.line), done.map(projection.line))
+      void loaded.then(() => map.getSource<GeoJSONSource>('path')!.setData(drawn))
     },
     pose(next, over = 0) {
       const tilting = next.tilted && heights !== undefined

@@ -67,12 +67,21 @@ export function resortSources(pack: ResortPack): Record<string, GeoJSONSourceSpe
 export const byZoom = (far: number, near: number): ExpressionSpecification =>
   ['interpolate', ['linear'], ['zoom'], 12, far, 16, near]
 
+const ifDone = (done: string, ahead: string): ExpressionSpecification => ['case', ['get', 'done'], done, ahead]
+/** The part of a route already covered is grey, and the rest bright. */
+export const PATH_COLOUR = ifDone('#9aa4b0', '#ffd60a')
+export const PATH_EDGE = ifDone('#5c6672', '#0a1628')
+
+/** What the highlight source holds. The way ahead comes last, so that it stays on top where a route crosses itself. */
+export const pathFeatures = (ahead: LatLon[][], done: LatLon[][]): FeatureCollection =>
+  collection([done, ahead].map((lines) => feature({ type: 'MultiLineString', coordinates: lines.map((line) => line.map(position)) }, { done: lines === done })))
+
 /** A highlighter stroke under the run or route that matters now. Dark edges keep it clear on snow. */
 export const pathLayers = (far: number, near: number): LayerSpecification[] => {
   const layout = { 'line-cap': 'round', 'line-join': 'round' } as const
   return [
-    { id: 'path-edge', type: 'line', source: 'path', layout, paint: { 'line-color': '#0a1628', 'line-width': byZoom(far + 3, near + 4) } },
-    { id: 'path', type: 'line', source: 'path', layout, paint: { 'line-color': '#ffd60a', 'line-width': byZoom(far, near) } },
+    { id: 'path-edge', type: 'line', source: 'path', layout, paint: { 'line-color': PATH_EDGE, 'line-width': byZoom(far + 3, near + 4) } },
+    { id: 'path', type: 'line', source: 'path', layout, paint: { 'line-color': PATH_COLOUR, 'line-width': byZoom(far, near) } },
   ]
 }
 

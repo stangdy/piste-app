@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Fix } from '../../core/types'
 import type { Camera, MapView, Pose } from '../../app/views/map-view'
+import { pathFeatures } from '../../app/views/layers'
 import { createSwitcher } from '../../app/views/switcher'
 
 function fakeView(zoom: number) {
@@ -41,6 +42,14 @@ function setUp() {
   const views = createSwitcher(piste.view, real.view, [45.54, 6.85, 45.62, 6.98], () => userMoves++)
   return { piste, real, views, userMoves: () => userMoves }
 }
+
+it('draws the covered part of a route in grey, under the way ahead', () => {
+  const [a, b, c] = [{ lat: 1, lon: 2 }, { lat: 3, lon: 4 }, { lat: 5, lon: 6 }]
+  expect(pathFeatures([[b, c]], [[a, b]]).features).toMatchObject([
+    { properties: { done: true }, geometry: { coordinates: [[[2, 1], [4, 3]]] } },
+    { properties: { done: false }, geometry: { coordinates: [[[4, 3], [6, 5]]] } },
+  ])
+})
 
 describe('switcher', () => {
   it('hands the same camera over when swapping', () => {
