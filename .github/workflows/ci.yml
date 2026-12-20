@@ -26,11 +26,27 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      - run: npx playwright install --with-deps chromium webkit
-      - run: npm run test:e2e
+
+  # One job per phone, side by side, as all three in a row take over a quarter of an hour.
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        phone: [iphone, pixel, small-android]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.phone == 'iphone' && 'webkit' || 'chromium' }}
+      - run: npm run test:e2e -- --project=${{ matrix.phone }} --reporter=list
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.phone }}
           path: test-results/
           retention-days: 14

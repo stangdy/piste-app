@@ -17,6 +17,8 @@ export interface DrawnMap {
   /** A smooth version of the above, for moving the view around. */
   toDrawing(p: LatLon): Pixel
   toGround(p: Pixel): LatLon
+  /** The real place of the nearest spot on a drawn run or lift, or null if none is within this many pixels. */
+  onLine(p: Pixel, within: number): LatLon | null
   /** Which way a compass direction points on the drawing around a spot, in degrees clockwise from up. */
   direction(p: LatLon, bearing: number): number
   /** Pixels drawn per metre, on average. */
@@ -153,6 +155,22 @@ export function createDrawnMap(traces: readonly Trace[]): DrawnMap {
         north += dn * step
       }
       return { lat: lat0 + best.north / METRES_PER_DEGREE, lon: lon0 + best.east / perLon }
+    },
+    onLine(pixel, within) {
+      let best: { at: LatLon; miss: number } | null = null
+      for (const trace of traces) {
+        for (let i = 1; i < trace.length; i++) {
+          const [alat, alon, ax, ay] = trace[i - 1]!
+          const [blat, blon, bx, by] = trace[i]!
+          const [dx, dy] = [bx - ax, by - ay]
+          const size = dx * dx + dy * dy
+          const t = size === 0 ? 0 : Math.min(1, Math.max(0, ((pixel.x - ax) * dx + (pixel.y - ay) * dy) / size))
+          const miss = Math.hypot(ax + dx * t - pixel.x, ay + dy * t - pixel.y)
+          if (miss > within || (best && miss >= best.miss)) continue
+          best = { at: { lat: alat + (blat - alat) * t, lon: alon + (blon - alon) * t }, miss }
+        }
+      }
+      return best?.at ?? null
     },
     direction(p, bearing) {
       const back = smooth(destination(p, -LOOK_AROUND, bearing))

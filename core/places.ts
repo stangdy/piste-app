@@ -4,7 +4,7 @@ import type { Place, ResortPack } from './resort.ts'
 
 /** Somewhere the app can guide people to. */
 export interface Destination {
-  kind: 'lift' | 'run' | Place['kind']
+  kind: 'lift' | 'run' | 'pin' | Place['kind']
   name: string
   difficulty: Difficulty | null
   /** Any of these will do: the foot of a lift, the top of a run, or the nearest points on a run. */

@@ -31,7 +31,10 @@ export interface Platform {
     save(file: PickedFile): Promise<Result>
   }
   share: {
+    /** Opens the device's share sheet. Closing it without sharing is not a failure. */
     url(title: string, url: string): Promise<Result>
+    /** Puts text where it can be pasted elsewhere. Call from a tap. */
+    copy(text: string): Promise<Result>
   }
   storage: {
     get(key: string): Promise<Result<Blob | null>>
@@ -49,7 +52,7 @@ export interface Platform {
     protect(): Promise<Result>
   }
   keepAwake: {
-    /** Keeps the screen on until the returned function is called. */
+    /** Keeps the screen on until the returned function is called, including after a trip to another app. */
     start(): Promise<Result<Stop>>
   }
 }

@@ -13,9 +13,9 @@ const MESSAGES: Record<Failure, string> = {
 
 /**
  * Shows the user's position, and keeps it centred while the button is on.
- * Calls back with each reading, and whenever the button is tapped.
+ * Calls back with each reading, whenever the button is tapped, and when following starts or stops.
  */
-export function setUpPosition(platform: Platform, pack: ResortPack, views: Switcher, onPosition: (fix: Fix, atResort: boolean) => void, onAsk: () => void) {
+export function setUpPosition(platform: Platform, pack: ResortPack, views: Switcher, onPosition: (fix: Fix, atResort: boolean) => void, onAsk: () => void, onFollow: (on: boolean) => void) {
   const button = byId('locate')
   const message = byId('message')
   let stop: Stop | null = null
@@ -30,6 +30,7 @@ export function setUpPosition(platform: Platform, pack: ResortPack, views: Switc
     following = on
     button.setAttribute('aria-pressed', String(on))
     views.follow(on)
+    onFollow(on)
   }
 
   const onFix = (next: Fix) => {

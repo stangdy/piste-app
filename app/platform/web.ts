@@ -71,7 +71,14 @@ export function createWebPlatform(win: Window = window): Platform {
 
     share: {
       url: async (title, url) =>
-        'share' in nav ? attempt(() => nav.share({ title, url })) : fail('unsupported'),
+        !('share' in nav)
+          ? fail('unsupported')
+          : attempt(() =>
+              nav.share({ title, url }).catch((error: unknown) => {
+                if (!(error instanceof DOMException && error.name === 'AbortError')) throw error
+              }),
+            ),
+      copy: async (text) => (nav.clipboard ? attempt(() => nav.clipboard.writeText(text)) : fail('unsupported')),
     },
 
     storage: {
@@ -136,8 +143,21 @@ export function createWebPlatform(win: Window = window): Platform {
       start: async () => {
         if (!('wakeLock' in nav)) return fail('unsupported')
         return attempt(async () => {
-          const lock = await nav.wakeLock.request('screen')
-          return () => void lock.release()
+          let lock = await nav.wakeLock.request('screen')
+          let stopped = false
+          // Devices drop the lock whenever the app leaves the screen, so ask again on the way back.
+          const renew = async () => {
+            if (win.document.hidden) return
+            const next = await nav.wakeLock.request('screen').catch(() => null)
+            if (next && stopped) void next.release()
+            else if (next) lock = next
+          }
+          win.document?.addEventListener('visibilitychange', renew)
+          return () => {
+            stopped = true
+            win.document?.removeEventListener('visibilitychange', renew)
+            void lock.release()
+          }
         })
       },
     },

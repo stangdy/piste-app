@@ -1,6 +1,7 @@
 import type { Box, ResortPack } from '../core/resort.ts'
 import { tilesCovering, tileUrl } from '../core/tiles.ts'
 import { byId } from './dom.ts'
+import type { Heights } from './resorts.ts'
 import type { Platform, Stop } from './platform/types.ts'
 
 /**
@@ -16,21 +17,23 @@ const TRIES = 4
 /** Measured averages over a resort's tiles, for pictures and for maps drawn on the phone. */
 const MB_PER_PICTURE = 0.013
 const MB_PER_DRAWN = 0.034
+const MB_PER_HEIGHTS = 0.046
 
-/** Every background tile needed to use the maps anywhere in the resort, with its rough size in MB. */
-export function resortTiles(pack: ResortPack, surroundings: Box): Map<string, number> {
+/** Every tile needed to use the maps anywhere in the resort, with its rough size in MB. */
+export function resortTiles(pack: ResortPack, surroundings: Box, heights: Heights): Map<string, number> {
   const tiles = [
     ...tilesCovering(surroundings, ...SURROUNDINGS_LEVELS),
     ...tilesCovering(pack.bbox, ...RESORT_LEVELS),
     ...tilesCovering(pack.terrain, ...SLOPES_LEVELS),
   ]
-  return new Map(
-    pack.baseMaps.flatMap((base) =>
+  return new Map([
+    ...pack.baseMaps.flatMap((base) =>
       tiles
         .filter((tile) => tile.z <= base.maxZoom)
         .map((tile): [string, number] => [tileUrl(base.tiles, tile), base.style ? MB_PER_DRAWN : MB_PER_PICTURE]),
     ),
-  )
+    ...[...heights.values()].map((url): [string, number] => [url, MB_PER_HEIGHTS]),
+  ])
 }
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))

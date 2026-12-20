@@ -1,11 +1,11 @@
-import { Map, Marker, setWorkerUrl, type GeoJSONSource, type PaddingOptions, type StyleSpecification } from 'maplibre-gl'
+import { Map, Marker, setWorkerUrl, type GeoJSONSource, type MapMouseEvent, type MapTouchEvent, type PaddingOptions, type StyleSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { circle } from '../../core/geo.ts'
 import { normalise } from '../../core/heading.ts'
 import type { Box, ResortPack } from '../../core/resort.ts'
 import type { Fix, LatLon } from '../../core/types.ts'
-import { feature, position } from './layers.ts'
+import { feature, pathFeatures, position } from './layers.ts'
 
 // Bundled with the app so that the map also works offline.
 setWorkerUrl(workerUrl)
@@ -18,6 +18,20 @@ export interface Camera {
 }
 /** What a projection translates. Direction is simpler, and handled here. */
 type Aim = Omit<Camera, 'bearing'>
+
+/** How a view is set up, apart from where it points. */
+export interface Pose {
+  /** Leaned back to show the mountain's shape, on maps that can. */
+  tilted: boolean
+  /** Puts the centre low on the screen, leaving more room for the way ahead. */
+  low: boolean
+}
+
+/** A place someone pointed at, and how far their finger could have missed by, in metres. */
+export interface Pointed {
+  at: LatLon
+  reach: number
+}
 
 /** One way of looking at the resort. The piste map and the real map are both one of these. */
 export interface MapView {
@@ -32,8 +46,19 @@ export interface MapView {
   showPosition(fix: Fix): void
   /** Points a beam from the position the way the user faces: degrees clockwise from north, or null to hide it. */
   showHeading(degrees: number | null): void
-  /** Highlights a run, a lift or a route. An empty list clears it. */
-  showPath(paths: LatLon[][]): void
+  pose(pose: Pose, over?: number): void
+  /** Fits these lines between the controls, the map's normal way up. Space taken at the top and bottom is in pixels. */
+  frame(paths: LatLon[][], space: { top: number; bottom: number }, over?: number): void
+  /** Moves the map just enough to bring a place out from under the controls. */
+  reveal(at: LatLon, space: { top: number; bottom: number }, over?: number): void
+  /** Shows a pin, or takes it away. */
+  showPin(at: LatLon | null): void
+  /** Calls back when someone presses and holds the map, or drags the pin somewhere. */
+  onPoint(listener: (place: Pointed) => void): void
+  /** The place in the middle of the view. */
+  middle(): Pointed
+  /** Highlights a run, a lift or a route, with any part already covered in grey. Empty lists clear it. */
+  showPath(ahead: LatLon[][], done: LatLon[][]): void
   /** Names are left off in the small inset, where they would only be clutter. */
   showNames(on: boolean): void
   showLayers(ids: string[], on: boolean): void
@@ -43,6 +68,19 @@ export interface MapView {
 }
 
 const MAX_ZOOM = 19
+/** Any steeper, and on the way down the slope behind hides the skier. Degrees. */
+const TILT = 50
+const MOST_TILT = 60
+/** How far down the screen the centre moves when low: half of this share of the height. */
+const LOW = 0.32
+/** Press and hold: this long, without moving further than this. Milliseconds and pixels. */
+const HOLD = 500
+const STILL = 10
+/** Milliseconds. */
+const LATE = 50
+/** How far a fingertip can miss by. Pixels. */
+const FINGER = 22
+const EARTH = 40_075_017
 /** Let go within this many degrees of the normal way up, and the map straightens itself. */
 const NEARLY_UPRIGHT = 7
 const MARGIN = 0.1
@@ -67,6 +105,10 @@ export interface Projection {
   direction(from: LatLon, degrees: number): number
   /** Where a line along runs and lifts is drawn. */
   line(path: LatLon[]): LatLon[]
+  /** Where to draw a pin. */
+  pin(at: LatLon): LatLon
+  /** The real place someone means by a spot in the view, when they could miss by this many metres. */
+  pointed(at: LatLon, reach: number): LatLon
 }
 
 export interface ViewOptions {
@@ -77,6 +119,10 @@ export interface ViewOptions {
   maxZoom: number
   padding: PaddingOptions
   projection: Projection
+  /** Where the mountain's shape comes from, on maps that can be tilted. */
+  heights?: string
+  /** Changes the address of things the map fetches. */
+  address?: (url: string) => string
 }
 
 const TRUE_TO_LIFE: Projection = {
@@ -86,10 +132,12 @@ const TRUE_TO_LIFE: Projection = {
   dot: (fix) => ({ at: fix, radius: fix.accuracy }),
   direction: (_from, degrees) => degrees,
   line: (path) => path,
+  pin: (at) => at,
+  pointed: (at) => at,
 }
 
 /** A view drawn to scale, opening on all the runs and lifts. */
-export function createScaleView(container: HTMLElement, pack: ResortPack, style: StyleSpecification): MapView {
+export function createScaleView(container: HTMLElement, pack: ResortPack, style: StyleSpecification, extras: Pick<ViewOptions, 'heights' | 'address'> = {}): MapView {
   const [south, west, north, east] = surroundings(pack)
   const points = pack.graph.edges.flatMap((edge) => edge.path)
   const lats = points.map((p) => p.lat)
@@ -102,11 +150,12 @@ export function createScaleView(container: HTMLElement, pack: ResortPack, style:
     maxZoom: MAX_ZOOM,
     padding: { top: 150, bottom: 150, left: 24, right: 24 },
     projection: TRUE_TO_LIFE,
+    ...extras,
   })
 }
 
 export function createMapView(container: HTMLElement, options: ViewOptions): MapView {
-  const { style, bounds, maxBounds, maxZoom, padding, projection } = options
+  const { style, bounds, maxBounds, maxZoom, padding, projection, heights, address } = options
   const map = new Map({
     container,
     style,
@@ -114,6 +163,8 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
     fitBoundsOptions: { padding },
     maxBounds,
     maxZoom,
+    maxPitch: heights ? MOST_TILT : 0,
+    ...(address && { transformRequest: (url: string) => ({ url: address(url) }) }),
     dragRotate: false,
     pitchWithRotate: false,
     bearingSnap: NEARLY_UPRIGHT,
@@ -126,6 +177,15 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
   const turnFor = (bearing: Camera['bearing']) => (bearing === null ? 0 : bearing + projection.north)
   const steady = (t: number) => t
 
+  /** Part of every move, or a move that interrupts another would leave the map half tilted. */
+  let pitch = 0
+  let tilted = false
+  let low = false
+  const space = () => ({ top: low ? container.clientHeight * LOW : 0, bottom: 0, left: 0, right: 0 })
+  map.on('pitchend', (event) => {
+    if (event.originalEvent && tilted) pitch = map.getPitch()
+  })
+
   const you = document.createElement('div')
   you.className = 'you'
   you.setAttribute('role', 'img')
@@ -136,7 +196,8 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
   dot.className = 'position-dot'
   you.append(beam, dot)
   // Aligned with the map, so that the beam keeps pointing the right way when the map turns.
-  const marker = new Marker({ element: you, rotationAlignment: 'map' })
+  // Always in full view: a ridge in front is no reason to lose sight of them.
+  const marker = new Marker({ element: you, rotationAlignment: 'map', opacityWhenCovered: '1' })
   let placed = false
   let latest: Fix | null = null
   let heading: number | null = null
@@ -152,6 +213,55 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
       resolve()
     })
   })
+
+  const pinElement = document.createElement('div')
+  pinElement.className = 'pin'
+  pinElement.setAttribute('role', 'img')
+  pinElement.setAttribute('aria-label', 'Your pin')
+  pinElement.innerHTML = '<svg viewBox="0 0 24 32" aria-hidden="true"><path d="M12 1a11 11 0 0 0-11 11c0 8 11 19 11 19s11-11 11-19A11 11 0 0 0 12 1z"/><circle cx="12" cy="12" r="4"/></svg>'
+  const pin = new Marker({ element: pinElement, anchor: 'bottom', draggable: true, opacityWhenCovered: '1' })
+  let pinned = false
+  let point = (_place: Pointed) => {}
+  const pointedAt = (at: LatLon): Pointed => {
+    const { centre, zoom } = projection.fromView({ centre: at, zoom: map.getZoom() })
+    const reach = (FINGER * EARTH * Math.cos((centre.lat * Math.PI) / 180)) / (512 * 2 ** zoom)
+    return { at: projection.pointed(at, reach), reach }
+  }
+  pin.on('dragend', () => {
+    const { lat, lng } = pin.getLngLat()
+    point(pointedAt({ lat, lon: lng }))
+  })
+
+  let holding: ReturnType<typeof setTimeout> | undefined
+  let pressed = { x: 0, y: 0 }
+  const letGo = () => clearTimeout(holding)
+  const press = (event: MapMouseEvent | MapTouchEvent) => {
+    letGo()
+    if ('points' in event && event.points.length > 1) return
+    if ('button' in event.originalEvent && event.originalEvent.button !== 0) return
+    if (pinElement.contains(event.originalEvent.target as Node)) return
+    const { lat, lng } = event.lngLat
+    const drop = () => point(pointedAt({ lat, lon: lng }))
+    // A busy phone can be late to hear that the finger moved, so give it one more moment.
+    holding = setTimeout(() => (holding = setTimeout(drop, LATE)), HOLD)
+  }
+  // Straight from the page, as the map library says nothing of the finger once a drag has begun.
+  const finger = (event: MouseEvent | TouchEvent) => {
+    const { clientX: x, clientY: y } = 'touches' in event ? event.touches[0]! : event
+    return { x, y }
+  }
+  const touch = (event: MouseEvent | TouchEvent) => void (pressed = finger(event))
+  const slide = (event: MouseEvent | TouchEvent) => {
+    const { x, y } = finger(event)
+    if (Math.hypot(x - pressed.x, y - pressed.y) > STILL) letGo()
+  }
+  map.on('mousedown', press)
+  map.on('touchstart', press)
+  const early = { capture: true, passive: true }
+  for (const start of ['mousedown', 'touchstart'] as const) container.addEventListener(start, touch, early)
+  for (const along of ['mousemove', 'touchmove'] as const) container.addEventListener(along, slide, early)
+  for (const end of ['mouseup', 'touchend', 'touchcancel', 'zoomstart', 'rotatestart'] as const) map.on(end, letGo)
+
   let named = true
   const hidden = new Set(style.layers.filter((layer) => layer.layout?.visibility === 'none').map((layer) => layer.id))
   const showLayer = (id: string, on: boolean) =>
@@ -177,13 +287,13 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
     },
     look(camera, over = 0) {
       const { centre, zoom } = projection.toView(camera)
-      const target = { center: position(centre), zoom: Math.min(zoom, maxZoom), bearing: turnFor(camera.bearing) }
+      const target = { center: position(centre), zoom: Math.min(zoom, maxZoom), bearing: turnFor(camera.bearing), pitch }
       if (over) map.easeTo({ ...target, duration: over, easing: steady })
       else map.jumpTo(target)
     },
     turn(bearing, over = 0) {
-      if (over) map.easeTo({ bearing: turnFor(bearing), duration: over, easing: steady })
-      else map.jumpTo({ bearing: turnFor(bearing) })
+      if (over) map.easeTo({ bearing: turnFor(bearing), pitch, duration: over, easing: steady })
+      else map.jumpTo({ bearing: turnFor(bearing), pitch })
     },
     north: () => normalise(projection.north - map.getBearing()),
     showPosition(fix) {
@@ -203,9 +313,55 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
       heading = degrees
       aimBeam()
     },
-    showPath(paths) {
-      const coordinates = paths.map((path) => projection.line(path).map(position))
-      void loaded.then(() => map.getSource<GeoJSONSource>('path')!.setData(feature({ type: 'MultiLineString', coordinates })))
+    showPath(ahead, done) {
+      const drawn = pathFeatures(ahead.map(projection.line), done.map(projection.line))
+      void loaded.then(() => map.getSource<GeoJSONSource>('path')!.setData(drawn))
+    },
+    pose(next, over = 0) {
+      const tilting = next.tilted && heights !== undefined
+      if (tilting === tilted && next.low === low) return
+      if (tilting !== tilted) {
+        tilted = tilting
+        pitch = tilted ? TILT : 0
+        if (tilted) map.touchPitch.enable()
+        else map.touchPitch.disable()
+        void loaded.then(() => map.setTerrain(tilted ? { source: heights! } : null))
+      }
+      low = next.low
+      const target = { pitch, padding: space() }
+      if (over) map.easeTo({ ...target, duration: over, easing: steady })
+      else map.jumpTo(target)
+    },
+    frame(paths, { top, bottom }, over = 0) {
+      const points = paths.flatMap((path) => projection.line(path)).map(position)
+      if (points.length === 0) return
+      const [lons, lats] = [points.map(([lon]) => lon), points.map(([, lat]) => lat)]
+      const camera = map.cameraForBounds([Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)], {
+        padding: { top: top + 24, bottom: bottom + 24, left: 40, right: 40 },
+        maxZoom: Math.min(maxZoom, 16),
+        bearing: 0,
+      })
+      if (!camera) return
+      const target = { ...camera, pitch, padding: space() }
+      if (over) map.easeTo({ ...target, duration: over })
+      else map.jumpTo(target)
+    },
+    reveal(at, { top, bottom }, over = 0) {
+      const { y } = map.project(position(projection.pin(at)))
+      const [highest, lowest] = [top + 60, container.clientHeight - bottom - 30]
+      const move = y > lowest ? y - lowest : y < highest ? y - highest : 0
+      if (move) map.panBy([0, move], { duration: over })
+    },
+    showPin(at) {
+      if (at) pin.setLngLat(position(projection.pin(at)))
+      if (at && !pinned) pin.addTo(map)
+      if (!at) pin.remove()
+      pinned = at !== null
+    },
+    onPoint: (listener) => void (point = listener),
+    middle() {
+      const { lat, lng } = map.getCenter()
+      return pointedAt({ lat, lon: lng })
     },
     showNames(on) {
       named = on
@@ -215,6 +371,9 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
       // Only gestures carry an original event; moves made by the app do not.
       map.on('move', (event) => listener(Boolean(event.originalEvent)))
     },
-    resize: () => void map.resize(),
+    resize() {
+      map.resize()
+      if (low) map.setPadding(space())
+    },
   }
 }

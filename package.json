@@ -19,6 +19,7 @@
     "pack": "node pipeline/build.ts",
     "fingerprint": "node scripts/fingerprint.mjs",
     "terrain": "node pipeline/terrain.ts",
+    "heights": "node pipeline/heights.ts",
     "topo-style": "node pipeline/topo-style.ts"
   },
   "devDependencies": {

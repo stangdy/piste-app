@@ -1,12 +1,16 @@
 import { createFollower, remaining } from '../core/follow.ts'
+import { bearing, pathLength, stretch } from '../core/geo.ts'
 import type { Difficulty } from '../core/graph.ts'
 import { nearestRuns, type Spot } from '../core/locate.ts'
-import { destinations, type Destination } from '../core/places.ts'
+import type { Destination } from '../core/places.ts'
 import type { ResortPack } from '../core/resort.ts'
-import { findRoute, mainLifts, upTo, type Route, type Step } from '../core/route.ts'
+import { findRoute, mainLifts, startsFrom, upTo, type Route, type Step } from '../core/route.ts'
 import type { Fix } from '../core/types.ts'
-import { byId } from './dom.ts'
+import { byId, freeSpace } from './dom.ts'
+import type { Heading } from './heading.ts'
 import type { Here } from './here.ts'
+import { mode, setMode } from './mode.ts'
+import type { Platform, Stop } from './platform/types.ts'
 import type { Switcher } from './views/switcher.ts'
 import { COLOUR_NAMES, describeLine, metres, sign } from './words.ts'
 
@@ -14,16 +18,15 @@ import { COLOUR_NAMES, describeLine, metres, sign } from './words.ts'
 const REACH = 500
 /** Further from a run than this is worth mentioning. Metres. */
 const OFF_PISTE = 50
+/** This close to the next thing, it matters more than the current one. Metres. */
+const SOON = 150
+/** How far ahead to look for the way the route goes. Metres. */
+const AHEAD = 60
 const LIMITS: Difficulty[] = ['easy', 'intermediate', 'advanced']
-const GROUPS: [title: string, kinds: Destination['kind'][]][] = [
-  ['Lifts', ['lift']],
-  ['Runs', ['run']],
-  ['Food and drink', ['restaurant']],
-  ['Car parks', ['parking']],
-  ['Villages and passes', ['settlement', 'col', 'peak']],
-]
 
-const minutes = (seconds: number) => `about ${Math.max(1, Math.round(seconds / 60))}\u00a0min`
+const minutes = (seconds: number) => `${Math.max(1, Math.round(seconds / 60))}\u00a0min`
+const clock = (seconds: number) => new Date(Date.now() + seconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+const called = (step: Step) => (step.kind === 'lift' ? `${step.name ?? 'the'} lift` : describeLine(step))
 const instruction = (step: Step) =>
   step.kind === 'lift'
     ? `Ride ${step.name}`
@@ -35,20 +38,36 @@ interface Trip {
   to: Destination
   hardest: Difficulty
   route: Route
-  /** Null when only looking, from somewhere other than the resort. */
-  follow: ReturnType<typeof createFollower> | null
+  follow: ReturnType<typeof createFollower>
+  length: number
   along: number
   /** They have been told about this new route, and have not reached it yet. */
   told: boolean
+  arrived: boolean
+  /** Told whether they backed out before setting off, or came to the end of the trip. */
+  onClose: (how: 'back' | 'ended') => void
 }
 
-/** Finds the way to a lift, run or place, and guides the skier there. Works with no signal. */
-export function setUpRoute(pack: ResortPack, views: Switcher, here: Here, say: (text: string) => void) {
+export type RouteGuide = ReturnType<typeof setUpRoute>
+
+interface Surroundings {
+  platform: Platform
+  pack: ResortPack
+  views: Switcher
+  here: Here
+  heading: Heading
+  /** Centres the map on the skier. */
+  follow: () => void
+  say: (text: string) => void
+}
+
+/** Finds the way to a lift, run, place or pin, shows it, and guides the skier there. Works with no signal. */
+export function setUpRoute({ platform, pack, views, here, heading, follow, say }: Surroundings) {
   const { graph } = pack
-  const picker = byId('picker') as HTMLDialogElement
   const details = byId('steps') as HTMLDialogElement
   let fix: Fix | null = null
   let trip: Trip | null = null
+  let letSleep: Stop | null = null
 
   /** Where to start from: their run or lift, the nearest run, or the bottom of the resort if they are away. */
   const origin = (): Spot | null => {
@@ -58,29 +77,24 @@ export function setUpRoute(pack: ResortPack, views: Switcher, here: Here, say: (
     }
     return here.spot() ?? nearestRuns(graph, fix, REACH).sort((a, b) => a.away - b.away)[0] ?? null
   }
+  const hardest = () => (document.querySelector('input[name="hardest"]:checked') as HTMLInputElement).value as Difficulty
 
-  const draw = () => {
-    here.yield(trip !== null)
-    byId('route').hidden = trip === null
-    if (!trip) return
-    const { to, route, follow, along } = trip
-    const left = remaining(route, along)
-    const [now, next] = left.steps
+  /** The way there, or why there isn't one. */
+  const find = (to: Destination, limit = hardest()): Route | string => {
     const start = origin()
-    if (now) byId('route-now').replaceChildren(sign(now), instruction(now))
-    else byId('route-now').textContent = 'You’re nearly there'
-    byId('route-next').textContent = !now
-      ? ''
-      : follow && start && along === 0 && start.away > OFF_PISTE
-        ? `Starts ${metres(start.away)} from you`
-        : next
-          ? `In ${metres(now.metres)}: ${next.kind === 'lift' ? `${next.name} lift` : describeLine(next)}`
-          : `${to.name} in ${metres(now.metres)}`
-    const from = follow ? '' : `From the ${graph.edges[origin()!.edge]!.name} lift. `
-    byId('route-total').textContent = `${from}To ${to.name}: ${minutes(left.seconds)}, ${metres(left.metres)}`
+    if (!start) return 'You’re too far from the runs to plan a route.'
+    const search = (allow: ReturnType<typeof upTo>) => findRoute(graph, startsFrom(graph, start, allow), to.goals, allow)
+    const route = search(upTo(limit))
+    if (route) return route
+    const harder = LIMITS.slice(LIMITS.indexOf(limit) + 1).find((each) => search(upTo(each)))
+    return harder ? `You can’t get to ${to.name} without a ${COLOUR_NAMES[harder]} run.` : `There’s no way to ${to.name} from here.`
+  }
+
+  const drawSteps = (steps: Step[]) => {
+    const { to, route } = trip!
     byId('steps-title').textContent = to.name
     byId('steps-list').replaceChildren(
-      ...left.steps.map((step) => {
+      ...steps.map((step) => {
         const item = document.createElement('li')
         const length = document.createElement('span')
         length.textContent = metres(step.metres)
@@ -92,93 +106,169 @@ export function setUpRoute(pack: ResortPack, views: Switcher, here: Here, say: (
     byId('steps-end').textContent = walk > OFF_PISTE ? `Then ${metres(walk)} from the run to ${to.name}.` : ''
   }
 
-  const plan = (to: Destination, hardest: Difficulty): boolean => {
-    const start = origin()
-    const route = start && findRoute(graph, start, to.goals, upTo(hardest))
-    if (!route) return false
-    trip = { to, hardest, route, follow: fix && createFollower(route.path), along: 0, told: false }
-    views.showPath([route.path])
-    return true
+  const drawPreview = ({ to, route }: Trip) => {
+    byId('preview-title').textContent = `To ${to.name}`
+    byId('preview-total').textContent = `About ${minutes(route.seconds)}, ${metres(route.metres)}`
+    byId('preview-way').replaceChildren(
+      ...route.steps.flatMap((step, i) => [i ? ' › ' : '', sign(step), step.name ?? called(step)]),
+    )
+    const notes = []
+    if (!fix) notes.push(`From the ${graph.edges[origin()!.edge]!.name} lift, as you’re not at the resort.`)
+    if (route.end.away > OFF_PISTE) {
+      notes.push(`The route stops on the run, ${metres(route.end.away)} from ${to.name}. This app can’t guide you off the pistes.`)
+    }
+    byId('preview-note').textContent = notes.join(' ')
+    byId('preview-note').hidden = notes.length === 0
+    byId('preview-start').hidden = fix === null
+    drawSteps(route.steps)
   }
 
-  const finish = () => {
+  const drawNavigation = ({ to, route, along, length, arrived }: Trip) => {
+    const left = remaining(route, along)
+    const [now, next] = left.steps
+    const start = along === 0 ? origin() : null
+    let [far, title, after]: [string, (string | Node)[], string] = ['', [], '']
+    if (arrived || !now) {
+      title = [arrived ? `You’ve arrived at ${to.name}` : 'You’re nearly there']
+      if (arrived && route.end.away > OFF_PISTE) after = `${to.name} is ${metres(route.end.away)} from the run`
+    } else if (start && start.away > OFF_PISTE) {
+      far = metres(start.away)
+      title = [sign(now), `Get to ${called(now)}`]
+      after = 'Your route starts there'
+    } else if (next && now.metres < SOON) {
+      far = `In ${metres(now.metres)}`
+      title = [sign(next), instruction(next)]
+      after = `For ${metres(next.metres)}`
+    } else {
+      far = metres(now.metres)
+      title = [sign(now), instruction(now)]
+      after = `Then ${next ? called(next) : to.name}`
+    }
+    byId('banner-far').textContent = far
+    byId('banner-now').replaceChildren(...title)
+    byId('banner-next').textContent = after
+    byId('trip-time').textContent = arrived ? 'Arrived' : minutes(left.seconds)
+    byId('trip-rest').textContent = arrived ? to.name : `${metres(left.metres)} · ${clock(left.seconds)}`
+    byId('trip-end').textContent = arrived ? 'Done' : 'End'
+    drawSteps(left.steps)
+    const covered = arrived ? length : along
+    views.showPath(covered < length ? [stretch(route.path, covered, length)] : [], covered > 0 ? [stretch(route.path, 0, covered)] : [])
+
+    const at = (along: number) => stretch(route.path, Math.max(0, along - 1), Math.max(1, along)).at(-1)
+    const [from, towards] = [at(Math.max(0, Math.min(along, length - AHEAD))), at(Math.min(length, along + AHEAD))]
+    if (from && towards) views.expect(bearing(from, towards))
+  }
+
+  const draw = () => {
+    here.yield(mode() !== 'browse')
+    if (!trip) return
+    if (mode() === 'navigate') drawNavigation(trip)
+    else drawPreview(trip)
+  }
+
+  /** Plans a trip, or returns why it can't be. */
+  const plan = (to: Destination, limit: Difficulty, onClose: Trip['onClose']): string | null => {
+    const route = find(to, limit)
+    if (typeof route === 'string') return route
+    trip = { to, hardest: limit, route, follow: createFollower(route.path), length: pathLength(route.path), along: 0, told: false, arrived: false, onClose }
+    views.showPath([route.path])
+    return null
+  }
+
+  const close = (how: 'back' | 'ended') => {
+    const { onClose } = trip!
+    if (mode() === 'navigate') {
+      letSleep?.()
+      letSleep = null
+      views.lower(false)
+      views.expect(null)
+      views.straighten()
+    }
     trip = null
     views.showPath([])
+    setMode('browse')
     draw()
+    onClose(how)
   }
 
-  const choose = (to: Destination) => {
-    const hardest = (picker.querySelector('input:checked') as HTMLInputElement).value as Difficulty
-    const problem = byId('picker-problem')
-    problem.hidden = true
-    if (plan(to, hardest)) {
-      picker.close()
-      return draw()
-    }
-    const start = origin()
-    const harder = start && LIMITS.slice(LIMITS.indexOf(hardest) + 1).find((limit) => findRoute(graph, start, to.goals, upTo(limit)))
-    problem.textContent = !start
-      ? 'You’re too far from the runs to plan a route.'
-      : harder
-        ? `You can’t get to ${to.name} without a ${COLOUR_NAMES[harder]} run.`
-        : `There’s no way to ${to.name} from here.`
-    problem.hidden = false
-    problem.scrollIntoView({ block: 'nearest' })
+  const recentre = () => {
+    follow()
+    views.face()
   }
 
-  const all = destinations(pack)
-  byId('picker-list').replaceChildren(
-    ...GROUPS.flatMap(([title, kinds]) => {
-      const group = all.filter((to) => kinds.includes(to.kind))
-      if (group.length === 0) return []
-      const section = document.createElement('details')
-      const summary = document.createElement('summary')
-      summary.textContent = title
-      section.append(
-        summary,
-        ...group.map((to) => {
-          const button = document.createElement('button')
-          button.type = 'button'
-          button.className = 'choice'
-          if (to.kind === 'lift' || to.kind === 'run') button.append(sign({ ...to, kind: to.kind }))
-          button.append(to.name)
-          button.addEventListener('click', () => choose(to))
-          return button
-        }),
-      )
-      return [section]
-    }),
-  )
+  const start = () => {
+    if (!trip || !fix) return
+    // They may have moved since the route was planned. If that leaves no way, the old one will do.
+    plan(trip.to, trip.hardest, trip.onClose)
+    setMode('navigate')
+    views.lower(true)
+    draw()
+    recentre()
+    // Asks for the compass, which most phones allow only straight after a tap.
+    void heading.ask()
+    void platform.keepAwake.start().then((lock) => {
+      if (!lock.ok) return
+      if (trip && mode() === 'navigate' && !letSleep) letSleep = lock.value
+      else lock.value()
+    })
+  }
 
-  byId('go').addEventListener('click', () => {
-    byId('picker-problem').hidden = true
-    picker.showModal()
-  })
-  byId('route-steps').addEventListener('click', () => details.showModal())
-  byId('route-end').addEventListener('click', finish)
+  /** Fits a route being looked at between the controls. */
+  const fit = () => {
+    if (trip && mode() === 'preview') views.frame([trip.route.path], freeSpace())
+  }
+
+  // Glove mode changes how much of the map the card covers.
+  for (const box of document.querySelectorAll('input.glove')) {
+    box.addEventListener('change', () => requestAnimationFrame(fit))
+  }
+  byId('preview-start').addEventListener('click', start)
+  byId('preview-close').addEventListener('click', () => close('back'))
+  byId('trip-end').addEventListener('click', () => close('ended'))
+  byId('recentre').addEventListener('click', recentre)
+  for (const id of ['preview-steps', 'banner']) byId(id).addEventListener('click', () => details.showModal())
 
   return {
+    /** Rough time to somewhere in words, or why it can't be reached. */
+    estimate(to: Destination): string {
+      const route = find(to)
+      return typeof route === 'string' ? route : `About ${minutes(route.seconds)} away${fix ? '' : `, from the ${graph.edges[origin()!.edge]!.name} lift`}`
+    },
+    /** Shows the way there, ready to start. If there is none, says why and changes nothing. */
+    preview(to: Destination, onClose: Trip['onClose'] = () => {}): string | null {
+      const problem = plan(to, hardest(), onClose)
+      if (problem) return problem
+      setMode('preview')
+      draw()
+      fit()
+      return null
+    },
+    fit,
+    /** Puts a route being looked at away, without going back to where it was chosen. */
+    dismiss() {
+      if (!trip) return
+      trip.onClose = () => {}
+      close('back')
+    },
+    onFollow: (on: boolean) => void (byId('recentre').hidden = on),
     /** Call with each position, or null when they are not at the resort. */
     onFix(next: Fix | null) {
-      const arrivedAtResort = next && !fix
-      const left = fix && !next
+      const changed = (next === null) !== (fix === null)
       fix = next
-      if (!trip) return
-      if (arrivedAtResort || left) {
-        if (!plan(trip.to, trip.hardest)) return finish()
+      if (!trip || trip.arrived) return
+      if (mode() === 'preview') {
+        if (changed && plan(trip.to, trip.hardest, trip.onClose)) return close('back')
         return draw()
       }
-      if (!next || !trip.follow) return
+      // A stray reading from far away is no reason to give up.
+      if (!next) return
       const progress = trip.follow(next)
-      if (progress.state === 'arrived') {
-        say(`You’ve arrived at ${trip.to.name}.`)
-        return finish()
-      }
       trip.along = progress.along
-      if (progress.state === 'off') {
+      if (progress.state === 'arrived') trip.arrived = true
+      else if (progress.state === 'off') {
         // With no way found, keep the old route on screen: it may be a short detour.
         const { told } = trip
-        if (plan(trip.to, trip.hardest)) {
+        if (!plan(trip.to, trip.hardest, trip.onClose)) {
           if (!told) say('You left the route, so here’s a new one.')
           trip.told = true
         }
