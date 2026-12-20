@@ -49,7 +49,7 @@ const views = createSwitcher(pisteMap, realMap, pack.bbox, () => position.onUser
 const heading = setUpHeading(platform, (degrees) => views.showHeading(degrees))
 const here = setUpHere(pack, views)
 const say = (text: string) => notice(text, true)
-const route = setUpRoute({ platform, pack, views, here, heading, follow: () => position.follow(), pretend: (fix) => position.pretend(fix), say })
+const route = setUpRoute({ platform, pack, views, here, heading, follow: () => position.follow(), pretend: (fix) => position.pretend(fix), glide: (fix, seconds) => position.glide(fix, seconds), say })
 const pins = await setUpPins({ platform, pack, views, here, route, release: () => position.onUserMove(), say })
 setUpPicker(pack, route, pins)
 const lines = setUpLines({ pack, views, here, route })

@@ -8,6 +8,8 @@ const FOLLOW_ZOOM = 15
 /** How long moves take, in milliseconds. Turning is quick, as a new direction comes many times a second. */
 const GLIDE = 500
 const TURN = 150
+/** How quickly the map catches up with a gliding position: this share of the way a second, over and over. */
+const CATCH_UP = 5
 /** The inset shows a wider area than its size would give, so there is some context. */
 const INSET_ZOOM_OUT = 1.2
 
@@ -18,6 +20,9 @@ export interface Switcher {
   /** Puts another view in the place of one of the two, showing the same area. */
   replace(old: MapView, next: MapView): void
   showPosition(fix: Fix | null): void
+  /** Moves the position smoothly. Call with every frame and the seconds since the last one, then settle. */
+  glide(fix: Fix, seconds: number): void
+  settle(): void
   /** Which way the user faces, in degrees from north, or null if unknown. */
   showHeading(degrees: number | null): void
   /** Highlights a run or a lift on every view. An empty list clears it. */
@@ -58,6 +63,8 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
   let latest: Fix | null = null
   let following = false
   let facing = false
+  /** Every frame moves the map, so nothing else should. */
+  let gliding = false
   /** Where the map is turned, or turning, to. */
   let bearing: number | null = null
   let tell = (_north: number) => {}
@@ -96,7 +103,7 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
   }
 
   const centre = (over: number) => {
-    if (latest) main.look({ centre: latest, zoom: Math.max(main.camera().zoom, FOLLOW_ZOOM), bearing }, over)
+    if (latest && !gliding) main.look({ centre: latest, zoom: Math.max(main.camera().zoom, FOLLOW_ZOOM), bearing }, over)
   }
   const turnTo = (next: number | null, over: number) => {
     bearing = next
@@ -123,7 +130,8 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
           onUserMove()
         }
       }
-      aimInset()
+      if (gliding) tell(main.north())
+      else aimInset()
     })
   }
 
@@ -169,6 +177,18 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
       inset.showPosition(fix)
       if (following) centre(GLIDE)
       aimInset()
+    },
+    glide(fix, seconds) {
+      gliding = true
+      latest = fix
+      heading = fix.course
+      main.moveDot(fix)
+      if (facing) bearing = fix.course
+      if (!following) return
+      main.approach({ centre: fix, zoom: Math.max(main.camera().zoom, FOLLOW_ZOOM), bearing }, 1 - Math.exp(-seconds * CATCH_UP))
+    },
+    settle() {
+      gliding = false
     },
     showHeading(degrees) {
       heading = degrees

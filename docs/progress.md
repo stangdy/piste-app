@@ -106,4 +106,7 @@ Same way up, and the demo (2026-12-20, branch `same-way-up`):
 - Tapping a run or lift shows a card about it: length, drop, steepest 100 m, time, a height chart to slide along, which lifts it joins, which way it faces and what is on the way (`app/lines.ts`, `core/line-details.ts`). Heights are only known at each bend in a run, so steepness is a guide.
 - The app's own map can be seen in 3D too. 3D now leans back to 66 degrees, or 80 with two fingers, and 52 while navigating, so the slope behind doesn't hide the skier.
 
+Smooth demo (2026-12-20, branch `smooth-demo`):
+- The demo moves the dot and the map with every frame (`glide` in `app/views/switcher.ts`, `approach` in `app/views/map-view.ts`). Instructions and the route's grey part still update a few times a second. A slider sets the speed, from a quarter to four times. Real GPS still moves once a second.
+
 For later: Andy wants to work on the app's overall design and theme (colours, fonts, font sizes).

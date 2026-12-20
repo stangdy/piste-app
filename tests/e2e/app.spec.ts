@@ -327,6 +327,22 @@ test.describe('routes', () => {
     await expect(page.locator('#banner')).toContainText('Ride Grand Plan')
     await page.waitForTimeout(4000)
     await page.screenshot({ path: testInfo.outputPath('demo.png') })
+
+    // The map can still be moved by hand, and brought back.
+    const { width, height } = page.viewportSize()!
+    await page.mouse.move(width / 2, height / 2)
+    await page.mouse.down()
+    await page.mouse.move(width / 2 - 90, height / 2 + 60, { steps: 6 })
+    await page.mouse.up()
+    await page.getByRole('button', { name: 'Re-centre' }).click()
+    await expect(page.getByRole('button', { name: 'Re-centre' })).toBeHidden()
+
+    const speed = page.getByRole('slider', { name: 'Speed' })
+    await expect(page.locator('#demo-pace')).toHaveText('1×')
+    await speed.fill('-2')
+    await expect(page.locator('#demo-pace')).toHaveText('0.25×')
+    await speed.fill('2')
+    await expect(page.locator('#demo-pace')).toHaveText('4×')
     await expect(page.locator('#banner')).toContainText('You’ve arrived at Les Brevettes', { timeout: 90_000 })
     // The pretend position goes, and the real one is back.
     await page.getByRole('button', { name: 'Done' }).click()

@@ -62,7 +62,12 @@ body {
   font-weight: 600;
 }
 
-#demo-badge { background: #ffb000; color: var(--ink); }
+#demo-badge { padding-bottom: 2px; background: #ffb000; color: var(--ink); pointer-events: auto; }
+#demo-badge p { margin: 0; }
+#demo-badge label { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+#demo-speed { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: var(--ink); touch-action: none; }
+#demo-pace { min-width: 2.6em; text-align: right; font-variant-numeric: tabular-nums; }
+.gloves #demo-badge label, .gloves #demo-speed { min-height: 64px; }
 body:not(.demo) #demo-badge { display: none; }
 
 .card { padding: 12px 16px; border-radius: 16px; background: #fff; box-shadow: 0 2px 10px rgb(0 0 0 / 45%); font-size: var(--text); pointer-events: auto; position: relative; }
