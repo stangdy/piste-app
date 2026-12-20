@@ -362,6 +362,15 @@ test.describe('runs and lifts', () => {
     await page.waitForTimeout(800)
     await page.screenshot({ path: testInfo.outputPath('run.png') })
 
+    // Leaning back, the run still ends up in the clear above the card.
+    await page.getByRole('button', { name: '3D' }).click()
+    await page.waitForTimeout(1500)
+    await expect.poll(async () => {
+      const [dot, top] = [await page.locator('#piste-map .position-dot').boundingBox(), (await card.boundingBox())!.y]
+      return dot !== null && dot.y > 0 && dot.y + dot.height < top
+    }, { timeout: 15_000 }).toBe(true)
+    await page.screenshot({ path: testInfo.outputPath('run-3d.png') })
+
     // A finger on the chart marks the same spot on the map.
     const chart = (await page.locator('#line-chart').boundingBox())!
     await page.mouse.click(chart.x + chart.width / 2, chart.y + chart.height / 2)

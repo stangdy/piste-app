@@ -18,7 +18,7 @@ const BESIDE = 60
 const NEAR = 400
 /** Flat connections are no place to talk of steepness. */
 const FLAT = 0.1
-const HEIGHT = 96
+const HEIGHT = 76
 /** Room in the chart for the line's own thickness. */
 const EDGE = 6
 /** The chart never makes less than this look like a mountain. Metres. */

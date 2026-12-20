@@ -90,6 +90,8 @@ const STILL = 10
 const LATE = 50
 /** A second tap this soon is a double tap, which zooms. Milliseconds. */
 const DOUBLE = 250
+/** How long the ground's shape can take to arrive, and move what is on it. Milliseconds. */
+const SETTLING = 6000
 /** How far a fingertip can miss by. Pixels. */
 const FINGER = 22
 const EARTH = 40_075_017
@@ -210,6 +212,30 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
     if (event.originalEvent && tilted) pitch = map.getPitch()
   })
 
+  /** Changes whenever something else moves the map, which ends any centring still going on. */
+  let moves = 0
+  map.on('movestart', (event) => {
+    if (event.originalEvent) moves++
+  })
+  /**
+   * Leaning back, how high the ground is also changes where it shows on screen, and that is
+   * only known once the map is there. So this looks where these points ended up, and puts it right.
+   */
+  const centreLeaning = (points: [number, number][], middle: number) => {
+    const mine = moves
+    const until = Date.now() + SETTLING
+    const check = () => {
+      if (mine !== moves || !tilted || Date.now() > until) return
+      const spots = points.map((each) => map.project(each))
+      const [xs, ys] = [spots.map(({ x }) => x), spots.map(({ y }) => y)]
+      const [x, y] = [(Math.min(...xs) + Math.max(...xs)) / 2 - container.clientWidth / 2, (Math.min(...ys) + Math.max(...ys)) / 2 - middle]
+      if (Math.hypot(x, y) > 12) map.panBy([x, y], { duration: 200 })
+      // The shape of the ground may still be arriving.
+      setTimeout(check, 300)
+    }
+    map.once('moveend', check)
+  }
+
   const you = document.createElement('div')
   you.className = 'you'
   you.setAttribute('role', 'img')
@@ -329,12 +355,14 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
       }
     },
     look(camera, over = 0) {
+      moves++
       const { centre, zoom } = projection.toView(camera)
       const target = { center: position(centre), zoom: Math.min(zoom, maxZoom), bearing: turnFor(camera.bearing), pitch }
       if (over) map.easeTo({ ...target, duration: over, easing: steady })
       else map.jumpTo(target)
     },
     turn(bearing, over = 0) {
+      moves++
       if (over) map.easeTo({ bearing: turnFor(bearing), pitch, duration: over, easing: steady })
       else map.jumpTo({ bearing: turnFor(bearing), pitch })
     },
@@ -381,6 +409,7 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
         void loaded.then(() => map.setTerrain(tilted ? { source: heights! } : null))
       }
       low = next.low
+      moves++
       const target = { pitch, padding: space() }
       if (over) map.easeTo({ ...target, duration: over, easing: steady })
       else map.jumpTo(target)
@@ -395,9 +424,12 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
         bearing: upright,
       })
       if (!camera) return
-      const target = { ...camera, pitch, padding: space() }
-      if (over) map.easeTo({ ...target, duration: over })
-      else map.jumpTo(target)
+      const centre: [number, number] = [(Math.min(...lons) + Math.max(...lons)) / 2, (Math.min(...lats) + Math.max(...lats)) / 2]
+      // The camera's own centre allows for the controls as if the map were flat. An offset is also right when it leans back.
+      const offset: [number, number] = [0, (top - bottom) / 2 - space().top / 2]
+      map.easeTo({ center: centre, zoom: camera.zoom ?? map.getZoom(), bearing: upright, pitch, padding: space(), offset, duration: over })
+      moves++
+      if (tilted) centreLeaning(points, (top + container.clientHeight - bottom) / 2)
     },
     reveal(at, { top, bottom }, over = 0) {
       const { y } = map.project(position(projection.pin(at)))
