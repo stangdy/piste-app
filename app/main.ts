@@ -12,7 +12,7 @@ import { loadResort } from './resorts.ts'
 import { surroundings, type MapView } from './views/map-view.ts'
 import { createOfficialMap } from './views/official-map.ts'
 import { createPisteMap } from './views/piste-map.ts'
-import { baseLayer, createRealMap } from './views/real-map.ts'
+import { baseLayers, createRealMap } from './views/real-map.ts'
 import { createSwitcher } from './views/switcher.ts'
 
 const platform = createWebPlatform()
@@ -127,7 +127,7 @@ for (const id of ['switch', 'inset']) {
 byId('base').addEventListener('click', () => {
   if (views.main === piste) return void togglePiste()
   base = nextBase()
-  pack.baseMaps.forEach(({ id }, i) => realMap.showLayer(baseLayer(id), i === base))
+  pack.baseMaps.forEach((map, i) => realMap.showLayers(baseLayers(map), i === base))
   label()
 })
 label()

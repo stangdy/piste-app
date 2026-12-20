@@ -13,26 +13,34 @@ const SLOPES_LEVELS = [16, 17] as const
 /** Kept low to stay within the map server's limits. */
 const AT_ONCE = 6
 const TRIES = 4
-/** Measured average over a resort's satellite and topo tiles. */
-const MB_PER_TILE = 0.022
+/** Measured averages over a resort's tiles, for pictures and for maps drawn on the phone. */
+const MB_PER_PICTURE = 0.013
+const MB_PER_DRAWN = 0.034
 
-/** Every background tile needed to use the maps anywhere in the resort. */
-export function resortTiles(pack: ResortPack, surroundings: Box): string[] {
+/** Every background tile needed to use the maps anywhere in the resort, with its rough size in MB. */
+export function resortTiles(pack: ResortPack, surroundings: Box): Map<string, number> {
   const tiles = [
     ...tilesCovering(surroundings, ...SURROUNDINGS_LEVELS),
     ...tilesCovering(pack.bbox, ...RESORT_LEVELS),
     ...tilesCovering(pack.terrain, ...SLOPES_LEVELS),
   ]
-  return pack.baseMaps.flatMap((base) => tiles.map((tile) => tileUrl(base.tiles, tile)))
+  return new Map(
+    pack.baseMaps.flatMap((base) =>
+      tiles
+        .filter((tile) => tile.z <= base.maxZoom)
+        .map((tile): [string, number] => [tileUrl(base.tiles, tile), base.style ? MB_PER_DRAWN : MB_PER_PICTURE]),
+    ),
+  )
 }
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** Offers to store the satellite and topo maps until every tile is on the device. */
-export async function setUpDownload(platform: Platform, tiles: string[]): Promise<void> {
+export async function setUpDownload(platform: Platform, sizes: Map<string, number>): Promise<void> {
   const button = byId('download')
   const status = byId('maps-ready')
   const { offlineMaps, keepAwake } = platform
+  const tiles = [...sizes.keys()]
 
   let running: AbortController | null = null
   let online = true
@@ -43,10 +51,12 @@ export async function setUpDownload(platform: Platform, tiles: string[]): Promis
     return
   }
   let missing = found.value
+  // Maps the app no longer uses would only take up space.
+  void offlineMaps.keepOnly(tiles)
 
   const show = () => {
     const percent = Math.floor((1 - missing.length / tiles.length) * 100)
-    const size = Math.max(1, Math.round(missing.length * MB_PER_TILE))
+    const size = Math.max(1, Math.round(missing.reduce((sum, url) => sum + sizes.get(url)!, 0)))
     const done = missing.length === 0
     button.hidden = done || (!online && !running)
     button.textContent = running ? `Saving maps ${percent}%: tap to pause` : `Save maps offline (${size} MB)`

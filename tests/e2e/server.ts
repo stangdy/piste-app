@@ -111,6 +111,10 @@ export async function standInForTiles(context: BrowserContext): Promise<string[]
   const asked: string[] = []
   await context.route('https://data.geopf.fr/**', (route) => {
     asked.push(route.request().url())
+    // An empty file is a valid piece of a map drawn on the phone, with nothing on it.
+    if (route.request().url().endsWith('.pbf')) {
+      return route.fulfill({ contentType: 'application/x-protobuf', headers: { 'access-control-allow-origin': '*' }, body: '' })
+    }
     return route.fulfill({ contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: TILE })
   })
   return asked

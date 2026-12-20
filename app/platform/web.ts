@@ -115,6 +115,15 @@ export function createWebPlatform(win: Window = window): Platform {
           return { ok: false, reason: full ? 'full' : 'failed' }
         }
       },
+      keepOnly: async (urls) => {
+        if (!win.caches) return fail('unsupported')
+        return attempt(async () => {
+          const store = await win.caches.open(MAP_STORE)
+          const wanted = new Set(urls.map((url) => new URL(url).href))
+          const extra = (await store.keys()).filter((request) => !wanted.has(request.url))
+          await Promise.all(extra.map((request) => store.delete(request)))
+        })
+      },
       protect: async () => {
         if (!nav.storage?.persist) return fail('unsupported')
         return attempt(async () => {

@@ -36,7 +36,7 @@ export interface MapView {
   showPath(paths: LatLon[][]): void
   /** Names are left off in the small inset, where they would only be clutter. */
   showNames(on: boolean): void
-  showLayer(id: string, on: boolean): void
+  showLayers(ids: string[], on: boolean): void
   onMove(listener: (byUser: boolean) => void): void
   /** Call after the container changes size. */
   resize(): void
@@ -152,12 +152,21 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
       resolve()
     })
   })
+  let named = true
+  const hidden = new Set(style.layers.filter((layer) => layer.layout?.visibility === 'none').map((layer) => layer.id))
   const showLayer = (id: string, on: boolean) =>
     void loaded.then(() => map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'))
 
   return {
     container,
-    showLayer,
+    showLayers(ids, on) {
+      for (const id of ids) {
+        if (on) hidden.delete(id)
+        else hidden.add(id)
+        const symbol = style.layers.find((layer) => layer.id === id)?.type === 'symbol'
+        showLayer(id, on && (named || !symbol))
+      }
+    },
     camera() {
       const { lat, lng } = map.getCenter()
       const turned = map.getBearing()
@@ -199,7 +208,8 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
       void loaded.then(() => map.getSource<GeoJSONSource>('path')!.setData(feature({ type: 'MultiLineString', coordinates })))
     },
     showNames(on) {
-      for (const layer of style.layers) if (layer.type === 'symbol') showLayer(layer.id, on)
+      named = on
+      for (const layer of style.layers) if (layer.type === 'symbol' && !hidden.has(layer.id)) showLayer(layer.id, on)
     },
     onMove(listener) {
       // Only gestures carry an original event; moves made by the app do not.
