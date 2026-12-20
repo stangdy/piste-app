@@ -108,5 +108,7 @@ Same way up, and the demo (2026-12-20, branch `same-way-up`):
 
 Smooth demo (2026-12-20, branch `smooth-demo`):
 - The demo moves the dot and the map with every frame (`glide` in `app/views/switcher.ts`, `approach` in `app/views/map-view.ts`). Instructions and the route's grey part still update a few times a second. A slider sets the speed, from a quarter to four times. Real GPS still moves once a second.
+- Fixed: in 3D, a tapped run could stay at the edge of the screen on slow phones, as the map stopped checking before the mountain's shape had arrived (`centreLeaning` in `app/views/map-view.ts`).
+- The browser tests in 3D get longer limits: GitHub's machines have no graphics chip and can take seconds over a frame.
 
 For later: Andy wants to work on the app's overall design and theme (colours, fonts, font sizes).

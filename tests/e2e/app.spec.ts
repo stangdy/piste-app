@@ -365,6 +365,8 @@ test.describe('runs and lifts', () => {
   test.use({ permissions: ['geolocation'], geolocation: ON_RUN })
 
   test('can be tapped to see what they are like', async ({ page, app }, testInfo) => {
+    // Without a graphics chip, a busy machine can take seconds over each frame in 3D.
+    test.setTimeout(150_000)
     await page.goto(app.url)
     await mapReady(page)
     await expect(page.locator('#here')).toBeVisible()
@@ -384,7 +386,7 @@ test.describe('runs and lifts', () => {
     await expect.poll(async () => {
       const [dot, top] = [await page.locator('#piste-map .position-dot').boundingBox(), (await card.boundingBox())!.y]
       return dot !== null && dot.y > 0 && dot.y + dot.height < top
-    }, { timeout: 15_000 }).toBe(true)
+    }, { timeout: 60_000 }).toBe(true)
     await page.screenshot({ path: testInfo.outputPath('run-3d.png') })
 
     // A finger on the chart marks the same spot on the map.
