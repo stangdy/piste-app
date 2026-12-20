@@ -71,11 +71,11 @@ Needed for Phase 2:
 
 Top bar on iPhone (2026-12-20): iOS draws the bar behind the clock itself, over any installed web app (WebKit bugs 317153 and 301994), so the map can't fill it. `black-translucent` is deprecated and can blur the top of fresh installs; don't bring it back. The bar appears to copy the page background, so `body` is the app's dark blue.
 
-Compass, current run, rotation and routes (2026-12-20, branch `compass-and-routes`; not published):
+Compass, current run, rotation and routes (2026-12-20, published the same day):
 - **Facing beam** (`app/heading.ts`, `core/heading.ts`): compass when still, GPS direction above 2 m/s. iPhones and newer Android Chrome ask permission, after a tap. Directions are magnetic, about 3 degrees off true in the Alps.
 - **Current run and next lift** (`core/locate.ts`, `nextLift` in `core/route.ts`): lifts that climb less than 30 m are left out of "nearest lift".
 - **Rotation**: a camera's bearing is a real-world direction, or null for each map's own normal way up. The resort's drawing has north at 260 degrees overall (`DrawnMap.north`); local directions vary by about 9, so the beam uses the local one and rotation the overall one.
-- **Routes** (`core/route.ts`, `core/follow.ts`, `core/places.ts`, `app/route.ts`): quickest way within a colour limit, with 45 s against each change of run and 3 min per lift queue. Three readings in a row off the route plan a new one. Away from the resort, it shows the route from the lowest main lift.
+- **Routes** (`core/route.ts`, `core/follow.ts`, `core/places.ts`, `app/route.ts`): fewest runs within a colour limit (Andy's choice): changing run must save 5 min, and pieces under 80 m count as part of the run before. 3 min per lift queue. Three readings in a row off the route plan a new one. Away from the resort, it shows the route from the lowest main lift.
 - To tune on the mountain: run speeds, lift wait, and how far off the line still counts as on it (`WIDTH`, `OFF_ROUTE`).
 - Not built: last-lift warnings, as `liftHours` is still unknown, and avoiding particular lifts or runs.
 - Run browser tests with `npm run test:e2e`, not `npx playwright test` alone: they use their own build, `dist-e2e`.
