@@ -17,9 +17,9 @@ export function describeLine({ kind, name, difficulty }: Named): string {
   return name ? `${name}, ${run}` : `Unnamed ${run}`
 }
 
-/** "80 m", "450 m", "1.2 km". */
+/** "80 m", "450 m", "1.2 km", never split across two lines. */
 export const metres = (value: number) =>
-  value < 995 ? `${Math.max(10, Math.round(value / 10) * 10)} m` : `${(value / 1000).toFixed(1)} km`
+  value < 995 ? `${Math.max(10, Math.round(value / 10) * 10)}\u00a0m` : `${(value / 1000).toFixed(1)}\u00a0km`
 
 /** A dot in the run's colour, or a square for a lift. */
 export function sign({ kind, difficulty }: Named): HTMLElement {

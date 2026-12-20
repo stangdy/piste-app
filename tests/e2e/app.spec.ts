@@ -197,6 +197,73 @@ test.describe('turning the map', () => {
   })
 })
 
+test.describe('routes', () => {
+  test.use({ permissions: ['geolocation'], geolocation: ON_LIFT })
+  async function goTo(page: Page, group: string, name: string) {
+    await page.getByRole('button', { name: 'Find the way somewhere' }).click()
+    await page.locator('summary', { hasText: group }).click()
+    await page.locator('#picker').getByRole('button', { name, exact: true }).click()
+  }
+
+  test('guides the skier, finds a new way after a wrong turn, and ends', async ({ page, context, app }, testInfo) => {
+    await page.goto(app.url)
+    await mapReady(page)
+    await expect(page.locator('#here')).toContainText('Arpettaz lift')
+    await page.getByRole('button', { name: 'Find the way somewhere' }).click()
+    await page.locator('summary', { hasText: 'Lifts' }).click()
+    await page.screenshot({ path: testInfo.outputPath('picker.png') })
+    await page.locator('#picker').getByRole('button', { name: 'Aiguille', exact: true }).click()
+
+    const card = page.locator('#route')
+    await expect(card).toContainText('Ride Arpettaz')
+    await expect(card).toContainText(/To Aiguille: about \d+\smin/)
+    await expect(page.locator('#here')).toBeHidden()
+    await page.waitForTimeout(800)
+    await page.screenshot({ path: testInfo.outputPath('route.png') })
+    await page.locator('#base').click()
+    await expect(page.locator('#official-map')).toBeVisible()
+    await page.waitForTimeout(800)
+    await page.screenshot({ path: testInfo.outputPath('route-resort-map.png') })
+    await page.locator('#route-steps').click()
+    await expect(page.locator('#steps-list li').first()).toContainText('Ride Arpettaz')
+    await page.screenshot({ path: testInfo.outputPath('steps.png') })
+    await page.locator('#steps').getByRole('button', { name: 'Close' }).click()
+
+    // Off down another run: three readings there are a wrong turn.
+    for (let i = 0; i < 4; i++) {
+      await context.setGeolocation({ ...ON_RUN, latitude: ON_RUN.latitude - i * 0.00002 })
+      await page.waitForTimeout(300)
+    }
+    await expect(page.locator('#notice')).toContainText('new one')
+    await expect(card).toContainText('La Savonnette')
+
+    await page.getByRole('button', { name: 'End' }).click()
+    await expect(card).toBeHidden()
+    await expect(page.locator('#here')).toContainText('La Savonnette')
+  })
+
+  test('says when a colour limit makes it impossible', async ({ page, app }) => {
+    await page.goto(app.url)
+    await mapReady(page)
+    await expect(page.locator('#here')).toBeVisible()
+    await page.getByRole('button', { name: 'Find the way somewhere' }).click()
+    await page.getByText('Blue', { exact: true }).click()
+    await page.locator('summary', { hasText: 'passes' }).click()
+    await page.locator('#picker').getByRole('button', { name: 'Col de l\'Aiguille' }).click()
+    await expect(page.locator('#picker-problem')).toContainText('without a red run')
+  })
+
+  test('can be tried from home', async ({ page, context, app }) => {
+    await context.setGeolocation(LONDON)
+    await page.goto(app.url)
+    await mapReady(page)
+    await expect(page.locator('#message')).toContainText('km from')
+    await goTo(page, 'Food', 'Les Brevettes')
+    await expect(page.locator('#route')).toContainText('From the Grand Plan lift.')
+    await expect(page.locator('#route')).toContainText('Ride Grand Plan')
+  })
+})
+
 test.describe('where you are', () => {
   test.use({ permissions: ['geolocation'], geolocation: ON_LIFT })
 
@@ -205,7 +272,7 @@ test.describe('where you are', () => {
     await mapReady(page)
     const card = page.locator('#here')
     await expect(card).toContainText('Arpettaz lift')
-    await expect(card).toContainText(/Next lift: Aiguille, \d+ m from the top/)
+    await expect(card).toContainText(/Next lift: Aiguille, \d+\sm from the top/)
     await page.waitForTimeout(800)
     await page.screenshot({ path: testInfo.outputPath('on-a-lift.png') })
 

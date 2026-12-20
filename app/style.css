@@ -60,6 +60,22 @@ body {
 .card { padding: 10px 16px; border-radius: 16px; background: #fff; box-shadow: 0 2px 10px rgb(0 0 0 / 45%); font-size: 17px; }
 .card p { margin: 0; }
 .card .card-title { font-size: 20px; font-weight: 700; }
+#route { display: flex; align-items: center; gap: 10px; padding: 6px 10px 6px 0; }
+#route-steps {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  padding: 4px 0 4px 16px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 400;
+  text-align: left;
+}
+#route-hint { color: var(--accent); font-size: 15px; font-weight: 600; }
+#route-end { min-height: 56px; padding: 0 18px; font-size: 18px; box-shadow: none; }
 /* The run's colour as a sign at its edge would show it. Its name is always written beside it. */
 .sign { display: inline-block; width: 18px; height: 18px; margin-right: 8px; border-radius: 50%; background: var(--sign); vertical-align: -2px; }
 .sign[data-kind='lift'] { border-radius: 4px; }
@@ -78,7 +94,7 @@ button {
 button:focus-visible { outline: 4px solid #ffb000; outline-offset: 2px; }
 .round { width: 64px; padding: 0; border-radius: 50%; }
 
-#open-about, #compass {
+#open-about, #compass, #go {
   position: fixed;
   z-index: 3;
   top: calc(env(safe-area-inset-top) + var(--gap));
@@ -88,6 +104,8 @@ button:focus-visible { outline: 4px solid #ffb000; outline-offset: 2px; }
 }
 #compass { top: calc(env(safe-area-inset-top) + var(--gap) + 68px); border-color: var(--accent); background: #fff; color: #8a94a3; }
 #compass[aria-pressed='true'] { border-color: #fff; background: var(--accent); color: #fff; }
+#go { top: calc(env(safe-area-inset-top) + var(--gap) + 136px); }
+#go svg { display: block; width: 28px; margin: auto; fill: none; stroke: currentcolor; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
 #compass svg { display: block; width: 38px; margin: auto; }
 
 #controls {
@@ -153,3 +171,39 @@ dialog::backdrop { background: rgb(0 0 0 / 60%); }
 dialog h1 { margin: 0 0 16px; font-size: 32px; color: var(--accent); }
 dialog button { width: 100%; box-shadow: none; }
 .status { margin: 0 0 8px; font-size: 20px; font-weight: 600; }
+
+#picker, #steps { max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 32px); overflow-y: auto; overscroll-behavior: contain; }
+fieldset { display: flex; gap: 8px; margin: 0 0 12px; padding: 0; border: 0; }
+legend { margin-bottom: 8px; font-size: 17px; font-weight: 600; }
+fieldset label {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 56px;
+  border: 3px solid var(--accent);
+  border-radius: 28px;
+  color: var(--accent);
+  font-size: 18px;
+  font-weight: 700;
+}
+fieldset input { position: absolute; opacity: 0; }
+fieldset label:has(:checked) { background: var(--accent); color: #fff; }
+fieldset label:has(:focus-visible) { outline: 4px solid #ffb000; outline-offset: 2px; }
+summary { padding: 16px 4px; border-top: 1px solid #c8d0da; font-size: 20px; font-weight: 700; touch-action: manipulation; }
+dialog .choice {
+  min-height: 56px;
+  margin-bottom: 8px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 12px;
+  background: #e9eef5;
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 600;
+  text-align: left;
+}
+.problem { margin: 0 0 12px; padding: 12px 16px; border-radius: 12px; background: var(--ink); color: #fff; font-size: 17px; font-weight: 600; }
+.caution { font-size: 15px; }
+#steps-list { margin: 0; padding: 0; list-style: none; font-size: 18px; font-weight: 600; }
+#steps-list li { padding: 12px 0; border-bottom: 1px solid #c8d0da; }
+#steps-list span:last-child { display: block; padding-left: 26px; font-weight: 400; }

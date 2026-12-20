@@ -7,6 +7,7 @@ import { createOfficialStore } from './official.ts'
 import { setUpOffline } from './offline.ts'
 import { createWebPlatform } from './platform/web.ts'
 import { setUpPosition } from './position.ts'
+import { setUpRoute } from './route.ts'
 import { loadResort } from './resorts.ts'
 import { surroundings, type MapView } from './views/map-view.ts'
 import { createOfficialMap } from './views/official-map.ts'
@@ -27,6 +28,8 @@ byId('open-about').addEventListener('click', () => about.showModal())
 
 setUpOffline()
 
+let noticeTimer: ReturnType<typeof setTimeout> | undefined
+
 const { pack, terrainUrl } = await loadResort()
 byId('credits').textContent = [...pack.attribution, ...pack.baseMaps.map((base) => base.attribution), pack.official?.credit ?? []].flat().join('. ')
 
@@ -35,6 +38,7 @@ const realMap = createRealMap(byId('real-map'), pack)
 const views = createSwitcher(pisteMap, realMap, pack.bbox, () => position.onUserMove())
 const heading = setUpHeading(platform, (degrees) => views.showHeading(degrees))
 const here = setUpHere(pack, views)
+const route = setUpRoute(pack, views, here, (text) => notice(text, true))
 const position = setUpPosition(
   platform,
   pack,
@@ -42,6 +46,7 @@ const position = setUpPosition(
   (fix, atResort) => {
     heading.onFix(fix)
     here.onFix(atResort ? fix : null)
+    route.onFix(atResort ? fix : null)
   },
   // The facing beam is an extra, so a refusal needs no message.
   () => void heading.ask(),
@@ -71,7 +76,10 @@ function label() {
   byId('map-credit').textContent = piste === official && onPisteSide ? pack.official!.credit : credits.join(' · ')
 }
 
-function notice(text: string) {
+/** Shows a message until the next one, or only for a few seconds. */
+function notice(text: string, fleeting = false) {
+  clearTimeout(noticeTimer)
+  if (fleeting) noticeTimer = setTimeout(() => notice(''), 6000)
   byId('notice').textContent = text
   byId('notice').hidden = text === ''
 }
@@ -96,19 +104,19 @@ async function togglePiste() {
   const result = await store!.fetch()
   button.disabled = false
   if (result.ok) {
-    notice(result.kept ? '' : 'This map couldn’t be saved, so it won’t be here without signal.')
+    notice(result.kept ? '' : 'This map couldn’t be saved, so it won’t be here without signal.', true)
     showOfficial(result.image)
   } else {
     notice(
       result.reason === 'changed'
         ? 'The resort has changed its piste map, and this app doesn’t know the new one yet. Use the app map for now.'
         : 'Couldn’t get the resort’s piste map. Check your signal and try again.',
+      true,
     )
   }
-  setTimeout(() => notice(''), 6000)
 }
 
-setUpCompass(views, heading, () => position.follow(), notice)
+setUpCompass(views, heading, () => position.follow(), (text) => notice(text, true))
 
 for (const id of ['switch', 'inset']) {
   byId(id).addEventListener('click', () => {

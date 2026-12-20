@@ -66,9 +66,13 @@ export function createOfficialMap(container: HTMLElement, pack: ResortPack, offi
         { id: 'background', type: 'background', paint: { 'background-color': '#dbe6ee' } },
         { id: 'drawing', type: 'raster', source: 'drawing', paint: { 'raster-fade-duration': 0 } },
         {
-          // See-through, because it lies on top of the artwork.
+          id: 'path-edge', type: 'line', source: 'path', layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: { 'line-color': '#0a1628', 'line-width': byZoom(5, 10), 'line-gap-width': byZoom(4, 16.5) },
+        },
+        {
+          // Runs along both sides, as yellow over the artwork would turn a blue run green.
           id: 'path', type: 'line', source: 'path', layout: { 'line-cap': 'round', 'line-join': 'round' },
-          paint: { 'line-color': '#ffd60a', 'line-opacity': 0.6, 'line-width': byZoom(8, 26) },
+          paint: { 'line-color': '#ffd60a', 'line-width': byZoom(3, 7), 'line-gap-width': byZoom(5, 18) },
         },
         ACCURACY_LAYER,
       ],

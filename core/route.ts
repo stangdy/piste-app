@@ -8,8 +8,9 @@ const ORDER: Difficulty[] = ['novice', 'easy', 'intermediate', 'advanced']
 const LIFT_WAIT = 180
 /** Switching runs has to save at least this much, or it isn't worth looking out for. Seconds. */
 const CHANGE_OF_RUN = 45
-/** Level connections shorter than this are not worth mentioning. Metres. */
-const MINOR = 150
+/** Nameless pieces shorter than this are not worth mentioning. Metres. */
+const MINOR_CONNECTION = 150
+const MINOR_RUN = 50
 
 /** Lifts that climb less than this serve beginner areas, and get nobody up the mountain. Metres. */
 const BEGINNER_RISE = 30
@@ -141,7 +142,7 @@ function simplify(pieces: Step[]): Step[] {
   const steps: Step[] = []
   let carried = { metres: 0, seconds: 0 }
   for (const piece of pieces) {
-    if (piece.name === null && piece.difficulty === null && piece.metres < MINOR) {
+    if (piece.name === null && piece.metres < (piece.difficulty ? MINOR_RUN : MINOR_CONNECTION)) {
       carried = { metres: carried.metres + piece.metres, seconds: carried.seconds + piece.seconds }
       continue
     }
