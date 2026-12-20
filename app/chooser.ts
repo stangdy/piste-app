@@ -66,6 +66,8 @@ export async function setUpChooser({ platform, pack, views, pisteMap, realMap, s
     }),
   )
   byId('map-tiles').replaceChildren(...tiles.values())
+  // Before anything that takes a moment, so that an early tap is not lost.
+  byId('open-maps').addEventListener('click', () => panel.showModal())
 
   const label = () => {
     for (const [id, tile] of tiles) tile.setAttribute('aria-pressed', String(id === current()))
@@ -162,7 +164,6 @@ export async function setUpChooser({ platform, pack, views, pisteMap, realMap, s
     void places.set(placesSwitch.checked)
   })
 
-  byId('open-maps').addEventListener('click', () => panel.showModal())
   byId('inset').addEventListener('click', () => {
     views.swap()
     label()

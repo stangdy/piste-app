@@ -86,7 +86,7 @@ export function createOfficialMap(container: HTMLElement, pack: ResortPack, offi
         {
           // Runs along both sides, as yellow over the artwork would turn a blue run green.
           id: 'path', type: 'line', source: 'path', layout: { 'line-cap': 'round', 'line-join': 'round' },
-          paint: { 'line-color': '#ffd60a', 'line-width': byZoom(3, 7), 'line-gap-width': byZoom(5, 18) },
+          paint: { 'line-color': '#2b9bff', 'line-width': byZoom(3, 7), 'line-gap-width': byZoom(5, 18) },
         },
         ...routeLayers(3.5, 11),
         directions(14, 30, 90, 2, true),

@@ -121,8 +121,19 @@ export async function standInForTiles(context: BrowserContext): Promise<string[]
   return asked
 }
 
-export const test = base.extend<{ app: AppServer; tiles: string[]; resortImage: ResortImage }>({
+/** Passes for a phone with little memory, so the app leaves out the trees and lifts, which test machines draw very slowly. */
+export const modestPhone = (context: BrowserContext) =>
+  context.addInitScript(() => Object.defineProperty(navigator, 'deviceMemory', { value: 2, configurable: true }))
+
+export const test = base.extend<{ app: AppServer; tiles: string[]; resortImage: ResortImage; modest: void }>({
   resortImage: [async ({ context }, use) => use(await standInForResort(context)), { auto: true }],
+  modest: [
+    async ({ context }, use) => {
+      await modestPhone(context)
+      await use()
+    },
+    { auto: true },
+  ],
   /** Addresses of every map tile asked for. */
   tiles: [async ({ context }, use) => use(await standInForTiles(context)), { auto: true }],
   app: async ({}, use) => {
