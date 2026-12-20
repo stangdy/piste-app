@@ -94,8 +94,8 @@ const STILL = 10
 const LATE = 50
 /** A second tap this soon is a double tap, which zooms. Milliseconds. */
 const DOUBLE = 250
-/** How long the ground's shape can take to arrive, and move what is on it. Milliseconds. */
-const SETTLING = 6000
+/** How long to keep checking once everything has arrived. Milliseconds. */
+const SETTLING = 3000
 /** How far a fingertip can miss by. Pixels. */
 const FINGER = 22
 const EARTH = 40_075_017
@@ -229,9 +229,12 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
    */
   const centreLeaning = (points: [number, number][], middle: number) => {
     const mine = moves
-    const until = Date.now() + SETTLING
+    let until = Date.now() + SETTLING
     const check = () => {
-      if (mine !== moves || !tilted || Date.now() > until) return
+      if (mine !== moves || !tilted) return
+      // A slow phone or signal can take longer, so it carries on for as long as something is on its way.
+      if (!map.loaded()) until = Date.now() + SETTLING
+      if (Date.now() > until) return
       const spots = points.map((each) => map.project(each))
       const [xs, ys] = [spots.map(({ x }) => x), spots.map(({ y }) => y)]
       const [x, y] = [(Math.min(...xs) + Math.max(...xs)) / 2 - container.clientWidth / 2, (Math.min(...ys) + Math.max(...ys)) / 2 - middle]

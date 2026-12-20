@@ -406,6 +406,31 @@ test.describe('runs and lifts', () => {
     await expect(page.locator('#here')).toBeVisible()
   })
 
+  test.describe('on a slow phone', () => {
+    test.use({ serviceWorkers: 'block' })
+
+    test('stay in view in 3D, however late the mountain’s shape arrives', async ({ page, app }) => {
+      await page.route('**/heights/**', async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 7500))
+        await route.continue().catch(() => {})
+      })
+      await page.goto(app.url)
+      await mapReady(page)
+      await expect(page.locator('#here')).toBeVisible()
+      await page.waitForTimeout(800)
+      const { width, height } = page.viewportSize()!
+      await page.mouse.click(width / 2, height / 2)
+      await expect(page.locator('#line')).toContainText('La Savonnette, red run')
+      await page.getByRole('button', { name: '3D' }).click()
+      // Long enough for every level of detail to have come, one after another.
+      await page.waitForTimeout(20_000)
+      await expect.poll(async () => {
+        const [dot, card] = [await page.locator('#piste-map .position-dot').boundingBox(), await page.locator('#line').boundingBox()]
+        return dot !== null && dot.y > card!.y * 0.3 && dot.y + dot.height < card!.y
+      }, { timeout: 30_000 }).toBe(true)
+    })
+  })
+
   test('are not opened by a long press, even while the map follows the skier', async ({ page, context, app }) => {
     await page.goto(app.url)
     await mapReady(page)
