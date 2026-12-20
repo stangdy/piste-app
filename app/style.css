@@ -103,12 +103,42 @@ body:not(.demo) #demo-badge { display: none; }
 [data-mode='navigate'] #top { left: var(--gap); right: var(--gap); }
 [data-mode='navigate'] :is(#side, #inset, #base, #locate),
 body:not([data-mode='browse']) :is(#download, #update),
-:is([data-mode='preview'], [data-mode='pin']) #side { display: none; }
+:is([data-mode='preview'], [data-mode='pin'], [data-mode='line']) #side { display: none; }
+/* The card needs the room. */
+[data-mode='line'] :is(#inset, #message) { display: none; }
+[data-mode='line'] .map.inset { visibility: hidden; }
 [data-mode='navigate'] .map.inset { visibility: hidden; }
 body:not([data-mode='navigate']) :is(#recentre, #banner, #trip),
 body:not([data-mode='preview']) #preview,
+body:not([data-mode='line']) #line,
 body:not([data-mode='pin']) #pin-card,
 body:not([data-mode='aim']) :is(#aim-card, #aim-pin) { display: none; }
+
+#line { animation: slide-up 0.25s ease-out; }
+/* Scrolls inside the card, as Chrome draws a patch over the map when a rounded card scrolls itself. */
+#line-body { max-height: calc(58dvh - 64px); overflow-y: auto; overscroll-behavior: contain; }
+@keyframes slide-up { from { translate: 0 60%; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #line { animation: none; } }
+#line .card-title { min-height: 38px; padding-right: 56px; }
+#line-figures { display: flex; justify-content: space-between; gap: 8px; margin: 8px 0; }
+#line-figures dt { font-size: 13px; color: #5b6675; }
+#line-figures dd { margin: 0; font-size: 18px; font-weight: 700; }
+#line-chart { height: 96px; touch-action: none; cursor: crosshair; }
+#line-chart:focus-visible { outline: 4px solid #ffb000; outline-offset: 2px; }
+#line-chart svg { display: block; width: 100%; height: 100%; }
+#line-chart .ground { fill: var(--run); opacity: 0.14; }
+#line-chart .slope { fill: none; stroke: var(--run); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+#line-chart .steep { stroke-width: 7; }
+#line-chart .cursor { stroke: #5b6675; stroke-width: 1.5; }
+#line-chart circle { stroke: #fff; stroke-width: 2.5; }
+#line-chart .skier { fill: #0a84ff; }
+#line-chart .picked { fill: var(--ink); }
+#line-scale { display: flex; justify-content: space-between; gap: 8px; margin: 2px 0 8px; font-size: 14px; color: #5b6675; font-variant-numeric: tabular-nums; }
+#line-read { text-align: center; }
+#line-facts { margin: 12px 0 0; padding: 0; list-style: none; font-size: 16px; }
+#line-facts li { margin-bottom: 3px; }
+#line-way { margin: 0; font-weight: 600; }
+.spot { width: 22px; height: 22px; border: 4px solid #fff; border-radius: 50%; background: var(--ink); box-shadow: 0 1px 5px rgb(0 0 0 / 60%); }
 
 .pin { width: 40px; height: 53px; filter: drop-shadow(0 2px 3px rgb(0 0 0 / 60%)); }
 .pin path { fill: #d6006c; stroke: #fff; stroke-width: 2; }
@@ -338,3 +368,10 @@ dialog .choice {
 #steps-list { margin: 0; padding: 0; list-style: none; font-size: 18px; font-weight: 600; }
 #steps-list li { padding: 12px 0; border-bottom: 1px solid #c8d0da; }
 #steps-list span:last-child { display: block; padding-left: 26px; font-weight: 400; }
+
+/* Four controls side by side, on the narrowest phones. */
+@media (max-width: 375px) {
+  .row { gap: 6px; }
+  #switch { padding: 0 12px; }
+  #base, #tilt { padding: 0 9px; font-size: 14px; }
+}

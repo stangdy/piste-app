@@ -45,6 +45,10 @@ export interface Switcher {
   showPin(at: LatLon | null): void
   /** Calls back when someone presses and holds the map, or drags the pin. */
   onPoint(listener: (place: Pointed) => void): void
+  /** Calls back when someone taps the map once. */
+  onTap(listener: (place: Pointed) => void): void
+  /** Marks a spot on a run on every view, or takes the mark away. */
+  showSpot(at: LatLon | null): void
   /** Calls back whenever the map on screen turns, with where north is on it. */
   onTurn(listener: (north: number) => void): void
 }
@@ -63,6 +67,8 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
   let route: [ahead: Piece[], done: LatLon[][]] = [[], []]
   let pin: LatLon | null = null
   let point = (_place: Pointed) => {}
+  let tap = (_place: Pointed) => {}
+  let spot: LatLon | null = null
   let tilted = false
   let low = false
   const pose = (over = 0) => main.pose({ tilted, low }, over)
@@ -104,6 +110,9 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
     known.add(view)
     view.onPoint((place) => {
       if (view === main) point(place)
+    })
+    view.onTap((place) => {
+      if (view === main) tap(place)
     })
     view.onMove((byUser) => {
       if (view !== main) return
@@ -148,6 +157,7 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
       next.showPath(paths)
       next.showRoute(...route)
       next.showPin(pin)
+      next.showSpot(spot)
       arrange()
       main.look({ ...camera, bearing })
       if (following) centre(0)
@@ -217,6 +227,12 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
       inset.showPin(at)
     },
     onPoint: (listener) => void (point = listener),
+    onTap: (listener) => void (tap = listener),
+    showSpot(at) {
+      spot = at
+      main.showSpot(at)
+      inset.showSpot(at)
+    },
     onTurn(listener) {
       tell = listener
       tell(main.north())

@@ -124,6 +124,18 @@ test.describe('position', () => {
   })
 })
 
+/** Waits until the map has stopped turning, however slow the machine is. */
+async function settled(page: Page) {
+  await page.waitForTimeout(600)
+  let before = NaN
+  await expect.poll(async () => {
+    const now = await pointing(page, '#needle')
+    const still = now === before
+    before = now
+    return still
+  }, { intervals: [300] }).toBe(true)
+}
+
 test.describe('turning the map', () => {
   test.use({ permissions: ['geolocation'], geolocation: ON_LIFT })
   const near = (angle: number, wanted: number) => Math.abs(((angle - wanted + 540) % 360) - 180)
@@ -184,7 +196,7 @@ test.describe('turning the map', () => {
       }
       await page.waitForTimeout(200)
       await devtools.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-      await page.waitForTimeout(600)
+      await settled(page)
     }
     await touch(6, 110)
     const normal = await pointing(page, '#needle')
@@ -195,7 +207,7 @@ test.describe('turning the map', () => {
     expect(near(turned, normal)).toBeGreaterThan(40)
     expect(near(turned, normal)).toBeLessThan(90)
     await page.locator('#switch').click()
-    expect(await pointing(page, '#needle')).toBe(turned)
+    await expect.poll(() => pointing(page, '#needle')).toBe(turned)
 
     await page.getByRole('button', { name: 'Turn the map back to normal' }).click()
     await expect.poll(() => pointing(page, '#needle')).toBe(normal)
@@ -332,6 +344,60 @@ async function hold(page: Page, dx: number, dy: number) {
   await page.waitForTimeout(700)
   await page.mouse.up()
 }
+
+test.describe('runs and lifts', () => {
+  test.use({ permissions: ['geolocation'], geolocation: ON_RUN })
+
+  test('can be tapped to see what they are like', async ({ page, app }, testInfo) => {
+    await page.goto(app.url)
+    await mapReady(page)
+    await expect(page.locator('#here')).toBeVisible()
+    await page.waitForTimeout(800)
+    const { width, height } = page.viewportSize()!
+    const card = page.locator('#line')
+    await page.mouse.click(width / 2, height / 2)
+    await expect(card).toContainText('La Savonnette, red run')
+    await expect(card).toContainText('Steepest')
+    await expect(card).toContainText('You’re on it')
+    await page.waitForTimeout(800)
+    await page.screenshot({ path: testInfo.outputPath('run.png') })
+
+    // A finger on the chart marks the same spot on the map.
+    const chart = (await page.locator('#line-chart').boundingBox())!
+    await page.mouse.click(chart.x + chart.width / 2, chart.y + chart.height / 2)
+    await expect(page.locator('#line-read')).toContainText('steep')
+    await expect(page.locator('#piste-map .spot')).toBeVisible()
+
+    // The card follows from map to map, and from run to route and back.
+    await page.locator('#switch').click()
+    await expect(card).toBeVisible()
+    await page.locator('#line-go').click()
+    await expect(page.locator('#preview-title')).toContainText('To La Savonnette')
+    await expect(page.locator('.spot')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Close route' }).click()
+    await expect(card).toBeVisible()
+    await page.getByRole('button', { name: 'Close details' }).click()
+    await expect(card).toBeHidden()
+    await expect(page.locator('#here')).toBeVisible()
+  })
+
+  test('make way for a pin, and a double tap only zooms', async ({ page, app }) => {
+    await page.goto(app.url)
+    await mapReady(page)
+    await expect(page.locator('#here')).toBeVisible()
+    await page.waitForTimeout(800)
+    const { width, height } = page.viewportSize()!
+    await page.mouse.dblclick(width / 2, height / 2)
+    await page.waitForTimeout(600)
+    await expect(page.locator('#line')).toBeHidden()
+    await page.mouse.click(width / 2, height / 2)
+    await expect(page.locator('#line')).toBeVisible()
+    await page.waitForTimeout(800)
+    await hold(page, 0, -height / 3)
+    await expect(page.locator('#pin-card')).toBeVisible()
+    await expect(page.locator('#line')).toBeHidden()
+  })
+})
 
 test.describe('SOS', () => {
   test.use({ permissions: ['geolocation'], geolocation: ON_RUN })
@@ -583,7 +649,7 @@ test.describe('glove mode', () => {
 test.describe('3D', () => {
   test.use({ permissions: ['geolocation'], geolocation: ON_RUN })
 
-  test('leans the real map back, and leaves the others flat', async ({ page, app }, testInfo) => {
+  test('leans the app map and the real map back, but not the resort’s drawing', async ({ page, app }, testInfo) => {
     const heights: string[] = []
     page.on('request', (request) => {
       if (request.url().includes('/heights/')) heights.push(request.url())
@@ -593,10 +659,13 @@ test.describe('3D', () => {
     await page.goto(app.url)
     await mapReady(page)
     const button = page.getByRole('button', { name: '3D' })
-    await expect(button).toBeHidden()
-    await page.locator('#switch').click()
     expect(heights).toEqual([])
     await button.click()
+    await expect.poll(() => heights.length).toBeGreaterThan(0)
+    await page.waitForTimeout(1500)
+    await expect.poll(() => dotOffset(page, '#piste-map')).toBeLessThan(4)
+    await page.screenshot({ path: testInfo.outputPath('3d-app.png') })
+    await page.locator('#switch').click()
     await expect(button).toHaveAttribute('aria-pressed', 'true')
     await expect.poll(() => heights.length).toBeGreaterThan(0)
     await page.waitForTimeout(1500)
@@ -607,8 +676,10 @@ test.describe('3D', () => {
     await page.screenshot({ path: testInfo.outputPath('3d-topo.png') })
 
     await page.locator('#switch').click()
+    await page.locator('#base').click()
+    await expect(page.locator('#official-map')).toBeVisible()
     await expect(button).toBeHidden()
-    await expect.poll(() => dotOffset(page, '#piste-map')).toBeLessThan(3)
+    await expect.poll(() => dotOffset(page, '#official-map')).toBeLessThan(3)
     expect(problems).toEqual([])
   })
 })
@@ -874,8 +945,11 @@ test.describe('saving maps', () => {
     await reopened.locator('#switch').click()
     await reopened.getByRole('button', { name: 'Show Topo map' }).click()
     await reopened.getByRole('button', { name: '3D' }).click()
-    await reopened.waitForTimeout(1500)
-    expect(failed).toEqual([])
+    await reopened.waitForTimeout(2500)
+    await reopened.screenshot({ path: testInfo.outputPath('offline-3d.png') })
+    // Towards the horizon, the map may ask for more detail than was saved, and enlarges the broadest level instead.
+    const level = (url: string) => Number((/TILEMATRIX=(\d+)/.exec(url) ?? /\/(\d+)\/\d+\/\d+(\.pbf)?$/.exec(url))?.[1] ?? 0)
+    expect(failed.filter((url) => level(url) <= 8)).toEqual([])
   })
 
   test('says so when the connection drops, and can carry on', async ({ page, context, app }) => {

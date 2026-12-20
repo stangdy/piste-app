@@ -66,6 +66,20 @@
           <button id="pin-close" class="plain close" type="button" aria-label="Remove pin">✕</button>
         </div>
       </section>
+      <section id="line" class="card" aria-labelledby="line-title">
+        <p id="line-title" class="card-title" role="status"></p>
+        <div id="line-body">
+          <dl id="line-figures"></dl>
+          <div id="line-chart" role="slider" tabindex="0" aria-label="Height along the way" aria-valuemin="0"></div>
+          <p id="line-scale"><span id="line-start"></span><span id="line-read"></span><span id="line-end"></span></p>
+          <p id="line-way"></p>
+          <div class="actions">
+            <button id="line-go" type="button">Directions</button>
+            <button id="line-close" class="plain close" type="button" aria-label="Close details">✕</button>
+          </div>
+          <ul id="line-facts"></ul>
+        </div>
+      </section>
       <section id="preview" class="card" aria-label="Your route">
         <p id="preview-title" class="card-title" role="status"></p>
         <p id="preview-total"></p>

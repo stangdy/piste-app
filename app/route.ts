@@ -43,6 +43,8 @@ const instruction = (step: Step) =>
 export interface Trouble {
   text: string
   harder: Difficulty | null
+  /** There is no way at all, whatever they accept. */
+  route?: false
 }
 
 interface Trip {
@@ -102,14 +104,14 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
   /** The way there, or why there isn't one. */
   const find = (to: Destination, limit = hardest()): Route | Trouble => {
     const start = origin()
-    if (!start) return { text: 'You’re too far from the runs to plan a route.', harder: null }
+    if (!start) return { text: 'You’re too far from the runs to plan a route.', harder: null, route: false }
     const search = (allow: ReturnType<typeof upTo>) => findRoute(graph, startsFrom(graph, start, allow), to.goals, allow)
     const route = search(upTo(limit))
     if (route) return route
     const harder = LIMITS.slice(LIMITS.indexOf(limit) + 1).find((each) => search(upTo(each)))
     return harder
       ? { text: `You can’t get to ${to.name} without a ${COLOUR_NAMES[harder]} run.`, harder }
-      : { text: `There’s no way to ${to.name} from here.`, harder: null }
+      : { text: `There’s no way to ${to.name} from here.`, harder: null, route: false }
   }
 
   const drawSteps = (steps: Step[]) => {

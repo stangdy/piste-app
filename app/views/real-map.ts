@@ -1,13 +1,11 @@
-import type { LayerSpecification, RasterDEMSourceSpecification, StyleSpecification } from 'maplibre-gl'
+import type { LayerSpecification, StyleSpecification } from 'maplibre-gl'
 import type { BaseMap, ResortPack } from '../../core/resort.ts'
 import planIgn from '../../styles/plan-ign.json'
 import { ACCURACY_LAYER, directions, pathLayers, byZoom, ROUTE_NAMES, routeLayers, stepBack, FONT, LIFT_COLOUR, resortSources, RUN_COLOUR } from './layers.ts'
 import type { Heights } from '../resorts.ts'
+import { heightSource, SKY, tiltable } from './heights.ts'
 import { createScaleView, type MapView, type Pose } from './map-view.ts'
 
-/** Stands for the height tiles until the map asks for one, as each has its own address. */
-const HEIGHTS = 'https://heights.invalid/'
-const SKY = '#dcebf7'
 const SHADE = 'shade'
 
 const STYLES: Record<string, unknown> = { 'plan-ign': planIgn }
@@ -25,18 +23,15 @@ function layersOf(base: BaseMap): LayerSpecification[] {
 const baseLayers = (base: BaseMap): string[] => layersOf(base).map((layer) => layer.id)
 
 /** Satellite or topo, with runs and lifts drawn on top. */
-function realStyle(pack: ResortPack, levels: number[]): StyleSpecification {
+function realStyle(pack: ResortPack, heightTiles: Heights): StyleSpecification {
   const round = { 'line-cap': 'round', 'line-join': 'round' } as const
   const background = pack.baseMaps.flatMap((base, i) =>
     layersOf(base).map((layer) => ({ ...layer, layout: { ...layer.layout, visibility: i === 0 ? 'visible' : 'none' } }) as LayerSpecification),
   )
-  const heights: RasterDEMSourceSpecification = {
-    type: 'raster-dem', encoding: 'terrarium', tileSize: 256, tiles: [`${HEIGHTS}{z}/{x}/{y}`],
-    minzoom: Math.min(...levels), maxzoom: Math.max(...levels),
-  }
+  const heights = heightSource(heightTiles)
   return {
     version: 8,
-    sky: { 'sky-color': '#5b9bd8', 'horizon-color': SKY, 'fog-color': SKY, 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.5, 'fog-ground-blend': 0.85 },
+    sky: SKY,
     sources: {
       heights,
       // The map library wants shading to have its own copy.
@@ -97,11 +92,7 @@ export interface RealMap extends MapView {
 }
 
 export function createRealMap(container: HTMLElement, pack: ResortPack, up: number, heights: Heights): RealMap {
-  const levels = [...heights.keys()].map((key) => Number(key.split('/')[0]))
-  const view = createScaleView(container, pack, up, realStyle(pack, levels), {
-    heights: 'heights',
-    address: (url) => (url.startsWith(HEIGHTS) ? (heights.get(url.slice(HEIGHTS.length)) ?? url) : url),
-  })
+  const view = createScaleView(container, pack, up, realStyle(pack, heights), tiltable(heights))
   let base = 0
   let tilted = false
   // A satellite picture has real shadows already, and a flat map needs none.

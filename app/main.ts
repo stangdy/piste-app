@@ -7,6 +7,7 @@ import { setUpGlove } from './glove.ts'
 import { setUpHeading } from './heading.ts'
 import { setUpHere } from './here.ts'
 import { createOfficialStore } from './official.ts'
+import { setUpLines } from './lines.ts'
 import { setUpOffline } from './offline.ts'
 import { setUpPicker } from './picker.ts'
 import { setUpPins } from './pins.ts'
@@ -42,7 +43,7 @@ byId('credits').textContent = [...pack.attribution, ...pack.baseMaps.map((base) 
 
 // Every map has the same direction at the top as the resort's drawing, or switching would turn people round.
 const up = pack.official ? normalise(-createDrawnMap(pack.official.traces).north) : 0
-const pisteMap = createPisteMap(byId('piste-map'), pack, up, terrainUrl)
+const pisteMap = createPisteMap(byId('piste-map'), pack, up, terrainUrl, heights)
 const realMap = createRealMap(byId('real-map'), pack, up, heights)
 const views = createSwitcher(pisteMap, realMap, pack.bbox, () => position.onUserMove())
 const heading = setUpHeading(platform, (degrees) => views.showHeading(degrees))
@@ -51,6 +52,7 @@ const say = (text: string) => notice(text, true)
 const route = setUpRoute({ platform, pack, views, here, heading, follow: () => position.follow(), pretend: (fix) => position.pretend(fix), say })
 const pins = await setUpPins({ platform, pack, views, here, route, release: () => position.onUserMove(), say })
 setUpPicker(pack, route, pins)
+const lines = setUpLines({ pack, views, here, route })
 const position = setUpPosition(
   platform,
   pack,
@@ -60,6 +62,7 @@ const position = setUpPosition(
     here.onFix(atResort ? fix : null)
     route.onFix(atResort ? fix : null)
     pins.onFix(atResort ? fix : null)
+    lines.onFix()
   },
   // The facing beam is an extra, so a refusal needs no message.
   () => void heading.ask(),
@@ -87,12 +90,14 @@ function label() {
   byId('base').textContent = other
   byId('base').setAttribute('aria-label', onPisteSide ? `Show ${other.toLowerCase()}` : `Show ${other} map`)
 
-  byId('tilt').hidden = onPisteSide
+  // The resort's drawing already shows the mountain's shape.
+  byId('tilt').hidden = views.main === official
 
   const credits = onPisteSide ? pack.attribution : [pack.attribution[0], pack.baseMaps[base]!.attribution]
   byId('map-credit').textContent = piste === official && onPisteSide ? pack.official!.credit : credits.join(' · ')
   // Each map draws the route in its own place.
   route.fit()
+  lines.fit()
 }
 
 /** Shows a message until the next one, or only for a few seconds. */
@@ -153,6 +158,8 @@ byId('tilt').addEventListener('click', () => {
   const on = byId('tilt').getAttribute('aria-pressed') !== 'true'
   byId('tilt').setAttribute('aria-pressed', String(on))
   views.tilt(on)
+  route.fit()
+  lines.fit()
 })
 label()
 

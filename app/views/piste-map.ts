@@ -1,5 +1,7 @@
 import type { ResortPack } from '../../core/resort.ts'
 import { ACCURACY_LAYER, directions, pathLayers, byZoom, ROUTE_NAMES, routeLayers, stepBack, FONT, LIFT_COLOUR, resortSources, RUN_COLOUR } from './layers.ts'
+import type { Heights } from '../resorts.ts'
+import { heightSource, SKY, tiltable } from './heights.ts'
 import { createScaleView, type MapView } from './map-view.ts'
 
 const BLACK = '#111'
@@ -7,12 +9,14 @@ const BLACK = '#111'
 const TOILETS = '#0f766e'
 
 /** The app's own piste map: shaded mountain, bold runs, lifts and places. All of it works offline. */
-export function createPisteMap(container: HTMLElement, pack: ResortPack, up: number, terrainUrl: string): MapView {
+export function createPisteMap(container: HTMLElement, pack: ResortPack, up: number, terrainUrl: string, heights: Heights): MapView {
   const [south, west, north, east] = pack.terrain
   const round = { 'line-cap': 'round', 'line-join': 'round' } as const
   return createScaleView(container, pack, up, {
     version: 8,
+    sky: SKY,
     sources: {
+      heights: heightSource(heights),
       terrain: {
         type: 'image',
         url: terrainUrl,
@@ -72,5 +76,5 @@ export function createPisteMap(container: HTMLElement, pack: ResortPack, up: num
       },
       ROUTE_NAMES(13, 19),
     ]),
-  })
+  }, tiltable(heights))
 }

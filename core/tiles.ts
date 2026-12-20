@@ -22,6 +22,19 @@ export function tilesCovering([south, west, north, east]: Box, minZoom: number, 
   return tiles
 }
 
+/** The box these tiles cover between them, a hair inside their edges so that it touches no others. */
+export function coveredBy(tiles: readonly Tile[]): Box {
+  const HAIR = 1e-6
+  const lon = (x: number, z: number) => (x / 2 ** z) * 360 - 180
+  const lat = (y: number, z: number) => Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / 2 ** z))) / RAD
+  return [
+    Math.min(...tiles.map(({ z, y }) => lat(y + 1, z))) + HAIR,
+    Math.min(...tiles.map(({ z, x }) => lon(x, z))) + HAIR,
+    Math.max(...tiles.map(({ z, y }) => lat(y, z))) - HAIR,
+    Math.max(...tiles.map(({ z, x }) => lon(x + 1, z))) - HAIR,
+  ]
+}
+
 /** Fills in an address with {z}, {x} and {y}, exactly as the map does. */
 export const tileUrl = (template: string, { z, x, y }: Tile): string =>
   template.replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y))

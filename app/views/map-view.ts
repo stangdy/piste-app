@@ -57,6 +57,10 @@ export interface MapView {
   showPin(at: LatLon | null): void
   /** Calls back when someone presses and holds the map, or drags the pin somewhere. */
   onPoint(listener: (place: Pointed) => void): void
+  /** Calls back when someone taps the map once. */
+  onTap(listener: (place: Pointed) => void): void
+  /** Marks a spot on a run, or takes the mark away. */
+  showSpot(at: LatLon | null): void
   /** The place in the middle of the view. */
   middle(): Pointed
   /** Highlights a run or a lift. An empty list clears it. */
@@ -72,9 +76,11 @@ export interface MapView {
 }
 
 const MAX_ZOOM = 19
-/** Any steeper, and on the way down the slope behind hides the skier. Degrees. */
-const TILT = 50
-const MOST_TILT = 60
+/** Low enough to see the peaks against the sky. Two fingers can go lower still. Degrees. */
+const TILT = 66
+const MOST_TILT = 80
+/** On the way somewhere, any lower and the slope behind would hide the skier. */
+const TILT_ON_THE_WAY = 52
 /** How far down the screen the centre moves when low: half of this share of the height. */
 const LOW = 0.32
 /** Press and hold: this long, without moving further than this. Milliseconds and pixels. */
@@ -82,6 +88,8 @@ const HOLD = 500
 const STILL = 10
 /** Milliseconds. */
 const LATE = 50
+/** A second tap this soon is a double tap, which zooms. Milliseconds. */
+const DOUBLE = 250
 /** How far a fingertip can miss by. Pixels. */
 const FINGER = 22
 const EARTH = 40_075_017
@@ -278,6 +286,25 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
   for (const along of ['mousemove', 'touchmove'] as const) container.addEventListener(along, slide, early)
   for (const end of ['mouseup', 'touchend', 'touchcancel', 'zoomstart', 'rotatestart'] as const) map.on(end, letGo)
 
+  const spotElement = document.createElement('div')
+  spotElement.className = 'spot'
+  const spot = new Marker({ element: spotElement, opacityWhenCovered: '1' })
+  let spotted = false
+
+  let tap = (_place: Pointed) => {}
+  let tapping: ReturnType<typeof setTimeout> | undefined
+  map.on('click', ({ lngLat: { lat, lng } }) => {
+    if (tapping) {
+      clearTimeout(tapping)
+      tapping = undefined
+      return
+    }
+    tapping = setTimeout(() => {
+      tapping = undefined
+      tap(pointedAt({ lat, lon: lng }))
+    }, DOUBLE)
+  })
+
   let faded = false
   let named = true
   const hidden = new Set(style.layers.filter((layer) => layer.layout?.visibility === 'none').map((layer) => layer.id))
@@ -346,9 +373,9 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
     pose(next, over = 0) {
       const tilting = next.tilted && heights !== undefined
       if (tilting === tilted && next.low === low) return
+      if (tilting !== tilted || next.low !== low) pitch = !tilting ? 0 : next.low ? TILT_ON_THE_WAY : TILT
       if (tilting !== tilted) {
         tilted = tilting
-        pitch = tilted ? TILT : 0
         if (tilted) map.touchPitch.enable()
         else map.touchPitch.disable()
         void loaded.then(() => map.setTerrain(tilted ? { source: heights! } : null))
@@ -385,6 +412,14 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
       pinned = at !== null
     },
     onPoint: (listener) => void (point = listener),
+    onTap: (listener) => void (tap = listener),
+    showSpot(at) {
+      const [drawn] = at ? projection.line([at]) : []
+      if (drawn) spot.setLngLat(position(drawn))
+      if (drawn && !spotted) spot.addTo(map)
+      if (!drawn) spot.remove()
+      spotted = drawn !== undefined
+    },
     middle() {
       const { lat, lng } = map.getCenter()
       return pointedAt({ lat, lon: lng })
