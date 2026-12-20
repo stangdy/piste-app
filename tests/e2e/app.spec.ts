@@ -317,8 +317,8 @@ test.describe('pins', () => {
     const { width, height } = page.viewportSize()!
     await page.mouse.move(width / 2, height / 2)
     await page.mouse.down()
-    for (let i = 1; i <= 8; i++) {
-      await page.mouse.move(width / 2 - 8 * i, height / 2)
+    for (let i = 1; i <= 6; i++) {
+      await page.mouse.move(width / 2 - 15 * i, height / 2)
       await page.waitForTimeout(100)
     }
     await page.mouse.up()

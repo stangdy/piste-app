@@ -76,6 +76,8 @@ const LOW = 0.32
 /** Press and hold: this long, without moving further than this. Milliseconds and pixels. */
 const HOLD = 500
 const STILL = 10
+/** Milliseconds. */
+const LATE = 50
 /** How far a fingertip can miss by. Pixels. */
 const FINGER = 22
 const EARTH = 40_075_017
@@ -239,7 +241,9 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
     if ('button' in event.originalEvent && event.originalEvent.button !== 0) return
     if (pinElement.contains(event.originalEvent.target as Node)) return
     const { lat, lng } = event.lngLat
-    holding = setTimeout(() => point(pointedAt({ lat, lon: lng })), HOLD)
+    const drop = () => point(pointedAt({ lat, lon: lng }))
+    // A busy phone can be late to hear that the finger moved, so give it one more moment.
+    holding = setTimeout(() => (holding = setTimeout(drop, LATE)), HOLD)
   }
   // Straight from the page, as the map library says nothing of the finger once a drag has begun.
   const finger = (event: MouseEvent | TouchEvent) => {
