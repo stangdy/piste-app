@@ -1,9 +1,9 @@
-import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { extname, join } from 'node:path'
 import { test as base, type BrowserContext } from '@playwright/test'
+import { fingerprint } from '../../core/fingerprint.ts'
 import { encodePng } from '../../pipeline/png.ts'
 
 const BASE = '/piste-app/'
@@ -63,37 +63,44 @@ const TILE = Buffer.from(
   'base64',
 )
 
-/** Stands in for the resort's drawing, which must never be in git: a plain grid. */
-function grid(width: number, height: number): Buffer {
+/** Stands in for the resort's drawing, which must never be in git: a patchwork of greys. */
+function patchwork(width: number, height: number, seed: number) {
   const pixels = new Uint8Array(width * height * 4).fill(255)
   for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) if (x % 100 < 3 || y % 100 < 3) pixels.set([90, 120, 160], (y * width + x) * 4)
+    for (let x = 0; x < width; x++) {
+      const patch = Math.floor((x / width) * 8) * 5 + Math.floor((y / height) * 6) * 3 + seed
+      pixels.fill(90 + (patch % 11) * 14, (y * width + x) * 4, (y * width + x) * 4 + 3)
+    }
   }
-  return Buffer.from(encodePng(width, height, pixels))
+  return { file: encodePng(width, height, pixels), look: fingerprint(pixels, width, height) }
 }
-const DRAWING = grid(1600, 1239)
+const { file: DRAWING, look: DRAWING_LOOK } = patchwork(1600, 1239, 0)
+const { file: SMALL_DRAWING } = patchwork(800, 619, 0)
+const { file: OTHER_DRAWING } = patchwork(1600, 1239, 4)
 
 export interface ResortImage {
   available: boolean
-  /** Serve a different file, as when the resort publishes a new map. */
+  /** Serve a different drawing, as when the resort publishes a new map. */
   changed: boolean
+  /** Serve a smaller copy, as the resort's server does for phones. */
+  small: boolean
   asked: number
 }
 
 /** Answers for the resort's server, with the stand-in drawing. */
 export async function standInForResort(context: BrowserContext): Promise<ResortImage> {
-  const image: ResortImage = { available: true, changed: false, asked: 0 }
+  const image: ResortImage = { available: true, changed: false, small: false, asked: 0 }
   await context.route(/\/pack-[^/]+\.json$/, async (route) => {
     const file = new URL(route.request().url()).pathname.slice(BASE.length)
     const pack = JSON.parse(await readFile(join('dist-e2e', file), 'utf8'))
     pack.official.url = 'https://resort.test/map.png'
-    pack.official.sha256 = createHash('sha256').update(DRAWING).digest('hex')
+    pack.official.fingerprint = DRAWING_LOOK
     await route.fulfill({ json: pack })
   })
   await context.route('https://resort.test/**', (route) => {
     image.asked++
     if (!image.available) return route.abort()
-    const body = image.changed ? TILE : DRAWING
+    const body = image.changed ? OTHER_DRAWING : image.small ? SMALL_DRAWING : DRAWING
     return route.fulfill({ contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body })
   })
   return image

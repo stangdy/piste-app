@@ -17,6 +17,7 @@
     "icons": "node scripts/make-icons.mjs",
     "fetch": "node pipeline/fetch.ts",
     "pack": "node pipeline/build.ts",
+    "fingerprint": "node scripts/fingerprint.mjs",
     "terrain": "node pipeline/terrain.ts"
   },
   "devDependencies": {

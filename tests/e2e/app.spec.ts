@@ -65,6 +65,23 @@ test('shows the map without errors or overflow', async ({ page, app }, testInfo)
   expect(problems).toEqual([])
 })
 
+test('fills the screen around an iPhone’s clock and camera', async ({ page, context, app, browserName }, testInfo) => {
+  test.skip(browserName !== 'chromium', 'Only Chromium can pretend to have a notch')
+  const devtools = await context.newCDPSession(page)
+  await devtools.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 59, bottom: 34 } })
+  await page.goto(app.url)
+  await mapReady(page)
+  const screen = page.viewportSize()!
+  expect(await page.locator('#piste-map').boundingBox()).toEqual({ x: 0, y: 0, ...screen })
+  expect((await page.locator('#top-shade').boundingBox())!.height).toBeGreaterThanOrEqual(59)
+  for (const id of ['#inset', '#open-about']) {
+    expect((await page.locator(id).boundingBox())!.y).toBeGreaterThanOrEqual(59)
+  }
+  const row = (await page.locator('#switch').boundingBox())!
+  expect(row.y + row.height).toBeLessThanOrEqual(screen.height - 34)
+  await page.screenshot({ path: testInfo.outputPath('notch.png') })
+})
+
 test('switches between satellite and topo', async ({ page, app, tiles }) => {
   await page.goto(app.url)
   await mapReady(page)
@@ -218,6 +235,14 @@ test.describe('official map', () => {
     await rm(profile, { recursive: true, force: true })
   })
 
+  test('accepts the smaller copy that phones are sent', async ({ page, app, resortImage }) => {
+    resortImage.small = true
+    await page.goto(app.url)
+    await mapReady(page)
+    await base(page).click()
+    await expect(base(page)).toHaveText('App map')
+  })
+
   test('explains when it can’t be fetched or has changed', async ({ page, app, resortImage }) => {
     await page.goto(app.url)
     await mapReady(page)
@@ -229,7 +254,7 @@ test.describe('official map', () => {
     resortImage.available = true
     resortImage.changed = true
     await base(page).click()
-    await expect(page.locator('#notice')).toHaveText(/new piste map/)
+    await expect(page.locator('#notice')).toHaveText(/changed its piste map/)
     await expect(page.locator('#piste-map')).toBeVisible()
   })
 })
