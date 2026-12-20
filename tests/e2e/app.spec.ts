@@ -327,6 +327,22 @@ test.describe('routes', () => {
     await expect(page.locator('#banner')).toContainText('Ride Grand Plan')
     await page.waitForTimeout(4000)
     await page.screenshot({ path: testInfo.outputPath('demo.png') })
+
+    // The map can still be moved by hand, and brought back.
+    const { width, height } = page.viewportSize()!
+    await page.mouse.move(width / 2, height / 2)
+    await page.mouse.down()
+    await page.mouse.move(width / 2 - 90, height / 2 + 60, { steps: 6 })
+    await page.mouse.up()
+    await page.getByRole('button', { name: 'Re-centre' }).click()
+    await expect(page.getByRole('button', { name: 'Re-centre' })).toBeHidden()
+
+    const speed = page.getByRole('slider', { name: 'Speed' })
+    await expect(page.locator('#demo-pace')).toHaveText('1×')
+    await speed.fill('-2')
+    await expect(page.locator('#demo-pace')).toHaveText('0.25×')
+    await speed.fill('2')
+    await expect(page.locator('#demo-pace')).toHaveText('4×')
     await expect(page.locator('#banner')).toContainText('You’ve arrived at Les Brevettes', { timeout: 90_000 })
     // The pretend position goes, and the real one is back.
     await page.getByRole('button', { name: 'Done' }).click()
@@ -349,6 +365,8 @@ test.describe('runs and lifts', () => {
   test.use({ permissions: ['geolocation'], geolocation: ON_RUN })
 
   test('can be tapped to see what they are like', async ({ page, app }, testInfo) => {
+    // Without a graphics chip, a busy machine can take seconds over each frame in 3D.
+    test.setTimeout(150_000)
     await page.goto(app.url)
     await mapReady(page)
     await expect(page.locator('#here')).toBeVisible()
@@ -368,7 +386,7 @@ test.describe('runs and lifts', () => {
     await expect.poll(async () => {
       const [dot, top] = [await page.locator('#piste-map .position-dot').boundingBox(), (await card.boundingBox())!.y]
       return dot !== null && dot.y > 0 && dot.y + dot.height < top
-    }, { timeout: 15_000 }).toBe(true)
+    }, { timeout: 60_000 }).toBe(true)
     await page.screenshot({ path: testInfo.outputPath('run-3d.png') })
 
     // A finger on the chart marks the same spot on the map.
@@ -388,6 +406,68 @@ test.describe('runs and lifts', () => {
     await page.getByRole('button', { name: 'Close details' }).click()
     await expect(card).toBeHidden()
     await expect(page.locator('#here')).toBeVisible()
+  })
+
+  test('give the map back as it was when closed', async ({ page, app }) => {
+    await page.goto(app.url)
+    await mapReady(page)
+    const { width, height } = page.viewportSize()!
+    const locate = page.getByRole('button', { name: 'Follow my position' })
+    const dot = async () => (await page.locator('#piste-map .position-dot').boundingBox())!
+    const card = page.locator('#line')
+    await expect(page.locator('#here')).toBeVisible()
+    await page.waitForTimeout(800)
+
+    await page.mouse.click(width / 2, height / 2)
+    await expect(card).toBeVisible()
+    await expect(locate).toHaveAttribute('aria-pressed', 'false')
+    await page.waitForTimeout(800)
+    await page.getByRole('button', { name: 'Close details' }).click()
+    await expect(locate).toHaveAttribute('aria-pressed', 'true')
+    await expect.poll(() => dotOffset(page, '#piste-map')).toBeLessThan(3)
+
+    // Off to one side, the dot is only in the same place if the zoom is the same too.
+    await page.mouse.move(width / 2, height / 2)
+    await page.mouse.down()
+    await page.mouse.move(width / 2 - 70, height / 2 + 90, { steps: 8 })
+    await page.mouse.up()
+    await page.waitForTimeout(1500)
+    const before = await dot()
+    await page.mouse.click(before.x + before.width / 2, before.y + before.height / 2)
+    await expect(card).toBeVisible()
+    await page.waitForTimeout(800)
+    const framed = await dot()
+    expect(Math.hypot(framed.x - before.x, framed.y - before.y)).toBeGreaterThan(10)
+    await page.getByRole('button', { name: 'Close details' }).click()
+    await expect.poll(async () => {
+      const now = await dot()
+      return Math.hypot(now.x - before.x, now.y - before.y)
+    }).toBeLessThan(2)
+  })
+
+  test.describe('on a slow phone', () => {
+    test.use({ serviceWorkers: 'block' })
+
+    test('stay in view in 3D, however late the mountain’s shape arrives', async ({ page, app }) => {
+      await page.route('**/heights/**', async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 7500))
+        await route.continue().catch(() => {})
+      })
+      await page.goto(app.url)
+      await mapReady(page)
+      await expect(page.locator('#here')).toBeVisible()
+      await page.waitForTimeout(800)
+      const { width, height } = page.viewportSize()!
+      await page.mouse.click(width / 2, height / 2)
+      await expect(page.locator('#line')).toContainText('La Savonnette, red run')
+      await page.getByRole('button', { name: '3D' }).click()
+      // Long enough for every level of detail to have come, one after another.
+      await page.waitForTimeout(20_000)
+      await expect.poll(async () => {
+        const [dot, card] = [await page.locator('#piste-map .position-dot').boundingBox(), await page.locator('#line').boundingBox()]
+        return dot !== null && dot.y > card!.y * 0.3 && dot.y + dot.height < card!.y
+      }, { timeout: 30_000 }).toBe(true)
+    })
   })
 
   test('are not opened by a long press, even while the map follows the skier', async ({ page, context, app }) => {
@@ -695,6 +775,8 @@ test.describe('3D', () => {
   test.use({ permissions: ['geolocation'], geolocation: ON_RUN })
 
   test('leans the app map and the real map back, but not the resort’s drawing', async ({ page, app }, testInfo) => {
+    // Drawing three maps in 3D without a graphics chip takes most of a minute and a half.
+    test.setTimeout(240_000)
     const heights: string[] = []
     page.on('request', (request) => {
       if (request.url().includes('/heights/')) heights.push(request.url())

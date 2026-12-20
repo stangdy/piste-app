@@ -13,11 +13,13 @@ const TURNING = 2
 export interface Moment {
   at: LatLon
   course: number
+  /** Metres covered. */
+  along: number
   done: boolean
 }
 
-/** A pretend trip along a route, much faster than the real thing. Call with the seconds since the last call. */
-export function createRide(path: readonly LatLon[]): (seconds: number) => Moment {
+/** A pretend trip along a route, much faster than the real thing. Call with the seconds since the last call, and how many times the usual speed to go. */
+export function createRide(path: readonly LatLon[]): (seconds: number, pace?: number) => Moment {
   const length = pathLength(path)
   const speed = Math.max(SLOWEST, length / LONGEST)
   const at = (along: number) => stretch(path, Math.max(0, along - 1), Math.min(length, Math.max(1, along))).at(-1)!
@@ -27,9 +29,10 @@ export function createRide(path: readonly LatLon[]): (seconds: number) => Moment
   }
   let along = 0
   let course = ahead(0)
-  return (seconds) => {
+  return (real, pace = 1) => {
+    const seconds = real * pace
     along = Math.min(length, along + speed * seconds)
     course = turnTowards(course, ahead(along), Math.min(1, seconds * TURNING))
-    return { at: along === 0 ? path[0]! : at(along), course, done: along >= length }
+    return { at: along === 0 ? path[0]! : at(along), course, along, done: along >= length }
   }
 }

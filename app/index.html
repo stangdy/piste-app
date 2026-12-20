@@ -22,7 +22,10 @@
         <span id="banner-next"></span>
         <span id="banner-hint" hidden>Shows all steps</span>
       </button>
-      <p id="demo-badge" class="note">Demo, sped up: not your real position</p>
+      <div id="demo-badge" class="note">
+        <p>Demo: not your real position</p>
+        <label>Speed <input id="demo-speed" type="range" min="-2" max="2" step="0.5" value="0" /><output id="demo-pace"></output></label>
+      </div>
       <p id="offline-badge" class="note" hidden>Offline</p>
       <p id="message" class="note" role="status" hidden></p>
     </div>

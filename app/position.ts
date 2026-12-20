@@ -90,12 +90,17 @@ export function setUpPosition(platform: Platform, pack: ResortPack, views: Switc
     /** Shows a made-up position instead of the real one, until called with null. */
     pretend(next: Fix | null) {
       pretending = next !== null
+      if (!next) views.settle()
       if (next) return show(next)
       fix = null
       setFollowing(false)
       if (real) return show(real)
       views.showPosition(null)
       onPosition(null, false)
+    },
+    /** Moves the made-up position a little, for this frame only. Nothing but the map hears of it. */
+    glide(next: Fix, seconds: number) {
+      if (pretending) views.glide(next, seconds)
     },
     onUserMove: () => setFollowing(false),
     /** Centres the map on the user, if they are at the resort. */

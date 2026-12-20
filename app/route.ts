@@ -25,8 +25,11 @@ const RIGHT_HERE = 50
 const SOON = 150
 /** How far ahead to look for the way the route goes. Metres. */
 const AHEAD = 60
-/** How often the demo moves on. Milliseconds. */
+/** The demo moves with every frame, but the instructions keep up at this pace, or after this far. Milliseconds and metres. */
 const DEMO_STEP = 250
+const DEMO_STRIDE = 30
+/** After a pause, the demo carries on instead of catching up. Seconds. */
+const LONGEST_FRAME = 0.1
 const LIMITS: Difficulty[] = ['novice', 'easy', 'intermediate', 'advanced']
 
 const minutes = (seconds: number) => `${Math.max(1, Math.round(seconds / 60))}\u00a0min`
@@ -78,18 +81,20 @@ interface Surroundings {
   follow: () => void
   /** Shows a made-up position, until called with null. */
   pretend: (fix: Fix | null) => void
+  glide: (fix: Fix, seconds: number) => void
   say: (text: string) => void
 }
 
 /** Finds the way to a lift, run, place or pin, shows it, and guides the skier there. Works with no signal. */
-export function setUpRoute({ platform, pack, views, here, heading, follow, pretend, say }: Surroundings) {
+export function setUpRoute({ platform, pack, views, here, heading, follow, pretend, glide, say }: Surroundings) {
   const { graph } = pack
   const places = destinations(pack)
   const details = byId('steps') as HTMLDialogElement
   let fix: Fix | null = null
   let trip: Trip | null = null
   let letSleep: Stop | null = null
-  let demo: ReturnType<typeof setInterval> | null = null
+  /** The next frame of a demo, if one is playing. */
+  let demo: number | null = null
 
   /** Where to start from: their run or lift, the nearest run, or the bottom of the resort if they are away. */
   const origin = (): Spot | null => {
@@ -222,7 +227,7 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     setMode('browse')
     draw()
     if (wasDemo) {
-      clearInterval(demo!)
+      cancelAnimationFrame(demo!)
       demo = null
       document.body.classList.remove('demo')
       pretend(null)
@@ -236,17 +241,39 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     views.face()
   }
 
+  const slider = byId('demo-speed') as HTMLInputElement
+  /** Each step of the slider multiplies, so that slow and fast are equally easy to set. */
+  const pace = () => 2 ** Number(slider.value)
+  const showPace = () => {
+    const text = `${Number(pace().toFixed(pace() < 1 ? 2 : 1))}×`
+    byId('demo-pace').textContent = text
+    slider.setAttribute('aria-valuetext', `${text} speed`)
+  }
+  slider.addEventListener('input', showPace)
+  showPace()
+
   /** Plays a trip along the route, for trying things out away from the resort. */
   const startDemo = (route: Route) => {
     const ride = createRide(route.path)
-    const move = (seconds: number) => {
-      const { at, course, done } = ride(seconds)
-      if (done) clearInterval(demo!)
-      pretend({ ...at, accuracy: 5, altitude: null, course, speed: 10, time: Date.now() })
+    let last: number | null = null
+    let told = { time: 0, along: 0 }
+    const frame = (time: number) => {
+      const seconds = last === null ? 0 : Math.min(LONGEST_FRAME, (time - last) / 1000)
+      last = time
+      const { at, course, along, done } = ride(seconds, pace())
+      const fix = { ...at, accuracy: 5, altitude: null, course, speed: 10, time: Date.now() }
+      // Carries on at the end too, for the map to catch up, and to follow the button that centres it.
+      demo = requestAnimationFrame(frame)
+      glide(fix, seconds)
+      if (trip?.arrived) return
+      if (!done && time - told.time < DEMO_STEP && along - told.along < DEMO_STRIDE) return
+      told = { time, along }
+      pretend(fix)
     }
     document.body.classList.add('demo')
-    demo = setInterval(() => document.hidden || move(DEMO_STEP / 1000), DEMO_STEP)
-    move(0)
+    demo = requestAnimationFrame(frame)
+    const { at, course } = ride(0)
+    pretend({ ...at, accuracy: 5, altitude: null, course, speed: 10, time: Date.now() })
   }
 
   const start = () => {

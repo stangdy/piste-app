@@ -2,7 +2,7 @@ import { Map, Marker, setWorkerUrl, type GeoJSONSource, type MapMouseEvent, type
 import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { circle } from '../../core/geo.ts'
-import { normalise, turnBetween } from '../../core/heading.ts'
+import { normalise, turnBetween, turnTowards } from '../../core/heading.ts'
 import type { Box, ResortPack } from '../../core/resort.ts'
 import type { Piece } from '../../core/route.ts'
 import type { Fix, LatLon } from '../../core/types.ts'
@@ -40,6 +40,10 @@ export interface MapView {
   camera(): Camera
   /** Moves there over this many milliseconds. */
   look(camera: Camera, over?: number): void
+  /** Moves part of the way there, at once. Called with every frame, this follows something smoothly. */
+  approach(camera: Camera, share: number): void
+  /** Moves the dot and its beam only, which is quick enough to do with every frame. */
+  moveDot(fix: Fix): void
   /** Turns on the spot. */
   turn(bearing: Camera['bearing'], over?: number): void
   /** Where north is on screen now, in degrees clockwise from up. */
@@ -90,11 +94,13 @@ const STILL = 10
 const LATE = 50
 /** A second tap this soon is a double tap, which zooms. Milliseconds. */
 const DOUBLE = 250
-/** How long the ground's shape can take to arrive, and move what is on it. Milliseconds. */
-const SETTLING = 6000
+/** How long to keep checking once everything has arrived. Milliseconds. */
+const SETTLING = 3000
 /** How far a fingertip can miss by. Pixels. */
 const FINGER = 22
 const EARTH = 40_075_017
+/** How long after a turn of the wheel more may follow. Milliseconds. */
+const WHEELING = 200
 /** Let go within this many degrees of the normal way up, and the map straightens itself. */
 const NEARLY_UPRIGHT = 7
 const MARGIN = 0.1
@@ -223,9 +229,12 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
    */
   const centreLeaning = (points: [number, number][], middle: number) => {
     const mine = moves
-    const until = Date.now() + SETTLING
+    let until = Date.now() + SETTLING
     const check = () => {
-      if (mine !== moves || !tilted || Date.now() > until) return
+      if (mine !== moves || !tilted) return
+      // A slow phone or signal can take longer, so it carries on for as long as something is on its way.
+      if (!map.loaded()) until = Date.now() + SETTLING
+      if (Date.now() > until) return
       const spots = points.map((each) => map.project(each))
       const [xs, ys] = [spots.map(({ x }) => x), spots.map(({ y }) => y)]
       const [x, y] = [(Math.min(...xs) + Math.max(...xs)) / 2 - container.clientWidth / 2, (Math.min(...ys) + Math.max(...ys)) / 2 - middle]
@@ -235,6 +244,15 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
     }
     map.once('moveend', check)
   }
+
+  /** Moving the map from here would end a gesture before it began. */
+  let touched = false
+  let wheeled = 0
+  for (const start of ['mousedown', 'touchstart'] as const) container.addEventListener(start, () => void (touched = true), { capture: true, passive: true })
+  for (const end of ['mouseup', 'touchend', 'touchcancel'] as const) {
+    addEventListener(end, (event) => void (touched = 'touches' in event && event.touches.length > 0), { capture: true, passive: true })
+  }
+  container.addEventListener('wheel', () => void (wheeled = Date.now()), { capture: true, passive: true })
 
   const you = document.createElement('div')
   you.className = 'you'
@@ -247,7 +265,7 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
   you.append(beam, dot)
   // Aligned with the map, so that the beam keeps pointing the right way when the map turns.
   // Always in full view: a ridge in front is no reason to lose sight of them.
-  const marker = new Marker({ element: you, rotationAlignment: 'map', opacityWhenCovered: '1' })
+  const marker = new Marker({ element: you, rotationAlignment: 'map', opacityWhenCovered: '1', subpixelPositioning: true })
   let placed = false
   let latest: Fix | null = null
   let heading: number | null = null
@@ -377,6 +395,27 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
       const target = { center: position(centre), zoom: Math.min(zoom, maxZoom), bearing: turnFor(camera.bearing), pitch }
       if (over) map.easeTo({ ...target, duration: over, easing: steady })
       else map.jumpTo(target)
+    },
+    approach(camera, share) {
+      if (touched || Date.now() - wheeled < WHEELING) return
+      moves++
+      const { centre, zoom } = projection.toView(camera)
+      const now = map.getCenter()
+      const part = (from: number, to: number) => from + (to - from) * share
+      map.jumpTo({
+        center: [part(now.lng, centre.lon), part(now.lat, centre.lat)],
+        zoom: part(map.getZoom(), Math.min(zoom, maxZoom)),
+        bearing: turnTowards(normalise(map.getBearing()), normalise(turnFor(camera.bearing)), share),
+        pitch: part(map.getPitch(), pitch),
+        padding: { ...space(), top: part(map.getPadding().top ?? 0, space().top) },
+      })
+    },
+    moveDot(fix) {
+      latest = fix
+      heading = fix.course
+      const dot = projection.dot(fix)
+      if (dot && placed) marker.setLngLat(position(dot.at))
+      aimBeam()
     },
     turn(bearing, over = 0) {
       moves++

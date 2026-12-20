@@ -21,6 +21,11 @@ function fakeView(zoom: number) {
       camera = { centre: { lat: next.centre.lat, lon: next.centre.lon }, zoom: next.zoom, bearing: next.bearing }
       moved(false)
     },
+    approach: (next) => {
+      camera = next
+      moved(false)
+    },
+    moveDot() {},
     turn: (bearing) => {
       camera = { ...camera, bearing }
       moved(false)
@@ -121,6 +126,51 @@ describe('switcher', () => {
     views.showHeading(200)
     views.expect(90)
     expect(real.view.camera().bearing).toBe(200)
+  })
+
+  it('leaves the map to every frame while gliding, until the user moves it', () => {
+    const { piste, views } = setUp()
+    const at = (lat: number, course: number): Fix => ({ ...fix(lat, 6.91), course })
+    views.showPosition(at(45.579, 90))
+    views.follow(true)
+    views.face()
+    views.glide(at(45.58, 80), 0.016)
+    expect(piste.view.camera()).toMatchObject({ centre: { lat: 45.58 }, bearing: 80 })
+    // The slower updates that come along must not pull the map about.
+    views.showPosition(at(45.59, 70))
+    views.showHeading(70)
+    expect(piste.view.camera()).toMatchObject({ centre: { lat: 45.58 }, bearing: 80 })
+
+    const elsewhere = { centre: { lat: 45.56, lon: 6.95 }, zoom: 16, bearing: 10 }
+    piste.drag(elsewhere)
+    views.glide(at(45.581, 80), 0.016)
+    expect(piste.view.camera()).toEqual(elsewhere)
+
+    views.settle()
+    views.follow(true)
+    expect(piste.view.camera().centre.lat).toBe(45.581)
+  })
+
+  it('goes back to what was on screen, unless the user has moved the map since', () => {
+    const { piste, views } = setUp()
+    const before = { centre: { lat: 45.575, lon: 6.92 }, zoom: 15.5, bearing: 40 }
+    piste.drag(before)
+    const goBack = views.remember()
+    views.straighten()
+    expect(piste.view.camera()).not.toEqual(before)
+    expect(goBack()).toBe(false)
+    expect(piste.view.camera()).toEqual(before)
+
+    views.showPosition(SKIER)
+    views.follow(true)
+    const followed = views.remember()
+    views.frame([], { top: 0, bottom: 0 })
+    expect(followed()).toBe(true)
+
+    const moved = views.remember()
+    piste.drag({ ...before, zoom: 17 })
+    expect(moved()).toBe(false)
+    expect(piste.view.camera().zoom).toBe(17)
   })
 
   it('stops following once the user moves the map, and says so once', () => {

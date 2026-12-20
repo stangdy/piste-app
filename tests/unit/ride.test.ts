@@ -33,3 +33,11 @@ it('rides any route to its end in a minute or two, never straying from it', () =
     }
   }
 })
+
+it('goes as fast as asked', () => {
+  const path = [{ lat: 45.57, lon: 6.9 }, { lat: 45.58, lon: 6.9 }]
+  const [usual, fast, slow] = [createRide(path), createRide(path), createRide(path)]
+  const along = usual(1).along
+  expect(fast(1, 4).along).toBeCloseTo(along * 4)
+  expect(slow(1, 0.25).along).toBeCloseTo(along / 4)
+})
