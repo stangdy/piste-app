@@ -20,7 +20,6 @@
     "fingerprint": "node scripts/fingerprint.mjs",
     "terrain": "node pipeline/terrain.ts",
     "heights": "node pipeline/heights.ts",
-    "trial": "vite build --config trial/vite.config.ts && vite preview --config trial/vite.config.ts --host --port 4173",
     "topo-style": "node pipeline/topo-style.ts"
   },
   "devDependencies": {

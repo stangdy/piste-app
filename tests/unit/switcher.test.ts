@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { Fix } from '../../core/types'
-import type { Camera, MapView } from '../../app/views/map-view'
+import type { Camera, MapView, Pose } from '../../app/views/map-view'
 import { createSwitcher } from '../../app/views/switcher'
 
 function fakeView(zoom: number) {
   let camera: Camera = { centre: { lat: 45.58, lon: 6.9 }, zoom, bearing: null }
+  let pose: Pose = { tilted: false, low: false }
   let moved = (_byUser: boolean) => {}
   const classes = new Set<string>()
   const container = {
@@ -25,9 +26,11 @@ function fakeView(zoom: number) {
     },
     north: () => -(camera.bearing ?? 0),
     showPosition() {}, showHeading() {}, showPath() {}, showNames() {}, showLayers() {}, resize() {},
+    pose: (next) => void (pose = next), frame() {}, reveal() {}, showPin() {}, onPoint() {},
+    middle: () => ({ at: camera.centre, reach: 10 }),
     onMove: (listener) => void (moved = listener),
   }
-  return { view, drag: (next: Camera) => { camera = next; moved(true) } }
+  return { view, pose: () => pose, drag: (next: Camera) => { camera = next; moved(true) } }
 }
 const fix = (lat: number, lon: number): Fix => ({ lat, lon, accuracy: 10, altitude: null, course: null, speed: null, time: 0 })
 const SKIER = fix(45.579, 6.91)
@@ -86,6 +89,22 @@ describe('switcher', () => {
     expect(views.turned).toBe('turned')
     expect(userMoves()).toBe(1)
     expect(real.view.camera().bearing).toBe(100)
+  })
+
+  it('tilts only the big map, and goes by the route when nobody knows the way they face', () => {
+    const { piste, real, views } = setUp()
+    views.tilt(true)
+    expect([piste.pose().tilted, real.pose().tilted]).toEqual([true, false])
+    views.swap()
+    expect([piste.pose().tilted, real.pose().tilted]).toEqual([false, true])
+    views.showPosition(SKIER)
+    views.follow(true)
+    views.face()
+    views.expect(80)
+    expect(real.view.camera().bearing).toBe(80)
+    views.showHeading(200)
+    views.expect(90)
+    expect(real.view.camera().bearing).toBe(200)
   })
 
   it('stops following once the user moves the map, and says so once', () => {

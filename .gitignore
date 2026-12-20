@@ -22,4 +22,4 @@ playwright-report/
 .claude/settings.local.json
 dist-e2e/
 dist-trial/
-trial/public/heights/
+trial/

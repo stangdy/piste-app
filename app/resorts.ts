@@ -4,13 +4,24 @@ const packs = import.meta.glob<string>('../resorts/*/pack.json', { query: '?url'
 
 const terrains = import.meta.glob<string>('../resorts/*/terrain.png', { query: '?url', import: 'default', eager: true })
 
+const heightFiles = import.meta.glob<string>('../resorts/*/heights/*/*/*.png', { query: '?url&no-inline', import: 'default', eager: true })
+
+/** The height tiles for the 3D view: 'level/column/row' and the address of each. */
+export type Heights = Map<string, string>
+
 /** Loads the only resort for now. A picker comes with the second one. */
-export async function loadResort(): Promise<{ pack: ResortPack; terrainUrl: string }> {
+export async function loadResort(): Promise<{ pack: ResortPack; terrainUrl: string; heights: Heights }> {
   const [file, url] = Object.entries(packs)[0] ?? []
   const terrain = file && terrains[file.replace('pack.json', 'terrain.png')]
   if (!url || !terrain) throw new Error('No resort in this build')
   const response = await fetch(url)
   if (!response.ok) throw new Error(`Resort pack: ${response.status}`)
   // The map library needs a full address, not one relative to the page.
-  return { pack: await response.json(), terrainUrl: new URL(terrain, location.href).href }
+  const folder = file.replace('pack.json', 'heights/')
+  const heights = new Map(
+    Object.entries(heightFiles)
+      .filter(([path]) => path.startsWith(folder))
+      .map(([path, address]) => [path.slice(folder.length).replace('.png', ''), new URL(address, location.href).href]),
+  )
+  return { pack: await response.json(), terrainUrl: new URL(terrain, location.href).href, heights }
 }

@@ -1,10 +1,13 @@
 import { setUpCompass } from './compass.ts'
 import { byId } from './dom.ts'
 import { resortTiles, setUpDownload } from './download.ts'
+import { setUpGlove } from './glove.ts'
 import { setUpHeading } from './heading.ts'
 import { setUpHere } from './here.ts'
 import { createOfficialStore } from './official.ts'
 import { setUpOffline } from './offline.ts'
+import { setUpPicker } from './picker.ts'
+import { setUpPins } from './pins.ts'
 import { createWebPlatform } from './platform/web.ts'
 import { setUpPosition } from './position.ts'
 import { setUpRoute } from './route.ts'
@@ -12,7 +15,7 @@ import { loadResort } from './resorts.ts'
 import { surroundings, type MapView } from './views/map-view.ts'
 import { createOfficialMap } from './views/official-map.ts'
 import { createPisteMap } from './views/piste-map.ts'
-import { baseLayers, createRealMap } from './views/real-map.ts'
+import { createRealMap } from './views/real-map.ts'
 import { createSwitcher } from './views/switcher.ts'
 
 const platform = createWebPlatform()
@@ -27,18 +30,22 @@ const about = byId('about') as HTMLDialogElement
 byId('open-about').addEventListener('click', () => about.showModal())
 
 setUpOffline()
+void setUpGlove(platform)
 
 let noticeTimer: ReturnType<typeof setTimeout> | undefined
 
-const { pack, terrainUrl } = await loadResort()
+const { pack, terrainUrl, heights } = await loadResort()
 byId('credits').textContent = [...pack.attribution, ...pack.baseMaps.map((base) => base.attribution), pack.official?.credit ?? []].flat().join('. ')
 
 const pisteMap = createPisteMap(byId('piste-map'), pack, terrainUrl)
-const realMap = createRealMap(byId('real-map'), pack)
+const realMap = createRealMap(byId('real-map'), pack, heights)
 const views = createSwitcher(pisteMap, realMap, pack.bbox, () => position.onUserMove())
 const heading = setUpHeading(platform, (degrees) => views.showHeading(degrees))
 const here = setUpHere(pack, views)
-const route = setUpRoute(pack, views, here, (text) => notice(text, true))
+const say = (text: string) => notice(text, true)
+const route = setUpRoute({ platform, pack, views, here, heading, follow: () => position.follow(), say })
+const pins = await setUpPins({ platform, pack, views, here, route, release: () => position.onUserMove(), say })
+setUpPicker(pack, route, pins)
 const position = setUpPosition(
   platform,
   pack,
@@ -47,12 +54,14 @@ const position = setUpPosition(
     heading.onFix(fix)
     here.onFix(atResort ? fix : null)
     route.onFix(atResort ? fix : null)
+    pins.onFix(atResort ? fix : null)
   },
   // The facing beam is an extra, so a refusal needs no message.
   () => void heading.ask(),
+  route.onFollow,
 )
 
-void setUpDownload(platform, resortTiles(pack, surroundings(pack)))
+void setUpDownload(platform, resortTiles(pack, surroundings(pack), heights))
 
 let base = 0
 const nextBase = () => (base + 1) % pack.baseMaps.length
@@ -71,6 +80,8 @@ function label() {
   byId('base').hidden = onPisteSide ? !pack.official : pack.baseMaps.length < 2
   byId('base').textContent = other
   byId('base').setAttribute('aria-label', onPisteSide ? `Show ${other.toLowerCase()}` : `Show ${other} map`)
+
+  byId('tilt').hidden = onPisteSide
 
   const credits = onPisteSide ? pack.attribution : [pack.attribution[0], pack.baseMaps[base]!.attribution]
   byId('map-credit').textContent = piste === official && onPisteSide ? pack.official!.credit : credits.join(' · ')
@@ -116,7 +127,7 @@ async function togglePiste() {
   }
 }
 
-setUpCompass(views, heading, () => position.follow(), (text) => notice(text, true))
+setUpCompass(views, heading, () => position.follow(), say)
 
 for (const id of ['switch', 'inset']) {
   byId(id).addEventListener('click', () => {
@@ -127,10 +138,26 @@ for (const id of ['switch', 'inset']) {
 byId('base').addEventListener('click', () => {
   if (views.main === piste) return void togglePiste()
   base = nextBase()
-  pack.baseMaps.forEach((map, i) => realMap.showLayers(baseLayers(map), i === base))
+  realMap.showBase(base)
   label()
 })
+byId('tilt').addEventListener('click', () => {
+  const on = byId('tilt').getAttribute('aria-pressed') !== 'true'
+  byId('tilt').setAttribute('aria-pressed', String(on))
+  views.tilt(on)
+})
 label()
+
+/** A pin sent by a friend. Taken out of the address, so that reopening the app doesn't show it again. */
+function openLink() {
+  if (!location.hash.includes('pin=')) return
+  const trouble = pins.open(location.hash)
+  if (trouble) say(trouble)
+  history.replaceState(null, '', location.pathname + location.search)
+}
+addEventListener('hashchange', openLink)
+openLink()
+
 void store?.saved().then((image) => {
   if (image && !official) showOfficial(image)
 })

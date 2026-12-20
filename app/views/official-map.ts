@@ -95,6 +95,9 @@ export function createOfficialMap(container: HTMLElement, pack: ResortPack, offi
       },
       north: drawing.north,
       direction: (from, degrees) => drawing.direction(from, degrees),
+      pin: (at) => onSheet(drawing.place(at)),
+      // A tap on a drawn run means that run, even where the drawing is badly out of scale.
+      pointed: (at, reach) => drawing.onLine(fromSheet(at), reach * drawing.scale) ?? drawing.toGround(fromSheet(at)),
       line: (path) => spaced(path, SPACING).map((point) => onSheet(drawing.place(point))),
     },
   })

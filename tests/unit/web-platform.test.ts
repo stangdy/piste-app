@@ -60,9 +60,26 @@ describe('share', () => {
     expect(await createWebPlatform(fakeWindow(refused)).share.url('a', 'b')).toEqual({ ok: false, reason: 'denied' })
     expect(await createWebPlatform(fakeWindow(broken)).share.url('a', 'b')).toEqual({ ok: false, reason: 'failed' })
   })
+
+  it('does not mind someone changing their mind', async () => {
+    const closed = { share: () => Promise.reject(new DOMException('', 'AbortError')) }
+    expect(await createWebPlatform(fakeWindow(closed)).share.url('a', 'b')).toEqual({ ok: true, value: undefined })
+  })
 })
 
 describe('keepAwake', () => {
+  it('asks again after a trip to another app, until stopped', async () => {
+    const release = vi.fn(async () => {})
+    const request = vi.fn(async () => ({ release }))
+    const document = Object.assign(new EventTarget(), { hidden: false })
+    const result = await createWebPlatform(Object.assign(fakeWindow({ wakeLock: { request } }), { document })).keepAwake.start()
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(request).toHaveBeenCalledTimes(2)
+    if (result.ok) result.value()
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(request).toHaveBeenCalledTimes(2)
+  })
+
   it('releases the lock when stopped', async () => {
     const release = vi.fn(async () => {})
     const result = await createWebPlatform(fakeWindow({ wakeLock: { request: async () => ({ release }) } })).keepAwake.start()
@@ -199,6 +216,7 @@ it('reports unsupported features instead of throwing', async () => {
   expect(await platform.compass.requestPermission()).toEqual(unsupported)
   expect(await platform.files.pick('image/*')).toEqual(unsupported)
   expect(await platform.share.url('a', 'b')).toEqual(unsupported)
+  expect(await platform.share.copy('a')).toEqual(unsupported)
   expect(await platform.storage.get('a')).toEqual(unsupported)
   expect(await platform.keepAwake.start()).toEqual(unsupported)
   expect(await platform.offlineMaps.missing(['a'])).toEqual(unsupported)

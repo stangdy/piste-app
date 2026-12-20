@@ -1,7 +1,7 @@
 import { insideBox } from '../../core/geo.ts'
 import type { Box } from '../../core/resort.ts'
 import type { Fix, LatLon } from '../../core/types.ts'
-import type { MapView } from './map-view.ts'
+import type { MapView, Pointed } from './map-view.ts'
 
 const FOLLOW_ZOOM = 15
 /** How long moves take, in milliseconds. Turning is quick, as a new direction comes many times a second. */
@@ -28,6 +28,20 @@ export interface Switcher {
   /** Keeps the way the user faces at the top, until they move the map. */
   face(): void
   straighten(): void
+  /** A direction to use when nobody knows which way the user faces. */
+  expect(degrees: number | null): void
+  /** Leans the map back to show the mountain's shape, on maps that can. */
+  tilt(on: boolean): void
+  /** Puts the user low on the screen, leaving more room for the way ahead. */
+  lower(on: boolean): void
+  /** Stops following, and fits these lines on screen. */
+  frame(paths: LatLon[][], space: { top: number; bottom: number }): void
+  /** Moves the map just enough to bring a place out from under the controls. */
+  reveal(at: LatLon, space: { top: number; bottom: number }): void
+  /** Shows a pin on every view, or takes it away. */
+  showPin(at: LatLon | null): void
+  /** Calls back when someone presses and holds the map, or drags the pin. */
+  onPoint(listener: (place: Pointed) => void): void
   /** Calls back whenever the map on screen turns, with where north is on it. */
   onTurn(listener: (north: number) => void): void
 }
@@ -41,7 +55,13 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
   let bearing: number | null = null
   let tell = (_north: number) => {}
   let heading: number | null = null
+  let expected: number | null = null
   let paths: LatLon[][] = []
+  let pin: LatLon | null = null
+  let point = (_place: Pointed) => {}
+  let tilted = false
+  let low = false
+  const pose = (over = 0) => main.pose({ tilted, low }, over)
 
   const aimInset = () => {
     const { centre, zoom } = main.camera()
@@ -58,6 +78,9 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
     inset.container.setAttribute('aria-hidden', 'true')
     main.resize()
     inset.resize()
+    // The small inset stays flat: the mountain's shape would only slow it down.
+    inset.pose({ tilted: false, low: false })
+    pose()
     main.showNames(true)
     inset.showNames(false)
   }
@@ -75,6 +98,9 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
   const watch = (view: MapView) => {
     if (known.has(view)) return
     known.add(view)
+    view.onPoint((place) => {
+      if (view === main) point(place)
+    })
     view.onMove((byUser) => {
       if (view !== main) return
       if (byUser) {
@@ -116,6 +142,7 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
       if (latest) next.showPosition(latest)
       next.showHeading(heading)
       next.showPath(paths)
+      next.showPin(pin)
       arrange()
       main.look({ ...camera, bearing })
       if (following) centre(0)
@@ -148,12 +175,38 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
     },
     face() {
       facing = true
-      if (heading !== null) turnTo(heading, GLIDE)
+      const towards = heading ?? expected
+      if (towards !== null) turnTo(towards, GLIDE)
     },
     straighten() {
       facing = false
       turnTo(null, GLIDE)
     },
+    expect(degrees) {
+      expected = degrees
+      if (facing && heading === null && degrees !== null) turnTo(degrees, GLIDE)
+    },
+    tilt(on) {
+      tilted = on
+      pose(GLIDE)
+    },
+    lower(on) {
+      low = on
+      pose()
+    },
+    frame(lines, space) {
+      following = facing = false
+      bearing = null
+      onUserMove()
+      main.frame(lines, space, GLIDE)
+    },
+    reveal: (at, space) => main.reveal(at, space, GLIDE),
+    showPin(at) {
+      pin = at
+      main.showPin(at)
+      inset.showPin(at)
+    },
+    onPoint: (listener) => void (point = listener),
     onTurn(listener) {
       tell = listener
       tell(main.north())

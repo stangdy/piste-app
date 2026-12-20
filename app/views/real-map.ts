@@ -1,8 +1,14 @@
-import type { LayerSpecification, StyleSpecification } from 'maplibre-gl'
+import type { LayerSpecification, RasterDEMSourceSpecification, StyleSpecification } from 'maplibre-gl'
 import type { BaseMap, ResortPack } from '../../core/resort.ts'
 import planIgn from '../../styles/plan-ign.json'
 import { ACCURACY_LAYER, pathLayers, byZoom, FONT, LIFT_COLOUR, resortSources, RUN_COLOUR } from './layers.ts'
-import { createScaleView, type MapView } from './map-view.ts'
+import type { Heights } from '../resorts.ts'
+import { createScaleView, type MapView, type Pose } from './map-view.ts'
+
+/** Stands for the height tiles until the map asks for one, as each has its own address. */
+const HEIGHTS = 'https://heights.invalid/'
+const SKY = '#dcebf7'
+const SHADE = 'shade'
 
 const STYLES: Record<string, unknown> = { 'plan-ign': planIgn }
 const sourceOf = (base: BaseMap) => `base-${base.id}`
@@ -16,17 +22,25 @@ function layersOf(base: BaseMap): LayerSpecification[] {
   return parts.map((part) => ({ ...part, id: `${source}: ${part.id}`, source }) as LayerSpecification)
 }
 
-export const baseLayers = (base: BaseMap): string[] => layersOf(base).map((layer) => layer.id)
+const baseLayers = (base: BaseMap): string[] => layersOf(base).map((layer) => layer.id)
 
 /** Satellite or topo, with runs and lifts drawn on top. */
-export function realStyle(pack: ResortPack): StyleSpecification {
+function realStyle(pack: ResortPack, levels: number[]): StyleSpecification {
   const round = { 'line-cap': 'round', 'line-join': 'round' } as const
   const background = pack.baseMaps.flatMap((base, i) =>
     layersOf(base).map((layer) => ({ ...layer, layout: { ...layer.layout, visibility: i === 0 ? 'visible' : 'none' } }) as LayerSpecification),
   )
+  const heights: RasterDEMSourceSpecification = {
+    type: 'raster-dem', encoding: 'terrarium', tileSize: 256, tiles: [`${HEIGHTS}{z}/{x}/{y}`],
+    minzoom: Math.min(...levels), maxzoom: Math.max(...levels),
+  }
   return {
     version: 8,
+    sky: { 'sky-color': '#5b9bd8', 'horizon-color': SKY, 'fog-color': SKY, 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.5, 'fog-ground-blend': 0.85 },
     sources: {
+      heights,
+      // The map library wants shading to have its own copy.
+      [SHADE]: heights,
       ...Object.fromEntries(
         pack.baseMaps.map((base) => [
           sourceOf(base),
@@ -40,6 +54,10 @@ export function realStyle(pack: ResortPack): StyleSpecification {
     layers: [
       { id: 'background', type: 'background', paint: { 'background-color': '#dfe6ea' } },
       ...background.filter((layer) => layer.type !== 'symbol'),
+      {
+        id: SHADE, type: 'hillshade', source: SHADE, layout: { visibility: 'none' },
+        paint: { 'hillshade-exaggeration': 0.35, 'hillshade-shadow-color': '#46628c' },
+      },
       { id: 'areas', type: 'fill', source: 'areas', paint: { 'fill-color': RUN_COLOUR, 'fill-opacity': 0.22 } },
       ...pathLayers(11, 20),
       { id: 'runs-casing', type: 'line', source: 'runs', layout: round, paint: { 'line-color': '#fff', 'line-width': byZoom(4, 10) } },
@@ -69,4 +87,33 @@ export function realStyle(pack: ResortPack): StyleSpecification {
   }
 }
 
-export const createRealMap = (container: HTMLElement, pack: ResortPack): MapView => createScaleView(container, pack, realStyle(pack))
+export interface RealMap extends MapView {
+  /** Shows one of the resort's background maps, by its place in the list. */
+  showBase(index: number): void
+}
+
+export function createRealMap(container: HTMLElement, pack: ResortPack, heights: Heights): RealMap {
+  const levels = [...heights.keys()].map((key) => Number(key.split('/')[0]))
+  const view = createScaleView(container, pack, realStyle(pack, levels), {
+    heights: 'heights',
+    address: (url) => (url.startsWith(HEIGHTS) ? (heights.get(url.slice(HEIGHTS.length)) ?? url) : url),
+  })
+  let base = 0
+  let tilted = false
+  // A satellite picture has real shadows already, and a flat map needs none.
+  const shade = () => view.showLayers([SHADE], tilted && pack.baseMaps[base]!.style !== undefined)
+  return {
+    ...view,
+    pose(pose: Pose, over) {
+      view.pose(pose, over)
+      if (pose.tilted === tilted) return
+      tilted = pose.tilted
+      shade()
+    },
+    showBase(index) {
+      base = index
+      pack.baseMaps.forEach((each, i) => view.showLayers(baseLayers(each), i === base))
+      shade()
+    },
+  }
+}

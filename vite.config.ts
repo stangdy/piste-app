@@ -27,7 +27,17 @@ export default defineConfig({
   // Resort packs live beside app/, outside Vite's root.
   worker: { format: 'es' },
   server: { fs: { allow: ['..'] } },
-  build: { outDir: '../dist', emptyOutDir: true },
+  build: {
+    outDir: '../dist',
+    emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        // Kept apart, as they are saved with the maps and not with the app.
+        assetFileNames: ({ originalFileNames }) =>
+          originalFileNames.some((name) => name.includes('/heights/')) ? 'heights/[hash][extname]' : 'assets/[name]-[hash][extname]',
+      },
+    },
+  },
   define: { __APP_VERSION__: JSON.stringify(`${pkg.version} (${commit()})`) },
   plugins: [
     VitePWA({
@@ -36,13 +46,14 @@ export default defineConfig({
       injectRegister: false,
       workbox: {
         globPatterns: ['**/*.{html,js,css,svg,png,json}'],
+        globIgnores: ['heights/**'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         // Serves maps saved with the download button, and keeps other tiles that have
         // been looked at. These functions are copied into the service worker as text,
         // so they cannot use anything defined outside themselves.
         runtimeCaching: [
           {
-            urlPattern: new RegExp(`^https://(${tileHosts().join('|')})/`),
+            urlPattern: new RegExp(`^https://(${tileHosts().join('|')})/|^https?://[^?]*/heights/[^/]+\\.png$`),
             handler: 'CacheFirst',
             options: {
               cacheName: 'map-tiles',

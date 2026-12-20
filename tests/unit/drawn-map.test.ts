@@ -92,6 +92,15 @@ describe('the official map', { timeout: 60_000 }, () => {
     expect(share(misses, 0.95)).toBeLessThan(8)
   })
 
+  it('finds the run someone taps on the drawing', () => {
+    for (const [, , x, y] of traces.flat()) {
+      const found = map.onLine({ x: x + 2, y }, 10)!
+      // Where drawn lines touch, the tap may mean the other one.
+      expect(apart(map.place(found), { x, y })).toBeLessThan(14)
+    }
+    expect(map.onLine({ x: -500, y: -500 }, 10)).toBeNull()
+  })
+
   it('refuses a match whose run has moved', () => {
     const match = read('official-map.json')
     match.paths[0].from[0] += 0.001

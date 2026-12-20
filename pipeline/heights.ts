@@ -1,4 +1,4 @@
-// Makes the height tiles for the 3D view: node pipeline/heights.ts <resort id> <output folder>
+// Makes the height tiles for the 3D view: npm run heights <resort id>
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import type { Box, ResortPack } from '../core/resort.ts'
 import { tilesCovering, type Tile } from '../core/tiles.ts'
@@ -13,8 +13,9 @@ const FAR = { margin: 0.7, levels: [8, 10] } as const
 /** Detailed, but France only; then a coarser one that covers the neighbours too. */
 const SOURCES = ['ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES', 'ELEVATION.ELEVATIONGRIDCOVERAGE']
 
-const [id, out] = process.argv.slice(2)
-if (!id || !out) throw new Error('usage: node pipeline/heights.ts <resort id> <output folder>')
+const id = process.argv[2]
+if (!id) throw new Error('usage: npm run heights <resort id>')
+const out = new URL(`../resorts/${id}/heights`, import.meta.url).pathname.replaceAll('%20', ' ')
 const pack: ResortPack = JSON.parse(await readFile(new URL(`../resorts/${id}/pack.json`, import.meta.url), 'utf8'))
 const [south, west, north, east] = pack.bbox
 const around = (margin: number): Box => [south - margin, west - margin, north + margin, east + margin]
