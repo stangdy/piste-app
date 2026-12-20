@@ -72,3 +72,5 @@ Next version (asked for by Andy, 2026-12-19):
 - Rotate the map with two fingers, kept in step across the piste, resort and real maps.
 - A compass button that flips between facing the way the phone points and the standard layout, as in Google Maps.
 - Points to settle: the resort's drawing looks from the west, so "up" on it is roughly east, and its rotation must be translated like its position is (`core/drawn-map.ts`). iPhones allow compass access only after a tap, through `app/platform/`. Names, arrows and the dot must stay readable at any angle.
+
+Top bar on iPhone (2026-12-20): iOS draws the bar behind the clock itself, over any installed web app (WebKit bugs 317153 and 301994), so the map can't fill it. `black-translucent` is deprecated and can blur the top of fresh installs; don't bring it back. The bar appears to copy the page background, so `body` is the app's dark blue.

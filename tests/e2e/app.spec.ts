@@ -65,7 +65,7 @@ test('shows the map without errors or overflow', async ({ page, app }, testInfo)
   expect(problems).toEqual([])
 })
 
-test('fills the screen around an iPhone’s clock and camera', async ({ page, context, app, browserName }, testInfo) => {
+test('keeps the controls clear of an iPhone’s clock, on the app’s blue', async ({ page, context, app, browserName }, testInfo) => {
   test.skip(browserName !== 'chromium', 'Only Chromium can pretend to have a notch')
   const devtools = await context.newCDPSession(page)
   await devtools.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 59, bottom: 34 } })
@@ -73,7 +73,7 @@ test('fills the screen around an iPhone’s clock and camera', async ({ page, co
   await mapReady(page)
   const screen = page.viewportSize()!
   expect(await page.locator('#piste-map').boundingBox()).toEqual({ x: 0, y: 0, ...screen })
-  expect((await page.locator('#top-shade').boundingBox())!.height).toBeGreaterThanOrEqual(59)
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(11, 61, 145)')
   for (const id of ['#inset', '#open-about']) {
     expect((await page.locator(id).boundingBox())!.y).toBeGreaterThanOrEqual(59)
   }

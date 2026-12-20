@@ -10,13 +10,12 @@
 [hidden] { display: none !important; }
 
 html, body { height: 100%; }
-/* An installed iPhone app otherwise stops short of the bottom by the height of the top bar. */
-@media (display-mode: standalone) { html { height: 100vh; } }
 body {
   margin: 0;
   overflow: hidden;
   overscroll-behavior: none;
-  background: #dfe6ea;
+  /* iPhones paint the bar behind the clock in this colour; a web app can't draw there. */
+  background: var(--accent);
   color: var(--ink);
   -webkit-user-select: none;
   user-select: none;
@@ -36,16 +35,6 @@ body {
 .inset .position-dot { width: 18px; height: 18px; border-width: 3px; }
 /* A clear button over the inset, so that taps swap the views instead of moving the map. */
 #inset { position: fixed; z-index: 2; padding: 0; background: none; }
-
-/* Keeps the phone's white clock and battery readable over snow. No height without a notch. */
-#top-shade {
-  position: fixed;
-  z-index: 1;
-  inset: 0 0 auto;
-  height: calc(env(safe-area-inset-top) * 1.4);
-  background: linear-gradient(rgb(10 22 40 / 65%), rgb(10 22 40 / 40%) 60%, transparent);
-  pointer-events: none;
-}
 
 #top {
   position: fixed;
