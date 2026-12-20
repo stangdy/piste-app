@@ -408,6 +408,43 @@ test.describe('runs and lifts', () => {
     await expect(page.locator('#here')).toBeVisible()
   })
 
+  test('give the map back as it was when closed', async ({ page, app }) => {
+    await page.goto(app.url)
+    await mapReady(page)
+    const { width, height } = page.viewportSize()!
+    const locate = page.getByRole('button', { name: 'Follow my position' })
+    const dot = async () => (await page.locator('#piste-map .position-dot').boundingBox())!
+    const card = page.locator('#line')
+    await expect(page.locator('#here')).toBeVisible()
+    await page.waitForTimeout(800)
+
+    await page.mouse.click(width / 2, height / 2)
+    await expect(card).toBeVisible()
+    await expect(locate).toHaveAttribute('aria-pressed', 'false')
+    await page.waitForTimeout(800)
+    await page.getByRole('button', { name: 'Close details' }).click()
+    await expect(locate).toHaveAttribute('aria-pressed', 'true')
+    await expect.poll(() => dotOffset(page, '#piste-map')).toBeLessThan(3)
+
+    // Off to one side, the dot is only in the same place if the zoom is the same too.
+    await page.mouse.move(width / 2, height / 2)
+    await page.mouse.down()
+    await page.mouse.move(width / 2 - 70, height / 2 + 90, { steps: 8 })
+    await page.mouse.up()
+    await page.waitForTimeout(1500)
+    const before = await dot()
+    await page.mouse.click(before.x + before.width / 2, before.y + before.height / 2)
+    await expect(card).toBeVisible()
+    await page.waitForTimeout(800)
+    const framed = await dot()
+    expect(Math.hypot(framed.x - before.x, framed.y - before.y)).toBeGreaterThan(10)
+    await page.getByRole('button', { name: 'Close details' }).click()
+    await expect.poll(async () => {
+      const now = await dot()
+      return Math.hypot(now.x - before.x, now.y - before.y)
+    }).toBeLessThan(2)
+  })
+
   test.describe('on a slow phone', () => {
     test.use({ serviceWorkers: 'block' })
 

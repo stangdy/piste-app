@@ -44,6 +44,11 @@ export interface Switcher {
   lower(on: boolean): void
   /** Stops following, and fits these lines on screen. */
   frame(paths: LatLon[][], space: { top: number; bottom: number }): void
+  /**
+   * Remembers what is on screen. Call the result to go back there, unless the user has moved
+   * the map since. It says whether the map was following them, for that to start again.
+   */
+  remember(): () => boolean
   /** Moves the map just enough to bring a place out from under the controls. */
   reveal(at: LatLon, space: { top: number; bottom: number }): void
   /** Shows a pin on every view, or takes it away. */
@@ -65,6 +70,8 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
   let facing = false
   /** Every frame moves the map, so nothing else should. */
   let gliding = false
+  /** How often the user has moved the map. */
+  let byHand = 0
   /** Where the map is turned, or turning, to. */
   let bearing: number | null = null
   let tell = (_north: number) => {}
@@ -124,6 +131,7 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
     view.onMove((byUser) => {
       if (view !== main) return
       if (byUser) {
+        byHand++
         bearing = main.camera().bearing
         if (following || facing) {
           following = facing = false
@@ -239,6 +247,16 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
       bearing = null
       onUserMove()
       main.frame(lines, space, GLIDE)
+    },
+    remember() {
+      const [before, camera, followed, faced] = [byHand, main.camera(), following, facing]
+      return () => {
+        if (byHand !== before) return false
+        bearing = camera.bearing
+        facing = faced
+        main.look(camera, GLIDE)
+        return followed
+      }
     },
     reveal: (at, space) => main.reveal(at, space, GLIDE),
     showPin(at) {

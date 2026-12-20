@@ -151,6 +151,28 @@ describe('switcher', () => {
     expect(piste.view.camera().centre.lat).toBe(45.581)
   })
 
+  it('goes back to what was on screen, unless the user has moved the map since', () => {
+    const { piste, views } = setUp()
+    const before = { centre: { lat: 45.575, lon: 6.92 }, zoom: 15.5, bearing: 40 }
+    piste.drag(before)
+    const goBack = views.remember()
+    views.straighten()
+    expect(piste.view.camera()).not.toEqual(before)
+    expect(goBack()).toBe(false)
+    expect(piste.view.camera()).toEqual(before)
+
+    views.showPosition(SKIER)
+    views.follow(true)
+    const followed = views.remember()
+    views.frame([], { top: 0, bottom: 0 })
+    expect(followed()).toBe(true)
+
+    const moved = views.remember()
+    piste.drag({ ...before, zoom: 17 })
+    expect(moved()).toBe(false)
+    expect(piste.view.camera().zoom).toBe(17)
+  })
+
   it('stops following once the user moves the map, and says so once', () => {
     const { piste, views, userMoves } = setUp()
     views.showPosition(SKIER)

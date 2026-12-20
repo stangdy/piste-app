@@ -33,14 +33,17 @@ interface Surroundings {
   views: Switcher
   here: Here
   route: RouteGuide
+  follow: () => void
 }
 
 /** Tap a run or lift: it stands out, everything else fades, and a card says what it is like. */
-export function setUpLines({ pack, views, here, route }: Surroundings) {
+export function setUpLines({ pack, views, here, route, follow }: Surroundings) {
   const { graph } = pack
   const chart = byId('line-chart')
   let open: LineDetails | null = null
   let chosen: number | null = null
+  /** Goes back to what was on screen before the first tap. */
+  let goBack = () => false
 
   const destination = ({ edge, start }: LineDetails): Destination => ({
     kind: edge.kind === 'lift' ? 'lift' : 'run',
@@ -148,7 +151,8 @@ export function setUpLines({ pack, views, here, route }: Surroundings) {
     if (open && mode() === 'line') views.frame(open.parts.map((part) => part.path), { top: 40, bottom: innerHeight - byId('controls').getBoundingClientRect().top })
   }
 
-  const show = (edge: Edge) => {
+  const show = (edge: Edge, again = false) => {
+    if (mode() === 'browse' && !again) goBack = views.remember()
     open = lineDetails(graph, edge)
     chosen = null
     setMode('line')
@@ -167,6 +171,7 @@ export function setUpLines({ pack, views, here, route }: Surroundings) {
     views.showRoute()
     setMode('browse')
     here.yield(false)
+    if (goBack()) follow()
   }
 
   // A long press or a pin link takes over the screen.
@@ -189,7 +194,7 @@ export function setUpLines({ pack, views, here, route }: Surroundings) {
     const { edge } = open
     const to = destination(open)
     route.preview(to, route.estimate(to).harder, (how) => {
-      if (how === 'back') show(edge)
+      if (how === 'back') show(edge, true)
     })
   })
 

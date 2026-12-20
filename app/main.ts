@@ -52,7 +52,7 @@ const say = (text: string) => notice(text, true)
 const route = setUpRoute({ platform, pack, views, here, heading, follow: () => position.follow(), pretend: (fix) => position.pretend(fix), glide: (fix, seconds) => position.glide(fix, seconds), say })
 const pins = await setUpPins({ platform, pack, views, here, route, release: () => position.onUserMove(), say })
 setUpPicker(pack, route, pins)
-const lines = setUpLines({ pack, views, here, route })
+const lines = setUpLines({ pack, views, here, route, follow: () => position.follow() })
 const position = setUpPosition(
   platform,
   pack,
