@@ -263,6 +263,7 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
   const showPace = () => {
     const text = `${Number(pace().toFixed(pace() < 1 ? 2 : 1))}×`
     byId('demo-pace').textContent = text
+    slider.style.setProperty('--at', String((Number(slider.value) - Number(slider.min)) / (Number(slider.max) - Number(slider.min))))
     slider.setAttribute('aria-valuetext', `${text} speed`)
   }
   slider.addEventListener('input', showPace)

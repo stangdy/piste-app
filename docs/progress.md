@@ -118,5 +118,6 @@ Scenery, new look and moving lifts (2026-12-20, branch `scenery`, waiting for An
 - **3D detail** (`app/detail.ts`, `core/pace.ts`): Automatic, On or Off. Automatic starts off on phones with under 4 GB of memory, and turns itself off when drawing is slow. iPhones don't say how much memory they have, so there it goes by speed alone.
 - **New look** (`app/sheet.ts`, `app/chooser.ts`): a panel at the bottom with a handle, shortcuts and search; a map chooser behind the layers button; a small map that swaps in one tap. Glove mode and SOS stay. `npm run pictures <resort>` retakes the chooser's pictures, never the resort's own drawing.
 - The yellow highlight under the current run is now a pale blue glow.
+- **Glass** (Andy asked for the latest iOS look): panels, buttons and the side controls are see-through and blurred, with light along their edges; switch and slider thumbs swell into clear glass while held. Off with glove mode, with 3D detail off, and when the phone asks for less transparency or more contrast. Every label measured at 4.6:1 or better over the satellite map.
 - Browser tests run as a phone with little memory, so without scenery, except the "3D detail" test.
 - Not checked: speed, heat and battery with scenery on a real iPhone. It runs at 60 frames a second on Andy's Mac.

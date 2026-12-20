@@ -1227,6 +1227,7 @@ test.describe('3D detail', () => {
     const button = page.locator('#tilt')
     await expect(button).toHaveAttribute('aria-pressed', 'false')
     expect(scenery).toEqual([])
+    await expect(page.locator('body')).not.toHaveClass(/\bglass\b/)
     await page.getByRole('button', { name: 'Menu and SOS' }).click()
     await expect(page.locator('#detail-note')).toContainText('Off, to keep the map quick')
     await page.screenshot({ path: testInfo.outputPath('menu.png') })
@@ -1234,6 +1235,8 @@ test.describe('3D detail', () => {
     await expect(page.locator('#detail-note')).toContainText('opens in 3D')
     await page.locator('#about').getByRole('button', { name: 'Close' }).click()
     await expect(button).toHaveAttribute('aria-pressed', 'true')
+    // Glass panels too, which take work to blur.
+    await expect(page.locator('body')).toHaveClass(/\bglass\b/)
     await expect.poll(() => scenery.length, { timeout: 60_000 }).toBeGreaterThan(0)
     await page.waitForTimeout(3000)
     await page.screenshot({ path: testInfo.outputPath('scenery.png'), timeout: 60_000 })

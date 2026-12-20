@@ -10,7 +10,7 @@ const SHORT = 700
 export function setUpSheet(): void {
   const [sheet, grabber] = [byId('sheet'), byId('grabber')]
   // Things that float above it need to know how tall it is.
-  new ResizeObserver(() => document.body.style.setProperty('--sheet', `${sheet.offsetHeight}px`)).observe(sheet)
+  new ResizeObserver(() => document.body.style.setProperty('--sheet', `${innerHeight - sheet.getBoundingClientRect().top}px`)).observe(sheet)
 
   const open = (on: boolean) => {
     document.body.classList.toggle('folded', !on)
@@ -40,6 +40,8 @@ export function setUpSheet(): void {
   })
 
   for (const dialog of document.querySelectorAll('dialog')) {
+    // What slides under the title would muddle it.
+    dialog.addEventListener('scroll', () => dialog.classList.toggle('scrolled', dialog.scrollTop > 4))
     // A tap beside a panel closes it. Its own padding counts as the panel.
     dialog.addEventListener('click', (event) => {
       if (event.target !== dialog) return
