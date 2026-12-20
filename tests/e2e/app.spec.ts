@@ -122,6 +122,81 @@ test.describe('position', () => {
   })
 })
 
+test.describe('turning the map', () => {
+  test.use({ permissions: ['geolocation'], geolocation: ON_LIFT })
+  const near = (angle: number, wanted: number) => Math.abs(((angle - wanted + 540) % 360) - 180)
+
+  test('the compass button flips between facing and normal on every map', async ({ page, app }, testInfo) => {
+    await addCompass(page)
+    await page.goto(app.url)
+    await mapReady(page)
+    await expect.poll(() => dotOffset(page)).toBeLessThan(3)
+    const compass = page.locator('#compass')
+    await expect(compass).toHaveAccessibleName('Turn the map the way I face')
+    await compass.click()
+    await face(page, 120)
+    await expect(compass).toHaveAttribute('aria-pressed', 'true')
+    // Facing south-east puts north to the back left, and the beam straight up.
+    await expect.poll(async () => near(await pointing(page, '#needle'), 240)).toBeLessThan(4)
+    expect(near(await pointing(page, '#piste-map .you'), 0)).toBeLessThan(4)
+    expect(near(await pointing(page, '#real-map .you'), 0)).toBeLessThan(4)
+    await expect.poll(() => dotOffset(page)).toBeLessThan(3)
+    await page.screenshot({ path: testInfo.outputPath('facing.png') })
+
+    await page.locator('#switch').click()
+    await expect.poll(async () => near(await pointing(page, '#needle'), 240)).toBeLessThan(4)
+    await page.locator('#switch').click()
+    await page.locator('#base').click()
+    await expect(page.locator('#official-map')).toBeVisible()
+    await expect.poll(async () => near(await pointing(page, '#needle'), 240)).toBeLessThan(4)
+    await page.waitForTimeout(500)
+    await page.screenshot({ path: testInfo.outputPath('facing-resort-map.png') })
+
+    await compass.click()
+    await expect(compass).toHaveAttribute('aria-pressed', 'false')
+    // The resort's drawing has north to its left when it is the normal way up.
+    await expect.poll(async () => near(await pointing(page, '#needle'), 260)).toBeLessThan(6)
+    await page.locator('#base').click()
+    await expect.poll(async () => near(await pointing(page, '#needle'), 0)).toBeLessThan(1)
+  })
+
+  test('two fingers turn the map, but a pinch does not', async ({ page, context, app, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Only Chromium can pretend to have fingers')
+    await page.goto(app.url)
+    await mapReady(page)
+    await expect.poll(() => dotOffset(page)).toBeLessThan(3)
+    await page.waitForTimeout(600)
+    const { width, height } = page.viewportSize()!
+    const devtools = await context.newCDPSession(page)
+    const touch = async (angleTo: number, radiusTo: number) => {
+      const at = (share: number) => {
+        const [angle, radius] = [(angleTo * share * Math.PI) / 180, 60 + (radiusTo - 60) * share]
+        return [1, -1].map((side, id) => ({ id, x: width / 2 + side * radius * Math.cos(angle), y: height / 2 + side * radius * Math.sin(angle) }))
+      }
+      await devtools.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) })
+      for (let i = 1; i <= 12; i++) {
+        await devtools.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(i / 12) })
+        await page.waitForTimeout(20)
+      }
+      await page.waitForTimeout(200)
+      await devtools.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      await page.waitForTimeout(600)
+    }
+    await touch(6, 110)
+    expect(await pointing(page, '#needle')).toBe(0)
+
+    await touch(80, 60)
+    const turned = await pointing(page, '#needle')
+    expect(turned).toBeGreaterThan(40)
+    expect(turned).toBeLessThan(90)
+    await page.locator('#switch').click()
+    expect(await pointing(page, '#needle')).toBe(turned)
+
+    await page.getByRole('button', { name: 'Turn the map back to normal' }).click()
+    await expect.poll(() => pointing(page, '#needle')).toBe(0)
+  })
+})
+
 test.describe('where you are', () => {
   test.use({ permissions: ['geolocation'], geolocation: ON_LIFT })
 

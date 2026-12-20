@@ -25,6 +25,11 @@ describe('the official map', { timeout: 60_000 }, () => {
     }
   })
 
+  it('has north to the left of the page overall', () => {
+    expect(map.north).toBeGreaterThan(250)
+    expect(map.north).toBeLessThan(270)
+  })
+
   it('points up the page for east, as the artist looks from the west', () => {
     for (const trace of traces) {
       const [lat, lon] = trace[trace.length >> 1]!

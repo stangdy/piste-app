@@ -21,6 +21,8 @@ export interface DrawnMap {
   direction(p: LatLon, bearing: number): number
   /** Pixels drawn per metre, on average. */
   scale: number
+  /** Where north points on the drawing overall, in degrees clockwise from up. Steady, unlike `direction`. */
+  north: number
 }
 
 /** GPS is this uncertain at best, so closer lines count as no closer. Metres. */
@@ -158,5 +160,19 @@ export function createDrawnMap(traces: readonly Trace[]): DrawnMap {
       return normalise((Math.atan2(ahead.x - back.x, back.y - ahead.y) * 180) / Math.PI)
     },
     scale: drawn / ground,
+    north: overallNorth(pairs),
   }
+}
+
+/** The one turn that best lines the ground up with the drawing as a whole. */
+function overallNorth(pairs: readonly Pair[]): number {
+  const mean = (pick: (p: Pair) => number) => pairs.reduce((sum, p) => sum + pick(p), 0) / pairs.length
+  const [me, mn, mx, my] = [mean((p) => p.east), mean((p) => p.north), mean((p) => p.x), mean((p) => p.y)]
+  let [along, across] = [0, 0]
+  for (const p of pairs) {
+    const [east, north, right, up] = [p.east - me, p.north - mn, p.x - mx, my - p.y]
+    along += east * right + north * up
+    across += north * right - east * up
+  }
+  return normalise((Math.atan2(across, along) * 180) / Math.PI)
 }

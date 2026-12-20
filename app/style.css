@@ -78,7 +78,7 @@ button {
 button:focus-visible { outline: 4px solid #ffb000; outline-offset: 2px; }
 .round { width: 64px; padding: 0; border-radius: 50%; }
 
-#open-about {
+#open-about, #compass {
   position: fixed;
   z-index: 3;
   top: calc(env(safe-area-inset-top) + var(--gap));
@@ -86,6 +86,9 @@ button:focus-visible { outline: 4px solid #ffb000; outline-offset: 2px; }
   width: 56px;
   min-height: 56px;
 }
+#compass { top: calc(env(safe-area-inset-top) + var(--gap) + 68px); border-color: var(--accent); background: #fff; color: #8a94a3; }
+#compass[aria-pressed='true'] { border-color: #fff; background: var(--accent); color: #fff; }
+#compass svg { display: block; width: 38px; margin: auto; }
 
 #controls {
   position: fixed;

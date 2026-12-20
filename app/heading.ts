@@ -66,6 +66,7 @@ export function setUpHeading(platform: Platform, show: (degrees: number | null) 
 
   return {
     ask,
+    now: () => shown,
     onFix(next: Fix) {
       fix = next
       update()

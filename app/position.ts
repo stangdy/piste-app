@@ -76,5 +76,11 @@ export function setUpPosition(platform: Platform, pack: ResortPack, views: Switc
   })
   start()
 
-  return { onUserMove: () => setFollowing(false) }
+  return {
+    onUserMove: () => setFollowing(false),
+    /** Centres the map on the user, if they are at the resort. */
+    follow() {
+      if (fix && insideBox(fix, pack.bbox)) setFollowing(true)
+    },
+  }
 }

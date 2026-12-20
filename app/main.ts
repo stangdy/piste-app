@@ -1,3 +1,4 @@
+import { setUpCompass } from './compass.ts'
 import { byId } from './dom.ts'
 import { resortTiles, setUpDownload } from './download.ts'
 import { setUpHeading } from './heading.ts'
@@ -106,6 +107,8 @@ async function togglePiste() {
   }
   setTimeout(() => notice(''), 6000)
 }
+
+setUpCompass(views, heading, () => position.follow(), notice)
 
 for (const id of ['switch', 'inset']) {
   byId(id).addEventListener('click', () => {
