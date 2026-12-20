@@ -1,9 +1,9 @@
-import { createFollower, remaining } from '../core/follow.ts'
-import { bearing, pathLength, stretch } from '../core/geo.ts'
+import { createFollower, remaining, split } from '../core/follow.ts'
+import { bearing, distance, pathLength, stretch } from '../core/geo.ts'
 import type { Difficulty } from '../core/graph.ts'
 import { nearestRuns, type Spot } from '../core/locate.ts'
-import type { Destination } from '../core/places.ts'
-import type { ResortPack } from '../core/resort.ts'
+import { destinations, quickest, type Destination } from '../core/places.ts'
+import type { Place, ResortPack } from '../core/resort.ts'
 import { createRide } from '../core/ride.ts'
 import { findRoute, harderThan, mainLifts, startsFrom, upTo, type Route, type Step } from '../core/route.ts'
 import type { Fix } from '../core/types.ts'
@@ -19,13 +19,15 @@ import { COLOUR_NAMES, describeLine, metres, sign } from './words.ts'
 const REACH = 500
 /** Further from a run than this is worth mentioning. Metres. */
 const OFF_PISTE = 50
+/** Closer than this, they can see it. Metres. */
+const RIGHT_HERE = 50
 /** This close to the next thing, it matters more than the current one. Metres. */
 const SOON = 150
 /** How far ahead to look for the way the route goes. Metres. */
 const AHEAD = 60
 /** How often the demo moves on. Milliseconds. */
 const DEMO_STEP = 250
-const LIMITS: Difficulty[] = ['easy', 'intermediate', 'advanced']
+const LIMITS: Difficulty[] = ['novice', 'easy', 'intermediate', 'advanced']
 
 const minutes = (seconds: number) => `${Math.max(1, Math.round(seconds / 60))}\u00a0min`
 const clock = (seconds: number) => new Date(Date.now() + seconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -80,6 +82,7 @@ interface Surroundings {
 /** Finds the way to a lift, run, place or pin, shows it, and guides the skier there. Works with no signal. */
 export function setUpRoute({ platform, pack, views, here, heading, follow, pretend, say }: Surroundings) {
   const { graph } = pack
+  const places = destinations(pack)
   const details = byId('steps') as HTMLDialogElement
   let fix: Fix | null = null
   let trip: Trip | null = null
@@ -153,7 +156,7 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     let [far, title, after]: [string, (string | Node)[], string] = ['', [], '']
     if (arrived || !now) {
       title = [arrived ? `You’ve arrived at ${to.name}` : 'You’re nearly there']
-      if (arrived && route.end.away > OFF_PISTE) after = `${to.name} is ${metres(route.end.away)} from the run`
+      if (arrived && route.end.away > OFF_PISTE) after = `Your route ends ${metres(route.end.away)} from ${to.name}`
     } else if (start && start.away > OFF_PISTE) {
       far = metres(start.away)
       title = [sign(now), `Get to ${called(now)}`]
@@ -175,7 +178,8 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     byId('trip-end').textContent = arrived ? 'Done' : 'End'
     drawSteps(left.steps)
     const covered = arrived ? length : along
-    views.showPath(covered < length ? [stretch(route.path, covered, length)] : [], covered > 0 ? [stretch(route.path, 0, covered)] : [])
+    const { ahead, done } = split(route, covered)
+    views.showRoute(ahead, done)
 
     const at = (along: number) => stretch(route.path, Math.max(0, along - 1), Math.max(1, along)).at(-1)
     const [from, towards] = [at(Math.max(0, Math.min(along, length - AHEAD))), at(Math.min(length, along + AHEAD))]
@@ -196,7 +200,8 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     const route = 'text' in easier && limit !== preferred ? find(to, limit) : easier
     if ('text' in route) return route
     trip = { to, preferred, hardest: limit, stretched: route !== easier, route, follow: createFollower(route.path), length: pathLength(route.path), along: 0, told: false, arrived: false, onClose }
-    views.showPath([route.path])
+    views.showPath([])
+    views.showRoute(route.pieces)
     return null
   }
 
@@ -211,7 +216,7 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
       views.straighten()
     }
     trip = null
-    views.showPath([])
+    views.showRoute()
     setMode('browse')
     draw()
     if (wasDemo) {
@@ -283,6 +288,20 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
       if ('text' in route) return route
       const text = `About ${minutes(route.seconds)} away${fix ? '' : `, from the ${graph.edges[origin()!.edge]!.name} lift`}`
       return { text, harder: null }
+    },
+    /** The place of this kind that is quickest to get to, keeping to their colours if any can be reached that way. Or why there isn't one. */
+    nearest(kind: Place['kind']): Destination | string {
+      const here = fix
+      const close = here && pack.places.find((place) => place.kind === kind && distance(here, place.at) < RIGHT_HERE)
+      if (close) return `You’re already there: ${close.name} is ${metres(distance(here, close.at))} away.`
+      const start = origin()
+      if (!start) return 'You’re too far from the runs to plan a route.'
+      const options = places.filter((to) => to.kind === kind)
+      for (const limit of LIMITS.slice(LIMITS.indexOf(hardest()))) {
+        const found = quickest(pack, start, options, upTo(limit))
+        if (found) return found
+      }
+      return 'There’s no way to one from here.'
     },
     /** Shows the way there, ready to start. `limit` allows harder runs than usual, if nothing else will do. If there is no way, says why and changes nothing. */
     preview(to: Destination, limit: Difficulty | null = null, onClose: Trip['onClose'] = () => {}): Trouble | null {

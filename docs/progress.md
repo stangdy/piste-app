@@ -96,3 +96,12 @@ Same way up, and the demo (2026-12-20, branch `same-way-up`):
 - **Try it** takes the place of Start away from the resort: a made-up, sped-up trip along the chosen route (`core/ride.ts`), fed through the same code as real GPS (`pretend` in `app/position.ts`), and marked as a demo throughout.
 - The real map now has downhill arrows in its runs, as the app's own map does (`directions` in `app/views/layers.ts`). Level links skied both ways have none.
 - When a place can't be reached within the colour limit, the app offers the route anyway. That holds for the one trip, the preview names each harder run, and a new route after a wrong turn goes back to the limit if it can.
+- The yellow highlight for routes is gone. A route is drawn in the colours of its own runs and lifts, and everything else fades (`routeLayers` and `stepBack` in `app/views/layers.ts`). Looking at a single run or lift still uses yellow.
+- "Where to?" has **Nearest toilet** and **Nearest restaurant**, by time to get there, counting lifts and the walk (`quickest` in `core/places.ts`). Toilets come from OpenStreetMap, which has two here: top of Grand Plan and the village.
+- A pin saved as **Home** puts a house button on the map that plans the way there in one tap. It can be set from "Where to?".
+- The **i** button is now a menu, also on the navigation screen, with **SOS** at the top: ski patrol, 112 and the real position to read out (`app/sos.ts`), never the demo's. Numbers are in `resort.json` under `emergency`. Ski patrol +33 4 79 06 95 15 was checked on 2026-12-20 against the resort's current piste map and page 15 of its 2025-26 welcome guide. Check it again each season.
+- Page 11 of that guide lists toilets at the foot of Marquise, missing from OpenStreetMap, so they come from `toiletsAtLifts` in `resort.json`. It also lists some by the ski pass office, whose exact place isn't known, so they are left out.
+- "Where to?" has a ✕ that stays in view.
+- "Hardest run you'll ski" now includes green, and lights up every colour up to the one chosen.
+
+For later: Andy wants to work on the app's overall design and theme (colours, fonts, font sizes).

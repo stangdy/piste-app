@@ -184,6 +184,8 @@ button:focus-visible { outline: 4px solid #ffb000; outline-offset: 2px; }
 #drop { display: none; }
 .gloves { --button: 72px; --main: 76px; --text: 21px; --title: 25px; }
 .gloves #drop { display: block; }
+/* Four big buttons don't fit on small phones. Pins can also be dropped from "Where to?". */
+.gloves #home:not([hidden]) ~ #drop { display: none; }
 .gloves :is(#compass, #base, #tilt, #pin-save, #pin-share, #preview-steps, #preview-way) { display: none; }
 .gloves #side { gap: 16px; }
 .gloves .row, .gloves .actions { gap: 14px; }
@@ -233,6 +235,44 @@ dialog {
 dialog::backdrop { background: rgb(0 0 0 / 60%); }
 dialog h1 { margin: 0 0 16px; font-size: 28px; color: var(--accent); }
 dialog h2 { margin: 0 0 8px; font-size: 20px; }
+/* Stays in sight however far down the list they are. */
+#picker-top {
+  position: sticky;
+  z-index: 1;
+  top: -24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -24px -24px 8px;
+  padding: 14px 14px 10px 24px;
+  background: #fff;
+}
+#picker-top h1 { margin: 0; }
+#picker-top button { flex: 0 0 auto; width: 52px; min-height: 52px; padding: 0; border-radius: 50%; font-size: 20px; }
+.gloves #picker-top button { width: 72px; min-height: 72px; font-size: 26px; }
+
+#open-sos { margin-bottom: 16px; background: #b3151f; }
+.call {
+  display: block;
+  margin-bottom: 12px;
+  padding: 14px 18px;
+  border-radius: 18px;
+  background: #b3151f;
+  color: #fff;
+  font-size: 22px;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  touch-action: manipulation;
+}
+.call:focus-visible { outline: 4px solid #ffb000; outline-offset: 2px; }
+.call span { display: block; font-size: 18px; font-weight: 600; }
+.gloves .call { padding-block: 22px; font-size: 25px; }
+#sos-where { margin: 0 0 4px; font-size: 20px; font-weight: 700; }
+#sos-position { margin: 0 0 4px; font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; user-select: text; }
+#trip p { flex: 1; }
+#trip-menu { flex: none; }
+
 dialog input[type='text'] {
   width: 100%;
   min-height: 52px;
@@ -248,28 +288,37 @@ dialog input[type='text'] {
 #name-ideas { display: flex; flex-wrap: wrap; gap: 8px; }
 #name-ideas button { flex: 1 1 40%; }
 #naming-form { display: grid; gap: 8px; }
+#quick { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+#quick button { flex: 1 1 40%; padding: 0 10px; }
+#quick #picker-home { flex-basis: 100%; }
 #picker-drop { margin-bottom: 12px; }
 .saved { display: flex; gap: 8px; }
 .saved .choice:last-child { flex: 0 0 auto; width: auto; background: none; color: var(--accent); }
 dialog button { width: 100%; box-shadow: none; }
 .status { margin: 0 0 8px; font-size: 20px; font-weight: 600; }
 
-#picker, #steps, #naming { max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 32px); overflow-y: auto; overscroll-behavior: contain; }
-fieldset { display: flex; gap: 8px; margin: 0 0 12px; padding: 0; border: 0; }
+#picker, #steps, #naming, #sos, #about { max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 32px); overflow-y: auto; overscroll-behavior: contain; }
+fieldset { display: flex; gap: 6px; margin: 0 0 12px; padding: 0; border: 0; }
 legend { margin-bottom: 8px; font-size: 17px; font-weight: 600; }
 fieldset label {
   flex: 1;
   display: grid;
   place-items: center;
   min-height: 56px;
-  border: 3px solid var(--accent);
+  border: 3px solid #c8d0da;
   border-radius: 28px;
-  color: var(--accent);
-  font-size: 18px;
+  background: #e9edf2;
+  color: #5b6675;
+  font-size: 17px;
   font-weight: 700;
 }
 fieldset input { position: absolute; opacity: 0; }
-fieldset label:has(:checked) { background: var(--accent); color: #fff; }
+/* Every colour up to the hardest one chosen lights up. */
+fieldset label:has(:checked), fieldset label:has(~ label :checked) { border-color: var(--run); background: var(--run); color: #fff; }
+fieldset label:has([value='novice']) { --run: #1a9c3c; }
+fieldset label:has([value='easy']) { --run: #1667e0; }
+fieldset label:has([value='intermediate']) { --run: #e0202b; }
+fieldset label:has([value='advanced']) { --run: #111111; }
 fieldset label:has(:focus-visible) { outline: 4px solid #ffb000; outline-offset: 2px; }
 summary { padding: 16px 4px; border-top: 1px solid #c8d0da; font-size: 20px; font-weight: 700; touch-action: manipulation; }
 dialog .choice {

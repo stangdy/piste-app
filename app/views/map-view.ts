@@ -4,8 +4,9 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { circle } from '../../core/geo.ts'
 import { normalise, turnBetween } from '../../core/heading.ts'
 import type { Box, ResortPack } from '../../core/resort.ts'
+import type { Piece } from '../../core/route.ts'
 import type { Fix, LatLon } from '../../core/types.ts'
-import { feature, pathFeatures, position } from './layers.ts'
+import { fadeOf, feature, position, routeFeatures } from './layers.ts'
 
 // Bundled with the app so that the map also works offline.
 setWorkerUrl(workerUrl)
@@ -58,8 +59,10 @@ export interface MapView {
   onPoint(listener: (place: Pointed) => void): void
   /** The place in the middle of the view. */
   middle(): Pointed
-  /** Highlights a run, a lift or a route, with any part already covered in grey. Empty lists clear it. */
-  showPath(ahead: LatLon[][], done: LatLon[][]): void
+  /** Highlights a run or a lift. An empty list clears it. */
+  showPath(paths: LatLon[][]): void
+  /** Shows a route, with the part already covered in grey, and fades everything else. Empty lists clear it. */
+  showRoute(ahead: Piece[], done: LatLon[][]): void
   /** Names are left off in the small inset, where they would only be clutter. */
   showNames(on: boolean): void
   showLayers(ids: string[], on: boolean): void
@@ -275,6 +278,7 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
   for (const along of ['mousemove', 'touchmove'] as const) container.addEventListener(along, slide, early)
   for (const end of ['mouseup', 'touchend', 'touchcancel', 'zoomstart', 'rotatestart'] as const) map.on(end, letGo)
 
+  let faded = false
   let named = true
   const hidden = new Set(style.layers.filter((layer) => layer.layout?.visibility === 'none').map((layer) => layer.id))
   const showLayer = (id: string, on: boolean) =>
@@ -325,9 +329,19 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
       heading = degrees
       aimBeam()
     },
-    showPath(ahead, done) {
-      const drawn = pathFeatures(ahead.map(projection.line), done.map(projection.line))
-      void loaded.then(() => map.getSource<GeoJSONSource>('path')!.setData(drawn))
+    showPath(paths) {
+      const coordinates = paths.map((path) => projection.line(path).map(position))
+      void loaded.then(() => map.getSource<GeoJSONSource>('path')!.setData(feature({ type: 'MultiLineString', coordinates })))
+    },
+    showRoute(ahead, done) {
+      const drawn = routeFeatures(ahead.map((piece) => ({ ...piece, path: projection.line(piece.path) })), done.map(projection.line))
+      const fade = drawn.features.length > 0
+      void loaded.then(() => {
+        map.getSource<GeoJSONSource>('route')!.setData(drawn)
+        if (fade === faded) return
+        faded = fade
+        for (const layer of style.layers) for (const [property, value] of fadeOf(layer, fade)) map.setPaintProperty(layer.id, property, value)
+      })
     },
     pose(next, over = 0) {
       const tilting = next.tilted && heights !== undefined

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Fix } from '../../core/types'
 import type { Camera, MapView, Pose } from '../../app/views/map-view'
-import { pathFeatures } from '../../app/views/layers'
+import { fadeOf, routeFeatures, stepBack } from '../../app/views/layers'
 import { createSwitcher } from '../../app/views/switcher'
 
 function fakeView(zoom: number) {
@@ -26,7 +26,7 @@ function fakeView(zoom: number) {
       moved(false)
     },
     north: () => -(camera.bearing ?? 0),
-    showPosition() {}, showHeading() {}, showPath() {}, showNames() {}, showLayers() {}, resize() {},
+    showPosition() {}, showHeading() {}, showPath() {}, showRoute() {}, showNames() {}, showLayers() {}, resize() {},
     pose: (next) => void (pose = next), frame() {}, reveal() {}, showPin() {}, onPoint() {},
     middle: () => ({ at: camera.centre, reach: 10 }),
     onMove: (listener) => void (moved = listener),
@@ -43,12 +43,19 @@ function setUp() {
   return { piste, real, views, userMoves: () => userMoves }
 }
 
-it('draws the covered part of a route in grey, under the way ahead', () => {
+it('draws the covered part of a route under the way ahead, and fades the rest', () => {
   const [a, b, c] = [{ lat: 1, lon: 2 }, { lat: 3, lon: 4 }, { lat: 5, lon: 6 }]
-  expect(pathFeatures([[b, c]], [[a, b]]).features).toMatchObject([
-    { properties: { done: true }, geometry: { coordinates: [[[2, 1], [4, 3]]] } },
-    { properties: { done: false }, geometry: { coordinates: [[[4, 3], [6, 5]]] } },
+  expect(routeFeatures([{ kind: 'run', name: 'A', difficulty: 'easy', path: [b, c] }], [[a, b]]).features).toMatchObject([
+    { properties: { done: true }, geometry: { coordinates: [[2, 1], [4, 3]] } },
+    { properties: { done: false, difficulty: 'easy' }, geometry: { coordinates: [[4, 3], [6, 5]] } },
   ])
+  const [areas, route] = stepBack([
+    { id: 'areas', type: 'fill', source: 'areas', paint: { 'fill-opacity': 0.5 } },
+    { id: 'route', type: 'line', source: 'route' },
+  ])
+  expect(fadeOf(areas!, true)).toEqual([['fill-opacity', 0.2]])
+  expect(fadeOf(areas!, false)).toEqual([['fill-opacity', 0.5]])
+  expect(fadeOf(route!, true)).toEqual([])
 })
 
 describe('switcher', () => {

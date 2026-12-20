@@ -1,4 +1,5 @@
 import { distance, insideBox } from '../core/geo.ts'
+import { nearestRuns } from '../core/locate.ts'
 import { pinChoices, type PinChoice } from '../core/pin.ts'
 import { pinHash, readPin, tidyName } from '../core/pin-link.ts'
 import type { Destination } from '../core/places.ts'
@@ -21,6 +22,11 @@ const EXACT = 10
 /** Closer than this, they are already at the pin. Metres. */
 const HERE = 30
 const UNNAMED = 'your pin'
+/** A pin saved under this name is where the house button leads. */
+const HOME = 'Home'
+const isHome = (name: string | null) => name?.toLowerCase() === HOME.toLowerCase()
+/** Any run this close to home will do to get there. Metres. */
+const HOME_REACH = 500
 
 export interface SavedPin {
   name: string
@@ -52,6 +58,8 @@ export async function setUpPins({ platform, pack, views, here, route, release, s
   const saved = await load<SavedPin[]>(platform, `pins-${pack.id}`, [], isPins)
   let onChange = () => {}
   let fix: Fix | null = null
+  /** The pin being placed is for home. */
+  let forHome = false
 
   let pin: { name: string | null; dropped: LatLon; choices: PinChoice[]; chosen: number } | null = null
 
@@ -64,6 +72,7 @@ export async function setUpPins({ platform, pack, views, here, route, release, s
   const destination = (): Destination | null => {
     const on = choice()
     if (!on) return null
+    if (isHome(pin!.name)) return { kind: 'pin', name: HOME, difficulty: null, goals: nearestRuns(pack.graph, place(), HOME_REACH) }
     const snapped = on.away <= ON_THE_RUN
     return { kind: 'pin', name: pin!.name ?? UNNAMED, difficulty: null, goals: snapped ? on.goals.map((goal) => ({ ...goal, away: 0 })) : on.goals }
   }
@@ -133,8 +142,9 @@ export async function setUpPins({ platform, pack, views, here, route, release, s
     pin.name = name
     const kept = await saved.set([...others, { name, at }])
     onChange()
+    drawHome()
     draw()
-    say(!kept ? 'This phone couldn’t save the pin.' : moved ? `${name} moved here.` : `${name} saved. Find it under “Where to?”.`)
+    say(!kept ? 'This phone couldn’t save the pin.' : isHome(name) ? 'Home saved. Tap the house to find your way back.' : moved ? `${name} moved here.` : `${name} saved. Find it under “Where to?”.`)
   }
 
   /** Opens a pin from a link, or says why not. */
@@ -152,18 +162,31 @@ export async function setUpPins({ platform, pack, views, here, route, release, s
     put(place_)
     views.reveal(place(), freeSpace())
   })
-  byId('pin-go').addEventListener('click', () => {
+  const home = () => saved.get().find((each) => isHome(each.name)) ?? null
+  /** The way to the pin. `oneTap` came straight from the map, so backing out goes straight back there. */
+  const directions = (harder: boolean, oneTap = false) => {
     const to = pin && destination()
     if (!to) return
-    const problem = route.preview(to, route.estimate(to).harder, (how) => {
-      if (how === 'ended') return clear()
+    const problem = route.preview(to, harder ? route.estimate(to).harder : null, (how) => {
+      if (how === 'ended' || oneTap) return clear()
       setMode('pin')
       views.showPath([])
       draw()
     })
     if (problem) byId('pin-note').textContent = problem.text
     else draw()
-  })
+  }
+  const goHome = () => {
+    const to = home()
+    if (!to) return
+    show(to)
+    // The pin's card says so if they are there, and asks first if it takes a harder run.
+    if (!fix || distance(fix, place()) >= HERE) directions(false, true)
+  }
+  const drawHome = () => void (byId('home').hidden = home() === null)
+  drawHome()
+  byId('home').addEventListener('click', goHome)
+  byId('pin-go').addEventListener('click', () => directions(true))
   byId('pin-close').addEventListener('click', clear)
   byId('pin-save').addEventListener('click', () => {
     nameBox.value = pin?.name ?? ''
@@ -183,15 +206,22 @@ export async function setUpPins({ platform, pack, views, here, route, release, s
     say((await platform.share.copy(link)).ok ? 'Link copied. Paste it into a message.' : 'This phone couldn’t share the pin.')
   })
 
-  const aim = () => {
+  const aim = (home = false) => {
     clear()
+    forHome = home
+    byId('aim-title').textContent = home ? 'Move the map until the pin is where you’re staying' : 'Move the map under the pin'
+    byId('aim-set').textContent = home ? 'Set home' : 'Set pin'
     route.dismiss()
     setMode('aim')
     release()
     draw()
   }
-  byId('drop').addEventListener('click', aim)
-  byId('aim-set').addEventListener('click', () => put(views.main.middle()))
+  byId('drop').addEventListener('click', () => aim())
+  byId('aim-set').addEventListener('click', () => {
+    put(views.main.middle())
+    // Too far from any run, it can't be reached, and the card says so.
+    if (forHome && destination()) void keep(HOME)
+  })
   byId('aim-close').addEventListener('click', clear)
 
   return {
@@ -199,10 +229,13 @@ export async function setUpPins({ platform, pack, views, here, route, release, s
     show,
     open,
     clear,
+    home,
+    goHome,
     saved: saved.get,
     remove(name: string) {
       void saved.set(saved.get().filter((each) => each.name !== name))
       onChange()
+      drawHome()
     },
     onChange: (listener: () => void) => void (onChange = listener),
     /** Call with each position, as the time to the pin changes. */

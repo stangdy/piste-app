@@ -1,7 +1,7 @@
 import type { LayerSpecification, RasterDEMSourceSpecification, StyleSpecification } from 'maplibre-gl'
 import type { BaseMap, ResortPack } from '../../core/resort.ts'
 import planIgn from '../../styles/plan-ign.json'
-import { ACCURACY_LAYER, directions, pathLayers, byZoom, FONT, LIFT_COLOUR, resortSources, RUN_COLOUR } from './layers.ts'
+import { ACCURACY_LAYER, directions, pathLayers, byZoom, ROUTE_NAMES, routeLayers, stepBack, FONT, LIFT_COLOUR, resortSources, RUN_COLOUR } from './layers.ts'
 import type { Heights } from '../resorts.ts'
 import { createScaleView, type MapView, type Pose } from './map-view.ts'
 
@@ -51,7 +51,7 @@ function realStyle(pack: ResortPack, levels: number[]): StyleSpecification {
       ),
       ...resortSources(pack),
     },
-    layers: [
+    layers: stepBack([
       { id: 'background', type: 'background', paint: { 'background-color': '#dfe6ea' } },
       ...background.filter((layer) => layer.type !== 'symbol'),
       {
@@ -68,6 +68,8 @@ function realStyle(pack: ResortPack, levels: number[]): StyleSpecification {
         paint: { 'line-color': LIFT_COLOUR, 'line-width': byZoom(3, 5), 'line-dasharray': [2, 1] },
       },
       directions(14, 25, 90, 2),
+      ...routeLayers(4, 9),
+      directions(14, 28, 90, 2, true),
       // The background's names go over the runs, or the runs would hide them. The app's own names come first where they clash.
       ...background.filter((layer) => layer.type === 'symbol'),
       ACCURACY_LAYER,
@@ -84,7 +86,8 @@ function realStyle(pack: ResortPack, levels: number[]): StyleSpecification {
         layout: { 'symbol-placement': 'line-center', 'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': 16 },
         paint: { 'text-color': LIFT_COLOUR, 'text-halo-color': '#fff', 'text-halo-width': 2.5 },
       },
-    ],
+      ROUTE_NAMES(14, 17),
+    ]),
   }
 }
 

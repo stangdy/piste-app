@@ -67,3 +67,12 @@ describe('getting around', () => {
     expect(reachable(graph, village, (edge) => edge.kind !== 'lift').has(lift('Grand Plan').to)).toBe(false)
   })
 })
+
+it('has rescue numbers that can be dialled from any phone', () => {
+  const { emergency }: ResortPack = JSON.parse(readFileSync('resorts/sainte-foy/pack.json', 'utf8'))
+  expect(emergency.map(({ phone }) => phone)).toContain('112')
+  for (const { phone, shown } of emergency) {
+    expect(phone).toMatch(/^(112|\+\d{8,14})$/)
+    if (phone !== '112') expect(shown.replaceAll(' ', '')).toBe(phone)
+  }
+})

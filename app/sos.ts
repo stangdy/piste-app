@@ -1,0 +1,59 @@
+import { insideBox } from '../core/geo.ts'
+import { locate } from '../core/locate.ts'
+import type { ResortPack } from '../core/resort.ts'
+import type { Fix } from '../core/types.ts'
+import { byId } from './dom.ts'
+import { describeLine, metres } from './words.ts'
+
+/** Older than this, a position may no longer be where they are. Seconds. */
+const OLD = 30
+
+const ago = (seconds: number) => (seconds < 90 ? `${Math.round(seconds)} seconds` : `${Math.round(seconds / 60)} minutes`)
+
+/**
+ * Who to call, and what to tell them. Opening it calls nobody: that takes a tap on a
+ * number, and the phone shows it first. `real` must never give a demo's position.
+ */
+export function setUpSos(pack: ResortPack, real: () => Fix | null) {
+  const sos = byId('sos') as HTMLDialogElement
+  let timer: ReturnType<typeof setInterval> | undefined
+
+  byId('sos-calls').replaceChildren(
+    ...pack.emergency.map(({ name, phone, shown }) => {
+      const call = document.createElement('a')
+      call.className = 'call'
+      call.href = `tel:${phone}`
+      const number = document.createElement('span')
+      number.textContent = shown
+      call.append(`Call ${name}`, number)
+      return call
+    }),
+  )
+
+  const draw = () => {
+    const fix = real()
+    byId('sos-position').hidden = fix === null
+    if (!fix) {
+      byId('sos-where').textContent = 'This phone doesn’t know where you are yet'
+      byId('sos-more').textContent = 'Tell them the name of the run or lift, and the number on the nearest piste marker.'
+      return
+    }
+    const spot = locate(pack.graph, fix, null)
+    const edge = spot && pack.graph.edges[spot.edge]!
+    byId('sos-where').textContent = edge ? describeLine(edge) : insideBox(fix, pack.bbox) ? 'Not on a run or lift' : `Away from ${pack.name}`
+    byId('sos-position').textContent = `${fix.lat.toFixed(5)}, ${fix.lon.toFixed(5)}`
+    const age = (Date.now() - fix.time) / 1000
+    byId('sos-more').textContent = [
+      `Right to within ${metres(fix.accuracy)}.`,
+      ...(age > OLD ? [`This is from ${ago(age)} ago, so check it is still right.`] : []),
+    ].join(' ')
+  }
+
+  byId('open-sos').addEventListener('click', () => {
+    ;(byId('about') as HTMLDialogElement).close()
+    draw()
+    sos.showModal()
+    timer = setInterval(draw, 1000)
+  })
+  sos.addEventListener('close', () => clearInterval(timer))
+}

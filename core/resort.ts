@@ -18,6 +18,15 @@ export interface BaseMap {
   attribution: string
 }
 
+export interface EmergencyNumber {
+  /** Follows "Call". */
+  name: string
+  /** As dialled, with the country code if it has one. */
+  phone: string
+  /** The number as people write it, or where it works. */
+  shown: string
+}
+
 /** resorts/<id>/resort.json: written by hand, one per resort. */
 export interface ResortConfig {
   id: string
@@ -32,6 +41,10 @@ export interface ResortConfig {
   joinDistance: number
   /** Lift names as mapped, with other names used for them. The build fails if one is missing. */
   lifts: Record<string, string[]>
+  /** Lifts with toilets at the bottom that the resort lists but the map data lacks. */
+  toiletsAtLifts: string[]
+  /** Who to call for help, the best first. Only numbers the resort itself publishes. */
+  emergency: EmergencyNumber[]
   /** Opening hours per lift and season. Null until confirmed with the resort. */
   liftHours: null
   baseMaps: BaseMap[]
@@ -44,7 +57,7 @@ export interface Area {
 }
 
 export interface Place {
-  kind: 'restaurant' | 'peak' | 'col' | 'parking' | 'settlement'
+  kind: 'restaurant' | 'toilets' | 'peak' | 'col' | 'parking' | 'settlement'
   name: string
   at: Point
 }
@@ -78,6 +91,7 @@ export interface ResortPack {
   boundary: LatLon[]
   areas: Area[]
   places: Place[]
+  emergency: EmergencyNumber[]
   official: OfficialMap | null
   graph: Graph
 }

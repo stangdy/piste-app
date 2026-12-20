@@ -1,5 +1,6 @@
 import { insideBox } from '../../core/geo.ts'
 import type { Box } from '../../core/resort.ts'
+import type { Piece } from '../../core/route.ts'
 import type { Fix, LatLon } from '../../core/types.ts'
 import type { MapView, Pointed } from './map-view.ts'
 
@@ -19,8 +20,10 @@ export interface Switcher {
   showPosition(fix: Fix | null): void
   /** Which way the user faces, in degrees from north, or null if unknown. */
   showHeading(degrees: number | null): void
-  /** Highlights a run, a lift or a route on every view, with any part already covered in grey. An empty list clears it. */
-  showPath(ahead: LatLon[][], done?: LatLon[][]): void
+  /** Highlights a run or a lift on every view. An empty list clears it. */
+  showPath(paths: LatLon[][]): void
+  /** Shows a route on every view, with the part already covered in grey, and fades everything else. No lists clear it. */
+  showRoute(ahead?: Piece[], done?: LatLon[][]): void
   /** Keeps the position centred until the user moves the map. */
   follow(on: boolean): void
   /** 'upright' is each map's normal way up, 'facing' turns with the user, and 'turned' is how they left it. */
@@ -56,7 +59,8 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
   let tell = (_north: number) => {}
   let heading: number | null = null
   let expected: number | null = null
-  let path: [ahead: LatLon[][], done: LatLon[][]] = [[], []]
+  let paths: LatLon[][] = []
+  let route: [ahead: Piece[], done: LatLon[][]] = [[], []]
   let pin: LatLon | null = null
   let point = (_place: Pointed) => {}
   let tilted = false
@@ -141,7 +145,8 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
       next.container.hidden = false
       next.showPosition(latest)
       next.showHeading(heading)
-      next.showPath(...path)
+      next.showPath(paths)
+      next.showRoute(...route)
       next.showPin(pin)
       arrange()
       main.look({ ...camera, bearing })
@@ -161,10 +166,15 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
       inset.showHeading(degrees)
       if (facing && degrees !== null) turnTo(degrees, TURN)
     },
-    showPath(ahead, done = []) {
-      path = [ahead, done]
-      main.showPath(...path)
-      inset.showPath(...path)
+    showPath(next) {
+      paths = next
+      main.showPath(paths)
+      inset.showPath(paths)
+    },
+    showRoute(ahead = [], done = []) {
+      route = [ahead, done]
+      main.showRoute(...route)
+      inset.showRoute(...route)
     },
     follow(on) {
       following = on

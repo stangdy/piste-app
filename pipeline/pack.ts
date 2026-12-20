@@ -12,6 +12,9 @@ const DIFFICULTIES: Record<string, Difficulty> = {
   novice: 'novice', easy: 'easy', intermediate: 'intermediate', advanced: 'advanced', expert: 'advanced', extreme: 'advanced',
 }
 
+/** Few toilets have a name of their own. */
+const UNNAMED_TOILETS = 'Toilets'
+
 export interface PackResult {
   pack: ResortPack
   /** Worth a look, but safe to ship. */
@@ -68,8 +71,14 @@ export function buildPack(config: ResortConfig, source: Source, terrain: Box, of
     const kind = placeKind(e)
     const at = positionOf(e)
     if (!kind || !at || !insidePolygon(at, boundary)) return []
-    return [{ kind, name: e.tags!['name']!, at: withHeight(at) }]
+    return [{ kind, name: e.tags!['name'] ?? UNNAMED_TOILETS, at: withHeight(at) }]
   })
+
+  for (const name of config.toiletsAtLifts) {
+    const lift = graph.edges.find((edge) => edge.kind === 'lift' && edge.name === name)
+    if (lift) places.push({ kind: 'toilets', name: `Toilets at ${name}`, at: lift.path[0]! })
+    else problems.push(`toilets are listed at "${name}", which is not a lift`)
+  }
 
   return {
     pack: {
@@ -84,6 +93,7 @@ export function buildPack(config: ResortConfig, source: Source, terrain: Box, of
       boundary,
       areas,
       places,
+      emergency: config.emergency,
       official: official && matchOfficialMap(official, graph),
       graph,
     },
@@ -134,6 +144,7 @@ function check(config: ResortConfig, lines: Line[], graph: ResortPack['graph']):
 }
 
 function placeKind({ tags = {} }: OsmElement): Place['kind'] | null {
+  if (tags['amenity'] === 'toilets') return 'toilets'
   if (!tags['name']) return null
   if (tags['natural'] === 'peak') return 'peak'
   if (tags['natural'] === 'saddle') return 'col'

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { bearing, destination, distance, pathLength, stretch } from '../../core/geo'
 import type { Edge } from '../../core/graph'
 import { locate, nearestRuns, type Spot } from '../../core/locate'
+import { destinations, quickest } from '../../core/places'
 import type { ResortPack } from '../../core/resort'
 import { findRoute, nextLift, startsFrom, upTo } from '../../core/route'
 import type { Fix, LatLon } from '../../core/types'
@@ -163,5 +164,21 @@ describe('routes', () => {
       expect(goals, name).not.toEqual([])
       if (kind !== 'col') expect(findRoute(graph, village, goals, upTo('intermediate')), name).not.toBeNull()
     }
+  })
+
+  it('finds the quickest place of a kind, counting the walk from the run', () => {
+    const options = destinations(pack).filter((to) => to.kind === 'restaurant')
+    const seconds = (to: (typeof options)[number], start: Spot) => {
+      const route = findRoute(graph, startsFrom(graph, start, upTo('intermediate')), to.goals, upTo('intermediate'))
+      return route ? route.seconds + route.end.away : Infinity
+    }
+    for (let edge = 0; edge < graph.edges.length; edge += 7) {
+      const start = { edge, along: 0, away: 0 }
+      const best = quickest(pack, start, options, upTo('intermediate'))
+      const times = options.map((to) => seconds(to, start))
+      if (!best) expect(Math.min(...times)).toBe(Infinity)
+      else expect(seconds(best, start)).toBe(Math.min(...times))
+    }
+    expect(quickest(pack, { edge: 0, along: 0, away: 0 }, [], () => true)).toBeNull()
   })
 })

@@ -1,8 +1,10 @@
 import type { ResortPack } from '../../core/resort.ts'
-import { ACCURACY_LAYER, directions, pathLayers, byZoom, FONT, LIFT_COLOUR, resortSources, RUN_COLOUR } from './layers.ts'
+import { ACCURACY_LAYER, directions, pathLayers, byZoom, ROUTE_NAMES, routeLayers, stepBack, FONT, LIFT_COLOUR, resortSources, RUN_COLOUR } from './layers.ts'
 import { createScaleView, type MapView } from './map-view.ts'
 
 const BLACK = '#111'
+
+const TOILETS = '#0f766e'
 
 /** The app's own piste map: shaded mountain, bold runs, lifts and places. All of it works offline. */
 export function createPisteMap(container: HTMLElement, pack: ResortPack, up: number, terrainUrl: string): MapView {
@@ -18,7 +20,7 @@ export function createPisteMap(container: HTMLElement, pack: ResortPack, up: num
       },
       ...resortSources(pack),
     },
-    layers: [
+    layers: stepBack([
       { id: 'background', type: 'background', paint: { 'background-color': '#dbe6ee' } },
       { id: 'terrain', type: 'raster', source: 'terrain', paint: { 'raster-fade-duration': 0 } },
       { id: 'areas', type: 'fill', source: 'areas', paint: { 'fill-color': '#fff', 'fill-opacity': 0.9 } },
@@ -36,19 +38,21 @@ export function createPisteMap(container: HTMLElement, pack: ResortPack, up: num
       },
       {
         id: 'restaurants', type: 'circle', source: 'places', minzoom: 13.5,
-        filter: ['==', ['get', 'kind'], 'restaurant'],
-        paint: { 'circle-radius': 6, 'circle-color': '#c2410c', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 },
+        filter: ['in', ['get', 'kind'], ['literal', ['restaurant', 'toilets']]],
+        paint: { 'circle-radius': 6, 'circle-color': ['match', ['get', 'kind'], 'toilets', TOILETS, '#c2410c'], 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 },
       },
+      ...routeLayers(5, 14),
+      directions(18, 36, 110, 0, true),
       ACCURACY_LAYER,
       directions(18, 36, 110, 0),
       {
         id: 'place-names', type: 'symbol', source: 'places', minzoom: 14,
-        filter: ['in', ['get', 'kind'], ['literal', ['restaurant', 'col', 'peak']]],
+        filter: ['in', ['get', 'kind'], ['literal', ['restaurant', 'toilets', 'col', 'peak']]],
         layout: {
           'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': 13,
           'text-variable-anchor': ['top', 'bottom', 'left', 'right'], 'text-radial-offset': 0.8,
         },
-        paint: { 'text-color': '#7c2d12', 'text-halo-color': '#fff', 'text-halo-width': 2 },
+        paint: { 'text-color': ['match', ['get', 'kind'], 'toilets', TOILETS, '#7c2d12'], 'text-halo-color': '#fff', 'text-halo-width': 2 },
       },
       {
         id: 'run-names', type: 'symbol', source: 'runs', minzoom: 13,
@@ -66,6 +70,7 @@ export function createPisteMap(container: HTMLElement, pack: ResortPack, up: num
         },
         paint: { 'text-color': '#fff', 'text-halo-color': LIFT_COLOUR, 'text-halo-width': 4 },
       },
-    ],
+      ROUTE_NAMES(13, 19),
+    ]),
   })
 }

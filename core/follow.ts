@@ -1,5 +1,5 @@
-import { distance, nearestOnPath } from './geo.ts'
-import type { Route, Step } from './route.ts'
+import { distance, nearestOnPath, pathLength, stretch } from './geo.ts'
+import type { Piece, Route, Step } from './route.ts'
 import type { Fix, LatLon } from './types.ts'
 
 /** Further than this from the route, plus GPS doubt, counts as off it. Metres. */
@@ -46,6 +46,20 @@ export function createFollower(path: readonly LatLon[]) {
     along = best.along
     return { state: total - along < ARRIVED ? 'arrived' : 'on', along }
   }
+}
+
+/** A route cut where the skier is: what they have covered, and what lies ahead. */
+export function split({ path, pieces }: Pick<Route, 'path' | 'pieces'>, along: number): { done: LatLon[][]; ahead: Piece[] } {
+  if (along <= 0) return { done: [], ahead: [...pieces] }
+  let before = 0
+  const ahead = pieces.flatMap((piece): Piece[] => {
+    const length = pathLength(piece.path)
+    const from = along - before
+    before += length
+    if (from <= 0) return [piece]
+    return from < length ? [{ ...piece, path: stretch(piece.path, from, length) }] : []
+  })
+  return { done: [stretch(path, 0, along)], ahead }
 }
 
 /** What is left of a route: its steps from the current one on, and the time. */

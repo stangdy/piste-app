@@ -15,6 +15,7 @@ import { setUpPosition } from './position.ts'
 import { setUpRoute } from './route.ts'
 import { loadResort } from './resorts.ts'
 import { surroundings, type MapView } from './views/map-view.ts'
+import { setUpSos } from './sos.ts'
 import { createOfficialMap } from './views/official-map.ts'
 import { createPisteMap } from './views/piste-map.ts'
 import { createRealMap } from './views/real-map.ts'
@@ -29,7 +30,7 @@ platform.connectivity.watch((online) => {
 })
 
 const about = byId('about') as HTMLDialogElement
-byId('open-about').addEventListener('click', () => about.showModal())
+for (const id of ['open-about', 'trip-menu']) byId(id).addEventListener('click', () => about.showModal())
 
 setUpOffline()
 void setUpGlove(platform)
@@ -64,6 +65,7 @@ const position = setUpPosition(
   () => void heading.ask(),
   route.onFollow,
 )
+setUpSos(pack, position.real)
 
 void setUpDownload(platform, resortTiles(pack, surroundings(pack), heights))
 

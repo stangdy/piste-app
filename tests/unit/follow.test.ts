@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { createFollower, remaining } from '../../core/follow'
-import { destination, stretch } from '../../core/geo'
+import { createFollower, remaining, split } from '../../core/follow'
+import { destination, pathLength, stretch } from '../../core/geo'
 import { locate, type Spot } from '../../core/locate'
 import { destinations } from '../../core/places'
 import type { ResortPack } from '../../core/resort'
@@ -45,6 +45,17 @@ describe('following a route', () => {
     const again = findRoute(graph, here, [village], upTo('intermediate'))!
     expect(again.steps[0]!.name).toBe(wrong.name)
     expect(again.steps.slice(1).some((step) => step.difficulty === 'advanced')).toBe(false)
+  })
+
+  it('splits the route where the skier is, losing nothing', () => {
+    const length = pathLength(home.path)
+    const total = (paths: LatLon[][]) => paths.reduce((sum, path) => sum + pathLength(path), 0)
+    expect(split(home, 0)).toEqual({ done: [], ahead: home.pieces })
+    for (let along = 5; along <= length; along += 37) {
+      const { done, ahead } = split(home, along)
+      expect(total(done) + total(ahead.map((piece) => piece.path))).toBeCloseTo(length, -1)
+    }
+    expect(split(home, length + 1).ahead).toEqual([])
   })
 
   it('counts down the steps', () => {

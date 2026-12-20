@@ -85,6 +85,8 @@ export function setUpPosition(platform: Platform, pack: ResortPack, views: Switc
   start()
 
   return {
+    /** Where they really are, whatever a demo shows. */
+    real: () => real,
     /** Shows a made-up position instead of the real one, until called with null. */
     pretend(next: Fix | null) {
       pretending = next !== null
