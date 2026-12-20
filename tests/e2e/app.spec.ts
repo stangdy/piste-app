@@ -711,6 +711,8 @@ test.describe('3D', () => {
   test.use({ permissions: ['geolocation'], geolocation: ON_RUN })
 
   test('leans the app map and the real map back, but not the resort’s drawing', async ({ page, app }, testInfo) => {
+    // Drawing three maps in 3D without a graphics chip takes most of a minute and a half.
+    test.setTimeout(240_000)
     const heights: string[] = []
     page.on('request', (request) => {
       if (request.url().includes('/heights/')) heights.push(request.url())
