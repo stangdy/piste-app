@@ -12,6 +12,8 @@ async function mapReady(page: Page) {
     await expect(page.locator(id)).toHaveAttribute('data-ready', '', { timeout: 20_000 })
   }
 }
+/** Where north is on every map when it is the normal way up: to the left, as on the resort's drawing. */
+const NORTH = 260
 const offlineReady = (page: Page) => expect(page.locator('#offline-ready')).toHaveText('Ready for offline use')
 
 /** Where a view's position dot is, in pixels from the middle of that view. */
@@ -154,10 +156,12 @@ test.describe('turning the map', () => {
 
     await compass.click()
     await expect(compass).toHaveAttribute('aria-pressed', 'false')
-    // The resort's drawing has north to its left when it is the normal way up.
-    await expect.poll(async () => near(await pointing(page, '#needle'), 260)).toBeLessThan(6)
-    await page.locator('#base').click()
-    await expect.poll(async () => near(await pointing(page, '#needle'), 0)).toBeLessThan(1)
+    // Every map has the same normal way up, so switching never turns anyone round.
+    for (const button of ['#base', '#switch', '#switch', '#base']) {
+      await expect.poll(async () => near(await pointing(page, '#needle'), NORTH)).toBeLessThan(2)
+      await page.locator(button).click()
+    }
+    await expect.poll(async () => near(await pointing(page, '#needle'), NORTH)).toBeLessThan(2)
   })
 
   test('two fingers turn the map, but a pinch does not', async ({ page, context, app, browserName }) => {
@@ -183,17 +187,18 @@ test.describe('turning the map', () => {
       await page.waitForTimeout(600)
     }
     await touch(6, 110)
-    expect(await pointing(page, '#needle')).toBe(0)
+    const normal = await pointing(page, '#needle')
+    expect(near(normal, NORTH)).toBeLessThan(2)
 
     await touch(80, 60)
     const turned = await pointing(page, '#needle')
-    expect(turned).toBeGreaterThan(40)
-    expect(turned).toBeLessThan(90)
+    expect(near(turned, normal)).toBeGreaterThan(40)
+    expect(near(turned, normal)).toBeLessThan(90)
     await page.locator('#switch').click()
     expect(await pointing(page, '#needle')).toBe(turned)
 
     await page.getByRole('button', { name: 'Turn the map back to normal' }).click()
-    await expect.poll(() => pointing(page, '#needle')).toBe(0)
+    await expect.poll(() => pointing(page, '#needle')).toBe(normal)
   })
 })
 
@@ -260,11 +265,11 @@ test.describe('routes', () => {
 
     await page.getByRole('button', { name: 'End' }).click()
     await expect(banner).toBeHidden()
-    await expect.poll(() => pointing(page, '#needle')).toBe(0)
+    await expect.poll(async () => Math.abs((await pointing(page, '#needle')) - NORTH)).toBeLessThan(2)
     await expect(page.locator('#here')).toContainText('La Savonnette')
   })
 
-  test('says when a colour limit makes it impossible', async ({ page, app }) => {
+  test('asks before using a run harder than the limit', async ({ page, app }, testInfo) => {
     await page.goto(app.url)
     await mapReady(page)
     await expect(page.locator('#here')).toBeVisible()
@@ -273,9 +278,27 @@ test.describe('routes', () => {
     await page.locator('summary', { hasText: 'passes' }).click()
     await page.locator('#picker').getByRole('button', { name: 'Col de l\'Aiguille' }).click()
     await expect(page.locator('#picker-problem')).toContainText('without a red run')
+    await page.screenshot({ path: testInfo.outputPath('harder.png') })
+    await page.getByRole('button', { name: 'Show with a red run' }).click()
+    await expect(page.locator('#preview-warning')).toContainText(/Harder than you chose: .*\(red\)/)
+    await page.waitForTimeout(800)
+    await page.screenshot({ path: testInfo.outputPath('harder-preview.png') })
+
+    // That was for one trip only.
+    await page.getByRole('button', { name: 'Close route' }).click()
+    await page.getByRole('button', { name: 'Find the way somewhere' }).click()
+    await expect(page.locator('#picker-trouble')).toBeHidden()
+    await page.locator('#picker').getByRole('button', { name: 'Col de l\'Aiguille' }).click()
+    await expect(page.locator('#picker-problem')).toContainText('without a red run')
+    await page.getByText('Red', { exact: true }).click()
+    await expect(page.locator('#picker-trouble')).toBeHidden()
+    await page.locator('#picker').getByRole('button', { name: 'Col de l\'Aiguille' }).click()
+    await expect(page.locator('#preview')).toBeVisible()
+    await expect(page.locator('#preview-warning')).toBeHidden()
   })
 
-  test('can be tried from home', async ({ page, context, app }) => {
+  test('can be tried from home', async ({ page, context, app }, testInfo) => {
+    test.setTimeout(120_000)
     await context.setGeolocation(LONDON)
     await page.goto(app.url)
     await mapReady(page)
@@ -285,6 +308,19 @@ test.describe('routes', () => {
     await expect(page.getByRole('button', { name: 'Start' })).toBeHidden()
     await page.getByRole('button', { name: 'Steps' }).click()
     await expect(page.locator('#steps-list')).toContainText('Ride Grand Plan')
+    await page.locator('#steps').getByRole('button', { name: 'Close' }).click()
+
+    await page.getByRole('button', { name: 'Try it' }).click()
+    await expect(page.locator('#demo-badge')).toBeVisible()
+    await expect(page.locator('#banner')).toContainText('Ride Grand Plan')
+    await page.waitForTimeout(4000)
+    await page.screenshot({ path: testInfo.outputPath('demo.png') })
+    await expect(page.locator('#banner')).toContainText('You’ve arrived at Les Brevettes', { timeout: 90_000 })
+    // The pretend position goes, and the real one is back.
+    await page.getByRole('button', { name: 'Done' }).click()
+    await expect(page.locator('#demo-badge')).toBeHidden()
+    await expect(page.locator('#here')).toBeHidden()
+    await expect(page.locator('#message')).toContainText('km from')
   })
 })
 
@@ -326,7 +362,7 @@ test.describe('pins', () => {
     await page.getByRole('button', { name: 'Follow my position' }).click()
     await page.waitForTimeout(800)
 
-    await hold(page, 52, -60)
+    await hold(page, -68, -41)
     await expect(card(page)).toContainText('La Savonnette')
     await expect(page.locator('#piste-map .pin')).toBeVisible()
     await page.screenshot({ path: testInfo.outputPath('pin.png') })
@@ -393,7 +429,7 @@ test.describe('pins', () => {
       Object.defineProperty(navigator, 'share', { value: async (data: object) => void Object.assign(window, { shared: data }) })
     })
     await there(page, app)
-    await hold(page, 52, -60)
+    await hold(page, -68, -41)
     await page.getByRole('button', { name: 'Share' }).click()
     const { url } = await page.evaluate(() => (window as unknown as { shared: { url: string } }).shared)
     expect(url).toContain(`${app.url}#pin=45.5`)
@@ -548,7 +584,8 @@ test.describe('facing', () => {
     await page.getByRole('button', { name: 'Follow my position' }).click()
     await face(page, 90)
     await expect(page.locator('#piste-map .beam')).toBeVisible()
-    expect(Math.abs((await pointing(page, '#piste-map .you')) - 90)).toBeLessThan(4)
+    // East is nearly straight up, on every map.
+    expect(Math.abs((await pointing(page, '#piste-map .you')) - 350)).toBeLessThan(4)
     await page.screenshot({ path: testInfo.outputPath('beam.png') })
 
     // The resort's drawing looks from the west, so east is up its page.

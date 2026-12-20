@@ -4,7 +4,8 @@ import type { Difficulty } from '../core/graph.ts'
 import { nearestRuns, type Spot } from '../core/locate.ts'
 import type { Destination } from '../core/places.ts'
 import type { ResortPack } from '../core/resort.ts'
-import { findRoute, mainLifts, startsFrom, upTo, type Route, type Step } from '../core/route.ts'
+import { createRide } from '../core/ride.ts'
+import { findRoute, harderThan, mainLifts, startsFrom, upTo, type Route, type Step } from '../core/route.ts'
 import type { Fix } from '../core/types.ts'
 import { byId, freeSpace } from './dom.ts'
 import type { Heading } from './heading.ts'
@@ -22,6 +23,8 @@ const OFF_PISTE = 50
 const SOON = 150
 /** How far ahead to look for the way the route goes. Metres. */
 const AHEAD = 60
+/** How often the demo moves on. Milliseconds. */
+const DEMO_STEP = 250
 const LIMITS: Difficulty[] = ['easy', 'intermediate', 'advanced']
 
 const minutes = (seconds: number) => `${Math.max(1, Math.round(seconds / 60))}\u00a0min`
@@ -34,9 +37,20 @@ const instruction = (step: Step) =>
       ? `Follow ${step.name ?? 'the connecting path'}`
       : `Ski ${step.name ? describeLine(step) : `the unnamed ${COLOUR_NAMES[step.difficulty]} run`}`
 
+/** Why there is no route, and the colour they would have to accept for there to be one. */
+export interface Trouble {
+  text: string
+  harder: Difficulty | null
+}
+
 interface Trip {
   to: Destination
+  /** The hardest run they asked for. */
+  preferred: Difficulty
+  /** The hardest they have agreed to for this trip. */
   hardest: Difficulty
+  /** There was no way without something harder than they asked for. */
+  stretched: boolean
   route: Route
   follow: ReturnType<typeof createFollower>
   length: number
@@ -58,16 +72,19 @@ interface Surroundings {
   heading: Heading
   /** Centres the map on the skier. */
   follow: () => void
+  /** Shows a made-up position, until called with null. */
+  pretend: (fix: Fix | null) => void
   say: (text: string) => void
 }
 
 /** Finds the way to a lift, run, place or pin, shows it, and guides the skier there. Works with no signal. */
-export function setUpRoute({ platform, pack, views, here, heading, follow, say }: Surroundings) {
+export function setUpRoute({ platform, pack, views, here, heading, follow, pretend, say }: Surroundings) {
   const { graph } = pack
   const details = byId('steps') as HTMLDialogElement
   let fix: Fix | null = null
   let trip: Trip | null = null
   let letSleep: Stop | null = null
+  let demo: ReturnType<typeof setInterval> | null = null
 
   /** Where to start from: their run or lift, the nearest run, or the bottom of the resort if they are away. */
   const origin = (): Spot | null => {
@@ -80,14 +97,16 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, say }
   const hardest = () => (document.querySelector('input[name="hardest"]:checked') as HTMLInputElement).value as Difficulty
 
   /** The way there, or why there isn't one. */
-  const find = (to: Destination, limit = hardest()): Route | string => {
+  const find = (to: Destination, limit = hardest()): Route | Trouble => {
     const start = origin()
-    if (!start) return 'You’re too far from the runs to plan a route.'
+    if (!start) return { text: 'You’re too far from the runs to plan a route.', harder: null }
     const search = (allow: ReturnType<typeof upTo>) => findRoute(graph, startsFrom(graph, start, allow), to.goals, allow)
     const route = search(upTo(limit))
     if (route) return route
     const harder = LIMITS.slice(LIMITS.indexOf(limit) + 1).find((each) => search(upTo(each)))
-    return harder ? `You can’t get to ${to.name} without a ${COLOUR_NAMES[harder]} run.` : `There’s no way to ${to.name} from here.`
+    return harder
+      ? { text: `You can’t get to ${to.name} without a ${COLOUR_NAMES[harder]} run.`, harder }
+      : { text: `There’s no way to ${to.name} from here.`, harder: null }
   }
 
   const drawSteps = (steps: Step[]) => {
@@ -106,20 +125,24 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, say }
     byId('steps-end').textContent = walk > OFF_PISTE ? `Then ${metres(walk)} from the run to ${to.name}.` : ''
   }
 
-  const drawPreview = ({ to, route }: Trip) => {
+  const drawPreview = ({ to, route, preferred, stretched }: Trip) => {
     byId('preview-title').textContent = `To ${to.name}`
     byId('preview-total').textContent = `About ${minutes(route.seconds)}, ${metres(route.metres)}`
     byId('preview-way').replaceChildren(
       ...route.steps.flatMap((step, i) => [i ? ' › ' : '', sign(step), step.name ?? called(step)]),
     )
+    const hard = harderThan(preferred, route)
+    const names = [...new Set(hard.map((step) => `${step.name ?? 'unnamed run'} (${COLOUR_NAMES[step.difficulty!]})`))].join(', ')
+    byId('preview-warning').hidden = hard.length === 0 && !stretched
+    byId('preview-warning').textContent = names ? `Harder than you chose: ${names}` : 'Has a short stretch that’s harder than you chose'
     const notes = []
-    if (!fix) notes.push(`From the ${graph.edges[origin()!.edge]!.name} lift, as you’re not at the resort.`)
+    if (!fix) notes.push(`From the ${graph.edges[origin()!.edge]!.name} lift, as you’re not at the resort. Try it to see how navigation works.`)
     if (route.end.away > OFF_PISTE) {
       notes.push(`The route stops on the run, ${metres(route.end.away)} from ${to.name}. This app can’t guide you off the pistes.`)
     }
     byId('preview-note').textContent = notes.join(' ')
     byId('preview-note').hidden = notes.length === 0
-    byId('preview-start').hidden = fix === null
+    byId('preview-start').textContent = fix ? 'Start' : 'Try it'
     drawSteps(route.steps)
   }
 
@@ -148,7 +171,7 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, say }
     byId('banner-now').replaceChildren(...title)
     byId('banner-next').textContent = after
     byId('trip-time').textContent = arrived ? 'Arrived' : minutes(left.seconds)
-    byId('trip-rest').textContent = arrived ? to.name : `${metres(left.metres)} · ${clock(left.seconds)}`
+    byId('trip-rest').textContent = arrived ? to.name : `${metres(left.metres)} · ${demo ? 'demo' : clock(left.seconds)}`
     byId('trip-end').textContent = arrived ? 'Done' : 'End'
     drawSteps(left.steps)
     const covered = arrived ? length : along
@@ -167,16 +190,19 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, say }
   }
 
   /** Plans a trip, or returns why it can't be. */
-  const plan = (to: Destination, limit: Difficulty, onClose: Trip['onClose']): string | null => {
-    const route = find(to, limit)
-    if (typeof route === 'string') return route
-    trip = { to, hardest: limit, route, follow: createFollower(route.path), length: pathLength(route.path), along: 0, told: false, arrived: false, onClose }
+  const plan = (to: Destination, preferred: Difficulty, limit: Difficulty, onClose: Trip['onClose']): Trouble | null => {
+    // Having agreed to one harder run is no reason to be sent down another.
+    const easier = find(to, preferred)
+    const route = 'text' in easier && limit !== preferred ? find(to, limit) : easier
+    if ('text' in route) return route
+    trip = { to, preferred, hardest: limit, stretched: route !== easier, route, follow: createFollower(route.path), length: pathLength(route.path), along: 0, told: false, arrived: false, onClose }
     views.showPath([route.path])
     return null
   }
 
   const close = (how: 'back' | 'ended') => {
     const { onClose } = trip!
+    const wasDemo = demo !== null
     if (mode() === 'navigate') {
       letSleep?.()
       letSleep = null
@@ -188,7 +214,14 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, say }
     views.showPath([])
     setMode('browse')
     draw()
-    onClose(how)
+    if (wasDemo) {
+      clearInterval(demo!)
+      demo = null
+      document.body.classList.remove('demo')
+      pretend(null)
+    }
+    // Nobody has been anywhere after a demo, so it ends back where it was chosen.
+    onClose(wasDemo ? 'back' : how)
   }
 
   const recentre = () => {
@@ -196,16 +229,31 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, say }
     views.face()
   }
 
+  /** Plays a trip along the route, for trying things out away from the resort. */
+  const startDemo = (route: Route) => {
+    const ride = createRide(route.path)
+    const move = (seconds: number) => {
+      const { at, course, done } = ride(seconds)
+      if (done) clearInterval(demo!)
+      pretend({ ...at, accuracy: 5, altitude: null, course, speed: 10, time: Date.now() })
+    }
+    document.body.classList.add('demo')
+    demo = setInterval(() => document.hidden || move(DEMO_STEP / 1000), DEMO_STEP)
+    move(0)
+  }
+
   const start = () => {
-    if (!trip || !fix) return
+    if (!trip) return
+    const real = fix !== null
     // They may have moved since the route was planned. If that leaves no way, the old one will do.
-    plan(trip.to, trip.hardest, trip.onClose)
+    if (real) plan(trip.to, trip.preferred, trip.hardest, trip.onClose)
     setMode('navigate')
+    if (!real) startDemo(trip.route)
     views.lower(true)
     draw()
     recentre()
     // Asks for the compass, which most phones allow only straight after a tap.
-    void heading.ask()
+    if (real) void heading.ask()
     void platform.keepAwake.start().then((lock) => {
       if (!lock.ok) return
       if (trip && mode() === 'navigate' && !letSleep) letSleep = lock.value
@@ -230,13 +278,15 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, say }
 
   return {
     /** Rough time to somewhere in words, or why it can't be reached. */
-    estimate(to: Destination): string {
+    estimate(to: Destination): Trouble {
       const route = find(to)
-      return typeof route === 'string' ? route : `About ${minutes(route.seconds)} away${fix ? '' : `, from the ${graph.edges[origin()!.edge]!.name} lift`}`
+      if ('text' in route) return route
+      const text = `About ${minutes(route.seconds)} away${fix ? '' : `, from the ${graph.edges[origin()!.edge]!.name} lift`}`
+      return { text, harder: null }
     },
-    /** Shows the way there, ready to start. If there is none, says why and changes nothing. */
-    preview(to: Destination, onClose: Trip['onClose'] = () => {}): string | null {
-      const problem = plan(to, hardest(), onClose)
+    /** Shows the way there, ready to start. `limit` allows harder runs than usual, if nothing else will do. If there is no way, says why and changes nothing. */
+    preview(to: Destination, limit: Difficulty | null = null, onClose: Trip['onClose'] = () => {}): Trouble | null {
+      const problem = plan(to, hardest(), limit ?? hardest(), onClose)
       if (problem) return problem
       setMode('preview')
       draw()
@@ -257,7 +307,7 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, say }
       fix = next
       if (!trip || trip.arrived) return
       if (mode() === 'preview') {
-        if (changed && plan(trip.to, trip.hardest, trip.onClose)) return close('back')
+        if (changed && plan(trip.to, trip.preferred, trip.hardest, trip.onClose)) return close('back')
         return draw()
       }
       // A stray reading from far away is no reason to give up.
@@ -268,10 +318,10 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, say }
       else if (progress.state === 'off') {
         // With no way found, keep the old route on screen: it may be a short detour.
         const { told } = trip
-        if (!plan(trip.to, trip.hardest, trip.onClose)) {
-          if (!told) say('You left the route, so here’s a new one.')
-          trip.told = true
-        }
+        const trouble = plan(trip.to, trip.preferred, trip.hardest, trip.onClose)
+        if (!told && !trouble) say('You left the route, so here’s a new one.')
+        else if (!told && trouble?.harder) say(`You left the route. The only way from here has a ${COLOUR_NAMES[trouble.harder]} run. To take it, tap End and choose again.`)
+        if (!trouble || trouble.harder) trip.told = true
       } else if (progress.along > 0) trip.told = false
       draw()
     },

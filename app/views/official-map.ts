@@ -58,6 +58,7 @@ export function createOfficialMap(container: HTMLElement, pack: ResortPack, offi
   let skier: LatLon | null = null
 
   return createMapView(container, {
+    upright: 0,
     bounds: [...corner(0, height), ...corner(width, 0)],
     // Room to bring the edges to the middle of the screen.
     maxBounds: [...corner(-width / 2, height * 1.5), ...corner(width * 1.5, -height / 2)],

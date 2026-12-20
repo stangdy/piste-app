@@ -32,12 +32,14 @@ const geojson = (features: Feature[]): GeoJSONSourceSpecification => ({ type: 'g
 function linesOf(pack: ResortPack, kind: 'lift' | 'run'): Feature[] {
   // Level connections appear once per direction; draw them once.
   const seen = new Set<string>()
+  const ways = new Set(pack.graph.edges.map((edge) => `${edge.line}:${edge.from}:${edge.to}`))
   return pack.graph.edges.flatMap((edge) => {
     const key = `${edge.line}:${Math.min(edge.from, edge.to)}:${Math.max(edge.from, edge.to)}`
     if (edge.kind !== kind || seen.has(key)) return []
     seen.add(key)
     const { name, difficulty } = edge
-    return [feature({ type: 'LineString', coordinates: edge.path.map(position) }, { name, difficulty })]
+    const oneWay = !ways.has(`${edge.line}:${edge.to}:${edge.from}`)
+    return [feature({ type: 'LineString', coordinates: edge.path.map(position) }, { name, difficulty, oneWay })]
   })
 }
 
@@ -84,6 +86,20 @@ export const pathLayers = (far: number, near: number): LayerSpecification[] => {
     { id: 'path', type: 'line', source: 'path', layout, paint: { 'line-color': PATH_COLOUR, 'line-width': byZoom(far, near) } },
   ]
 }
+
+/** Small arrows in the runs. They are stored downhill, so arrows along the line point the way to ski. */
+export const directions = (far: number, near: number, apart: number, edge: number): LayerSpecification => ({
+  id: 'run-directions', type: 'symbol', source: 'runs', minzoom: 14,
+  // Level connections are skied both ways.
+  filter: ['get', 'oneWay'],
+  layout: {
+    'symbol-placement': 'line', 'symbol-spacing': apart,
+    'text-field': '›', 'text-font': FONT, 'text-size': byZoom(far, near), 'text-keep-upright': false,
+    'text-allow-overlap': true, 'text-ignore-placement': true,
+  },
+  // Where the line is thinner than the arrow, an edge in the run's colour keeps it readable.
+  paint: { 'text-color': '#fff', 'text-halo-color': RUN_COLOUR, 'text-halo-width': edge },
+})
 
 export const ACCURACY_LAYER: LayerSpecification = {
   id: 'accuracy', type: 'fill', source: 'accuracy',

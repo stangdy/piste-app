@@ -15,12 +15,15 @@ const MESSAGES: Record<Failure, string> = {
  * Shows the user's position, and keeps it centred while the button is on.
  * Calls back with each reading, whenever the button is tapped, and when following starts or stops.
  */
-export function setUpPosition(platform: Platform, pack: ResortPack, views: Switcher, onPosition: (fix: Fix, atResort: boolean) => void, onAsk: () => void, onFollow: (on: boolean) => void) {
+export function setUpPosition(platform: Platform, pack: ResortPack, views: Switcher, onPosition: (fix: Fix | null, atResort: boolean) => void, onAsk: () => void, onFollow: (on: boolean) => void) {
   const button = byId('locate')
   const message = byId('message')
   let stop: Stop | null = null
   let fix: Fix | null = null
   let following = true
+  /** The last real reading, kept for when a demo ends. */
+  let real: Fix | null = null
+  let pretending = false
 
   const say = (text: string) => {
     message.textContent = text
@@ -33,7 +36,7 @@ export function setUpPosition(platform: Platform, pack: ResortPack, views: Switc
     onFollow(on)
   }
 
-  const onFix = (next: Fix) => {
+  const show = (next: Fix) => {
     const first = fix === null
     fix = next
     views.showPosition(next)
@@ -52,7 +55,11 @@ export function setUpPosition(platform: Platform, pack: ResortPack, views: Switc
   }
 
   const start = () => {
-    stop ??= platform.location.watch(onFix, (reason) => {
+    stop ??= platform.location.watch((next) => {
+      real = next
+      if (!pretending) show(next)
+    }, (reason) => {
+      if (pretending) return
       say(MESSAGES[reason])
       if (reason !== 'failed') {
         stop?.()
@@ -78,6 +85,16 @@ export function setUpPosition(platform: Platform, pack: ResortPack, views: Switc
   start()
 
   return {
+    /** Shows a made-up position instead of the real one, until called with null. */
+    pretend(next: Fix | null) {
+      pretending = next !== null
+      if (next) return show(next)
+      fix = null
+      setFollowing(false)
+      if (real) return show(real)
+      views.showPosition(null)
+      onPosition(null, false)
+    },
     onUserMove: () => setFollowing(false),
     /** Centres the map on the user, if they are at the resort. */
     follow() {

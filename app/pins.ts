@@ -88,7 +88,9 @@ export async function setUpPins({ platform, pack, views, here, route, release, s
       }),
     )
     const there = fix !== null && distance(fix, place()) < HERE
-    byId('pin-note').textContent = there ? 'You’re here' : to ? route.estimate(to) : 'There’s no run close enough to guide you to. This app can’t guide you off the pistes.'
+    const way = to && route.estimate(to)
+    byId('pin-go').textContent = way?.harder ? 'Show it anyway' : 'Directions'
+    byId('pin-note').textContent = there ? 'You’re here' : way ? way.text : 'There’s no run close enough to guide you to. This app can’t guide you off the pistes.'
     byId('pin-go').hidden = !to || there
     byId('pin-save').hidden = !to
   }
@@ -153,13 +155,13 @@ export async function setUpPins({ platform, pack, views, here, route, release, s
   byId('pin-go').addEventListener('click', () => {
     const to = pin && destination()
     if (!to) return
-    const problem = route.preview(to, (how) => {
+    const problem = route.preview(to, route.estimate(to).harder, (how) => {
       if (how === 'ended') return clear()
       setMode('pin')
       views.showPath([])
       draw()
     })
-    if (problem) byId('pin-note').textContent = problem
+    if (problem) byId('pin-note').textContent = problem.text
     else draw()
   })
   byId('pin-close').addEventListener('click', clear)

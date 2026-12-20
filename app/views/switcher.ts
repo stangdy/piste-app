@@ -16,7 +16,7 @@ export interface Switcher {
   swap(): void
   /** Puts another view in the place of one of the two, showing the same area. */
   replace(old: MapView, next: MapView): void
-  showPosition(fix: Fix): void
+  showPosition(fix: Fix | null): void
   /** Which way the user faces, in degrees from north, or null if unknown. */
   showHeading(degrees: number | null): void
   /** Highlights a run, a lift or a route on every view, with any part already covered in grey. An empty list clears it. */
@@ -139,7 +139,7 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
       watch(next)
       old.container.hidden = true
       next.container.hidden = false
-      if (latest) next.showPosition(latest)
+      next.showPosition(latest)
       next.showHeading(heading)
       next.showPath(...path)
       next.showPin(pin)

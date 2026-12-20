@@ -1,9 +1,10 @@
 import { destinations, type Destination } from '../core/places.ts'
+import type { Difficulty } from '../core/graph.ts'
 import type { ResortPack } from '../core/resort.ts'
 import { byId, makeButton } from './dom.ts'
 import type { Pins } from './pins.ts'
 import type { RouteGuide } from './route.ts'
-import { sign } from './words.ts'
+import { COLOUR_NAMES, sign } from './words.ts'
 
 const GROUPS: [title: string, kinds: Destination['kind'][]][] = [
   ['Lifts', ['lift']],
@@ -19,15 +20,26 @@ export function setUpPicker(pack: ResortPack, route: RouteGuide, pins: Pins) {
   const problem = byId('picker-problem')
   const pasted = byId('pasted') as HTMLInputElement
 
+  const anyway = byId('picker-anyway')
+  let goAnyway = () => {}
+
   const explain = (text: string | null) => {
-    problem.hidden = text === null
+    byId('picker-trouble').hidden = text === null
+    anyway.hidden = true
     problem.textContent = text
-    if (text) problem.scrollIntoView({ block: 'nearest' })
   }
-  const choose = (to: Destination) => {
-    const trouble = route.preview(to)
-    explain(trouble)
-    if (trouble) return
+  const choose = (to: Destination, limit: Difficulty | null = null) => {
+    const trouble = route.preview(to, limit)
+    explain(trouble?.text ?? null)
+    if (trouble) {
+      const { harder } = trouble
+      anyway.hidden = harder === null
+      if (harder) {
+        anyway.textContent = `Show with a ${COLOUR_NAMES[harder]} run`
+        goAnyway = () => choose(to, harder)
+      }
+      return byId('picker-trouble').scrollIntoView({ block: 'center' })
+    }
     pins.clear()
     picker.close()
   }
@@ -80,6 +92,9 @@ export function setUpPicker(pack: ResortPack, route: RouteGuide, pins: Pins) {
     }),
   )
 
+  anyway.addEventListener('click', () => goAnyway())
+  // A different limit may make it possible after all.
+  for (const limit of picker.querySelectorAll('input[name="hardest"]')) limit.addEventListener('change', () => explain(null))
   byId('go').addEventListener('click', () => {
     explain(null)
     drawPins()

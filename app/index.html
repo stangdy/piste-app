@@ -22,6 +22,7 @@
         <span id="banner-next"></span>
         <span id="banner-hint" hidden>Shows all steps</span>
       </button>
+      <p id="demo-badge" class="note">Demo, sped up: not your real position</p>
       <p id="offline-badge" class="note" hidden>Offline</p>
       <p id="message" class="note" role="status" hidden></p>
     </div>
@@ -66,6 +67,7 @@
         <p id="preview-title" class="card-title" role="status"></p>
         <p id="preview-total"></p>
         <p id="preview-way"></p>
+        <p id="preview-warning" hidden></p>
         <p id="preview-note"></p>
         <label class="toggle"><input class="glove" type="checkbox" />Glove mode</label>
         <div class="actions">
@@ -106,7 +108,10 @@
         <label><input type="radio" name="hardest" value="intermediate" checked />Red</label>
         <label><input type="radio" name="hardest" value="advanced" />Black</label>
       </fieldset>
-      <p id="picker-problem" class="problem" role="alert" hidden></p>
+      <div id="picker-trouble" hidden>
+        <p id="picker-problem" class="problem" role="alert"></p>
+        <button id="picker-anyway" type="button"></button>
+      </div>
       <div id="saved-pins" hidden>
         <h2>Your pins</h2>
         <div id="saved-list"></div>

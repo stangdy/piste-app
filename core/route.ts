@@ -53,6 +53,9 @@ const share = (edge: Edge, metres: number) => (edge.length === 0 ? 0 : (metres /
 export const upTo = (hardest: Difficulty) => (edge: Edge) =>
   edge.difficulty === null || ORDER.indexOf(edge.difficulty) <= ORDER.indexOf(hardest)
 
+/** The runs on a route that are harder than someone asked for. */
+export const harderThan = (hardest: Difficulty, { steps }: Pick<Route, 'steps'>): Step[] => steps.filter((step) => isHarder(step.difficulty, hardest))
+
 /** Which runs someone has had to watch for since their last lift. */
 interface Runs {
   /** The last one long enough to count. */

@@ -1,3 +1,5 @@
+import { createDrawnMap } from '../core/drawn-map.ts'
+import { normalise } from '../core/heading.ts'
 import { setUpCompass } from './compass.ts'
 import { byId } from './dom.ts'
 import { resortTiles, setUpDownload } from './download.ts'
@@ -37,13 +39,15 @@ let noticeTimer: ReturnType<typeof setTimeout> | undefined
 const { pack, terrainUrl, heights } = await loadResort()
 byId('credits').textContent = [...pack.attribution, ...pack.baseMaps.map((base) => base.attribution), pack.official?.credit ?? []].flat().join('. ')
 
-const pisteMap = createPisteMap(byId('piste-map'), pack, terrainUrl)
-const realMap = createRealMap(byId('real-map'), pack, heights)
+// Every map has the same direction at the top as the resort's drawing, or switching would turn people round.
+const up = pack.official ? normalise(-createDrawnMap(pack.official.traces).north) : 0
+const pisteMap = createPisteMap(byId('piste-map'), pack, up, terrainUrl)
+const realMap = createRealMap(byId('real-map'), pack, up, heights)
 const views = createSwitcher(pisteMap, realMap, pack.bbox, () => position.onUserMove())
 const heading = setUpHeading(platform, (degrees) => views.showHeading(degrees))
 const here = setUpHere(pack, views)
 const say = (text: string) => notice(text, true)
-const route = setUpRoute({ platform, pack, views, here, heading, follow: () => position.follow(), say })
+const route = setUpRoute({ platform, pack, views, here, heading, follow: () => position.follow(), pretend: (fix) => position.pretend(fix), say })
 const pins = await setUpPins({ platform, pack, views, here, route, release: () => position.onUserMove(), say })
 setUpPicker(pack, route, pins)
 const position = setUpPosition(

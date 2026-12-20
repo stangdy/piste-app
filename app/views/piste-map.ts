@@ -1,14 +1,14 @@
 import type { ResortPack } from '../../core/resort.ts'
-import { ACCURACY_LAYER, pathLayers, byZoom, FONT, LIFT_COLOUR, resortSources, RUN_COLOUR } from './layers.ts'
+import { ACCURACY_LAYER, directions, pathLayers, byZoom, FONT, LIFT_COLOUR, resortSources, RUN_COLOUR } from './layers.ts'
 import { createScaleView, type MapView } from './map-view.ts'
 
 const BLACK = '#111'
 
 /** The app's own piste map: shaded mountain, bold runs, lifts and places. All of it works offline. */
-export function createPisteMap(container: HTMLElement, pack: ResortPack, terrainUrl: string): MapView {
+export function createPisteMap(container: HTMLElement, pack: ResortPack, up: number, terrainUrl: string): MapView {
   const [south, west, north, east] = pack.terrain
   const round = { 'line-cap': 'round', 'line-join': 'round' } as const
-  return createScaleView(container, pack, {
+  return createScaleView(container, pack, up, {
     version: 8,
     sources: {
       terrain: {
@@ -40,16 +40,7 @@ export function createPisteMap(container: HTMLElement, pack: ResortPack, terrain
         paint: { 'circle-radius': 6, 'circle-color': '#c2410c', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 },
       },
       ACCURACY_LAYER,
-      {
-        // Runs are stored downhill, so arrows along the line point the way to ski.
-        id: 'run-directions', type: 'symbol', source: 'runs', minzoom: 14,
-        layout: {
-          'symbol-placement': 'line', 'symbol-spacing': 110,
-          'text-field': '›', 'text-font': FONT, 'text-size': byZoom(18, 36), 'text-keep-upright': false,
-          'text-allow-overlap': true, 'text-ignore-placement': true,
-        },
-        paint: { 'text-color': '#fff' },
-      },
+      directions(18, 36, 110, 0),
       {
         id: 'place-names', type: 'symbol', source: 'places', minzoom: 14,
         filter: ['in', ['get', 'kind'], ['literal', ['restaurant', 'col', 'peak']]],

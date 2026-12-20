@@ -1,7 +1,7 @@
 import type { LayerSpecification, RasterDEMSourceSpecification, StyleSpecification } from 'maplibre-gl'
 import type { BaseMap, ResortPack } from '../../core/resort.ts'
 import planIgn from '../../styles/plan-ign.json'
-import { ACCURACY_LAYER, pathLayers, byZoom, FONT, LIFT_COLOUR, resortSources, RUN_COLOUR } from './layers.ts'
+import { ACCURACY_LAYER, directions, pathLayers, byZoom, FONT, LIFT_COLOUR, resortSources, RUN_COLOUR } from './layers.ts'
 import type { Heights } from '../resorts.ts'
 import { createScaleView, type MapView, type Pose } from './map-view.ts'
 
@@ -60,13 +60,14 @@ function realStyle(pack: ResortPack, levels: number[]): StyleSpecification {
       },
       { id: 'areas', type: 'fill', source: 'areas', paint: { 'fill-color': RUN_COLOUR, 'fill-opacity': 0.22 } },
       ...pathLayers(11, 20),
-      { id: 'runs-casing', type: 'line', source: 'runs', layout: round, paint: { 'line-color': '#fff', 'line-width': byZoom(4, 10) } },
-      { id: 'runs', type: 'line', source: 'runs', layout: round, paint: { 'line-color': RUN_COLOUR, 'line-width': byZoom(2.5, 6) } },
+      { id: 'runs-casing', type: 'line', source: 'runs', layout: round, paint: { 'line-color': '#fff', 'line-width': byZoom(4, 11) } },
+      { id: 'runs', type: 'line', source: 'runs', layout: round, paint: { 'line-color': RUN_COLOUR, 'line-width': byZoom(2.5, 7) } },
       { id: 'lifts-casing', type: 'line', source: 'lifts', paint: { 'line-color': '#fff', 'line-width': byZoom(5, 9) } },
       {
         id: 'lifts', type: 'line', source: 'lifts',
         paint: { 'line-color': LIFT_COLOUR, 'line-width': byZoom(3, 5), 'line-dasharray': [2, 1] },
       },
+      directions(14, 25, 90, 2),
       // The background's names go over the runs, or the runs would hide them. The app's own names come first where they clash.
       ...background.filter((layer) => layer.type === 'symbol'),
       ACCURACY_LAYER,
@@ -92,9 +93,9 @@ export interface RealMap extends MapView {
   showBase(index: number): void
 }
 
-export function createRealMap(container: HTMLElement, pack: ResortPack, heights: Heights): RealMap {
+export function createRealMap(container: HTMLElement, pack: ResortPack, up: number, heights: Heights): RealMap {
   const levels = [...heights.keys()].map((key) => Number(key.split('/')[0]))
-  const view = createScaleView(container, pack, realStyle(pack, levels), {
+  const view = createScaleView(container, pack, up, realStyle(pack, levels), {
     heights: 'heights',
     address: (url) => (url.startsWith(HEIGHTS) ? (heights.get(url.slice(HEIGHTS.length)) ?? url) : url),
   })

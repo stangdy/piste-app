@@ -2,7 +2,7 @@ import { Map, Marker, setWorkerUrl, type GeoJSONSource, type MapMouseEvent, type
 import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { circle } from '../../core/geo.ts'
-import { normalise } from '../../core/heading.ts'
+import { normalise, turnBetween } from '../../core/heading.ts'
 import type { Box, ResortPack } from '../../core/resort.ts'
 import type { Fix, LatLon } from '../../core/types.ts'
 import { feature, pathFeatures, position } from './layers.ts'
@@ -43,7 +43,8 @@ export interface MapView {
   turn(bearing: Camera['bearing'], over?: number): void
   /** Where north is on screen now, in degrees clockwise from up. */
   north(): number
-  showPosition(fix: Fix): void
+  /** Null takes it away. */
+  showPosition(fix: Fix | null): void
   /** Points a beam from the position the way the user faces: degrees clockwise from north, or null to hide it. */
   showHeading(degrees: number | null): void
   pose(pose: Pose, over?: number): void
@@ -97,7 +98,7 @@ type Bounds = [number, number, number, number]
 export interface Projection {
   toView(aim: Aim): Aim
   fromView(aim: Aim): Aim
-  /** Where north points when the view is its normal way up, in degrees clockwise from up. */
+  /** Where north points before the view is turned at all, in degrees clockwise from up. */
   north: number
   /** Where to draw a position and its accuracy circle, or null if it is off the map. */
   dot(fix: Fix): { at: LatLon; radius: number } | null
@@ -112,6 +113,8 @@ export interface Projection {
 }
 
 export interface ViewOptions {
+  /** How far the view is turned when it is its normal way up, in degrees. */
+  upright: number
   style: StyleSpecification
   /** Shown when the view opens. */
   bounds: Bounds
@@ -136,8 +139,11 @@ const TRUE_TO_LIFE: Projection = {
   pointed: (at) => at,
 }
 
-/** A view drawn to scale, opening on all the runs and lifts. */
-export function createScaleView(container: HTMLElement, pack: ResortPack, style: StyleSpecification, extras: Pick<ViewOptions, 'heights' | 'address'> = {}): MapView {
+/**
+ * A view drawn to scale, opening on all the runs and lifts. `up` is the compass direction
+ * at the top: the same on every map, so that switching never turns someone round.
+ */
+export function createScaleView(container: HTMLElement, pack: ResortPack, up: number, style: StyleSpecification, extras: Pick<ViewOptions, 'heights' | 'address'> = {}): MapView {
   const [south, west, north, east] = surroundings(pack)
   const points = pack.graph.edges.flatMap((edge) => edge.path)
   const lats = points.map((p) => p.lat)
@@ -145,6 +151,7 @@ export function createScaleView(container: HTMLElement, pack: ResortPack, style:
 
   return createMapView(container, {
     style,
+    upright: up,
     bounds: [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)],
     maxBounds: [west, south, east, north],
     maxZoom: MAX_ZOOM,
@@ -155,27 +162,33 @@ export function createScaleView(container: HTMLElement, pack: ResortPack, style:
 }
 
 export function createMapView(container: HTMLElement, options: ViewOptions): MapView {
-  const { style, bounds, maxBounds, maxZoom, padding, projection, heights, address } = options
+  const { style, bounds, maxBounds, maxZoom, padding, projection, heights, address, upright } = options
   const map = new Map({
     container,
     style,
     bounds,
-    fitBoundsOptions: { padding },
+    bearing: upright,
+    fitBoundsOptions: { padding, bearing: upright },
     maxBounds,
     maxZoom,
     maxPitch: heights ? MOST_TILT : 0,
     ...(address && { transformRequest: (url: string) => ({ url: address(url) }) }),
     dragRotate: false,
     pitchWithRotate: false,
-    bearingSnap: NEARLY_UPRIGHT,
+    // The library can only snap to north, so this is done below.
+    bearingSnap: 0,
     // The app shows its own credits, clear of the controls.
     attributionControl: false,
   })
   map.touchPitch.disable()
 
   /** How far to turn the view itself, for a compass direction to be at the top. */
-  const turnFor = (bearing: Camera['bearing']) => (bearing === null ? 0 : bearing + projection.north)
+  const turnFor = (bearing: Camera['bearing']) => (bearing === null ? upright : bearing + projection.north)
+  const nearlyUpright = () => Math.abs(turnBetween(upright, map.getBearing())) < NEARLY_UPRIGHT
   const steady = (t: number) => t
+  map.on('rotateend', (event) => {
+    if (event.originalEvent && nearlyUpright()) map.easeTo({ bearing: upright, duration: 200 })
+  })
 
   /** Part of every move, or a move that interrupts another would leave the map half tilted. */
   let pitch = 0
@@ -279,10 +292,9 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
     },
     camera() {
       const { lat, lng } = map.getCenter()
-      const turned = map.getBearing()
       return {
         ...projection.fromView({ centre: { lat, lon: lng }, zoom: map.getZoom() }),
-        bearing: Math.abs(turned) < NEARLY_UPRIGHT ? null : normalise(turned - projection.north),
+        bearing: nearlyUpright() ? null : normalise(map.getBearing() - projection.north),
       }
     },
     look(camera, over = 0) {
@@ -299,7 +311,7 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
     showPosition(fix) {
       latest = fix
       aimBeam()
-      const dot = projection.dot(fix)
+      const dot = fix && projection.dot(fix)
       if (dot) marker.setLngLat(position(dot.at))
       if (dot && !placed) marker.addTo(map)
       if (!dot) marker.remove()
@@ -339,7 +351,7 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
       const camera = map.cameraForBounds([Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)], {
         padding: { top: top + 24, bottom: bottom + 24, left: 40, right: 40 },
         maxZoom: Math.min(maxZoom, 16),
-        bearing: 0,
+        bearing: upright,
       })
       if (!camera) return
       const target = { ...camera, pitch, padding: space() }

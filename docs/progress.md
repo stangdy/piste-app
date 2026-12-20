@@ -90,3 +90,9 @@ Navigation, pins, glove mode and 3D (2026-12-20, branch `navigation`):
 - **Fixed**: at the top of a lift, GPS could pick a black run as the one the skier was on, and the route then took it whatever the colour limit. `startsFrom` now treats the first 50 m of a run as not yet chosen.
 - Checked in the iPhone simulator with a skier moving at 50 km/h from the top of Aiguille to a pin at Grand Plan. Not checked: a real phone's speed, heat and battery in 3D, and real GPS.
 - Not built: spoken directions, the route showing through ridges in 3D, live location sharing.
+
+Same way up, and the demo (2026-12-20, branch `same-way-up`):
+- Every map now has the resort drawing's direction at the top (about 100 degrees, looking up the mountain from the valley), in place of north for the app's own map and the real map (`upright` in `app/views/map-view.ts`). Andy found the quarter turn between maps confusing. The compass button returns to this way up, and its needle still shows north.
+- **Try it** takes the place of Start away from the resort: a made-up, sped-up trip along the chosen route (`core/ride.ts`), fed through the same code as real GPS (`pretend` in `app/position.ts`), and marked as a demo throughout.
+- The real map now has downhill arrows in its runs, as the app's own map does (`directions` in `app/views/layers.ts`). Level links skied both ways have none.
+- When a place can't be reached within the colour limit, the app offers the route anyway. That holds for the one trip, the preview names each harder run, and a new route after a wrong turn goes back to the limit if it can.
