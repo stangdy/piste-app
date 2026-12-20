@@ -153,16 +153,19 @@ export function createWebPlatform(win: Window = window): Platform {
         const onEvent = (event: Event) => {
           const { webkitCompassHeading: ready, absolute, alpha, beta, gamma } = event as OrientationEvent
           let heading: number
+          let turned = win.screen?.orientation?.angle ?? 0
           // iPhones report -1 until the compass has settled.
           if (typeof ready === 'number') {
             if (ready < 0) return
             heading = ready
+            // Apple's devices are taller than wide when upright, so any turn reported then is wrong.
+            if (win.innerHeight > win.innerWidth) turned = 0
           } else if (absolute && alpha !== null && beta !== null && gamma !== null) {
             heading = headingFromAngles(alpha, beta, gamma)
           } else return
           clearTimeout(silent)
           // Sensors measure from the phone's own top edge, wherever the screen's top is now.
-          onHeading(normalise(heading + (win.screen?.orientation?.angle ?? 0)))
+          onHeading(normalise(heading + turned))
         }
         win.addEventListener(name, onEvent)
         return () => {

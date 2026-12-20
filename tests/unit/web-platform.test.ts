@@ -131,6 +131,17 @@ describe('compass', () => {
     expect(seen).toEqual([123])
   })
 
+  it('allows for an iPhone on its side, but only when it really is', () => {
+    const onHeading = vi.fn()
+    for (const [innerWidth, innerHeight] of [[390, 840], [840, 390]]) {
+      const { compass, turn } = phone({}, { innerWidth, innerHeight, screen: { orientation: { angle: 90 } } })
+      const stop = compass.watch(onHeading, vi.fn())
+      turn('deviceorientation', { webkitCompassHeading: 10 })
+      stop()
+    }
+    expect(onHeading.mock.calls).toEqual([[10], [100]])
+  })
+
   it('works the direction out on Android, allowing for a screen on its side', () => {
     const { compass, turn } = phone({}, { ondeviceorientationabsolute: null, screen: { orientation: { angle: 90 } } })
     const onHeading = vi.fn()
