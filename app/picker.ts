@@ -6,6 +6,11 @@ import type { Pins } from './pins.ts'
 import type { RouteGuide } from './route.ts'
 import { COLOUR_NAMES, sign } from './words.ts'
 
+/** Enough to choose from without scrolling far. */
+const MOST_FOUND = 20
+/** For comparing names however people type them: "col de l'aiguille" finds "Col de l’Aiguille". */
+const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/’/g, "'").toLowerCase()
+
 const GROUPS: [title: string, kinds: Destination['kind'][]][] = [
   ['Lifts', ['lift']],
   ['Runs', ['run']],
@@ -77,20 +82,31 @@ export function setUpPicker(pack: ResortPack, route: RouteGuide, pins: Pins) {
   pins.onChange(drawPins)
 
   const all = destinations(pack)
+  const choice = (to: Destination) => {
+    const button = makeButton('choice', ...(to.kind === 'lift' || to.kind === 'run' ? [sign({ ...to, kind: to.kind })] : []), to.name)
+    button.addEventListener('click', () => choose(to))
+    return button
+  }
+  const search = byId('search') as HTMLInputElement
+  const find = () => {
+    const wanted = plain(search.value.trim())
+    picker.classList.toggle('searching', wanted !== '')
+    // Names that start with it come first.
+    const found = wanted ? all.filter((to) => plain(to.name).includes(wanted)).sort((a, b) => Number(plain(b.name).startsWith(wanted)) - Number(plain(a.name).startsWith(wanted))) : []
+    byId('found').replaceChildren(...found.slice(0, MOST_FOUND).map(choice), ...(wanted && found.length === 0 ? ['Nothing here has that name.'] : []))
+  }
+  search.addEventListener('input', find)
   byId('picker-list').replaceChildren(
     ...GROUPS.flatMap(([title, kinds]) => {
       const group = all.filter((to) => kinds.includes(to.kind))
       if (group.length === 0) return []
       const section = document.createElement('details')
+      section.dataset['kind'] = kinds[0]
       const summary = document.createElement('summary')
       summary.textContent = title
       section.append(
         summary,
-        ...group.map((to) => {
-          const button = makeButton('choice', ...(to.kind === 'lift' || to.kind === 'run' ? [sign({ ...to, kind: to.kind })] : []), to.name)
-          button.addEventListener('click', () => choose(to))
-          return button
-        }),
+        ...group.map(choice),
       )
       return [section]
     }),
@@ -99,25 +115,44 @@ export function setUpPicker(pack: ResortPack, route: RouteGuide, pins: Pins) {
   anyway.addEventListener('click', () => goAnyway())
   // A different limit may make it possible after all.
   for (const limit of picker.querySelectorAll('input[name="hardest"]')) limit.addEventListener('change', () => explain(null))
-  byId('go').addEventListener('click', () => {
+  /** Opens the list, at one group of places if that is what they asked for. */
+  const open = (kind?: Destination['kind']) => {
     explain(null)
     drawPins()
+    search.value = ''
+    find()
     picker.showModal()
-  })
+    picker.scrollTop = 0
+    if (!kind) return
+    const group = picker.querySelector<HTMLDetailsElement>(`details[data-kind="${kind}"]`)
+    if (!group) return
+    group.open = true
+    group.scrollIntoView({ block: 'center' })
+  }
+  byId('go').addEventListener('click', () => open())
+  byId('food').addEventListener('click', () => open('restaurant'))
+  byId('lifts').addEventListener('click', () => open('lift'))
   byId('picker-home').addEventListener('click', () => {
     picker.close()
     if (pins.home()) pins.goHome()
     else pins.aim(true)
   })
+  const goNearest = (kind: Place['kind']) => {
+    const found = route.nearest(kind)
+    if (typeof found !== 'string') return choose(found)
+    explain(found)
+    byId('picker-trouble').scrollIntoView({ block: 'center' })
+  }
   for (const [id, kind] of NEAREST) {
     byId(id).hidden = !all.some((to) => to.kind === kind)
-    byId(id).addEventListener('click', () => {
-      const found = route.nearest(kind)
-      if (typeof found !== 'string') return choose(found)
-      explain(found)
-      byId('picker-trouble').scrollIntoView({ block: 'center' })
-    })
+    byId(id).addEventListener('click', () => goNearest(kind))
   }
+  // Nobody wants to compare toilets, so this goes straight to the nearest. The list opens only to say why not.
+  byId('toilets').hidden = !all.some((to) => to.kind === 'toilets')
+  byId('toilets').addEventListener('click', () => {
+    open()
+    goNearest('toilets')
+  })
   byId('picker-drop').addEventListener('click', () => {
     picker.close()
     pins.aim()

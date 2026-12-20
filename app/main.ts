@@ -3,6 +3,8 @@ import { normalise } from '../core/heading.ts'
 import { setUpCompass } from './compass.ts'
 import { byId } from './dom.ts'
 import { resortTiles, setUpDownload } from './download.ts'
+import { setUpChooser } from './chooser.ts'
+import { setUpDetail } from './detail.ts'
 import { setUpGlove } from './glove.ts'
 import { setUpHeading } from './heading.ts'
 import { setUpHere } from './here.ts'
@@ -15,9 +17,9 @@ import { createWebPlatform } from './platform/web.ts'
 import { setUpPosition } from './position.ts'
 import { setUpRoute } from './route.ts'
 import { loadResort } from './resorts.ts'
-import { surroundings, type MapView } from './views/map-view.ts'
+import { surroundings } from './views/map-view.ts'
+import { setUpSheet } from './sheet.ts'
 import { setUpSos } from './sos.ts'
-import { createOfficialMap } from './views/official-map.ts'
 import { createPisteMap } from './views/piste-map.ts'
 import { createRealMap } from './views/real-map.ts'
 import { createSwitcher } from './views/switcher.ts'
@@ -35,16 +37,17 @@ for (const id of ['open-about', 'trip-menu']) byId(id).addEventListener('click',
 
 setUpOffline()
 void setUpGlove(platform)
+setUpSheet()
 
 let noticeTimer: ReturnType<typeof setTimeout> | undefined
 
-const { pack, terrainUrl, heights, scenery } = await loadResort()
+const { pack, terrainUrl, heights, scenery, pictures } = await loadResort()
+const detail = await setUpDetail(platform)
 byId('credits').textContent = [...pack.attribution, ...pack.baseMaps.map((base) => base.attribution), pack.official?.credit ?? []].flat().join('. ')
 
 // Every map has the same direction at the top as the resort's drawing, or switching would turn people round.
 const up = pack.official ? normalise(-createDrawnMap(pack.official.traces).north) : 0
-const pisteMap = createPisteMap(byId('piste-map'), pack, up, terrainUrl, heights, true)
-void scenery().then((found) => pisteMap.showScenery(found))
+const pisteMap = createPisteMap(byId('piste-map'), pack, up, terrainUrl, heights, detail.rich())
 const realMap = createRealMap(byId('real-map'), pack, up, heights)
 const views = createSwitcher(pisteMap, realMap, pack.bbox, () => position.onUserMove())
 const heading = setUpHeading(platform, (degrees) => views.showHeading(degrees))
@@ -73,34 +76,6 @@ setUpSos(pack, position.real)
 
 void setUpDownload(platform, resortTiles(pack, surroundings(pack), heights))
 
-let base = 0
-const nextBase = () => (base + 1) % pack.baseMaps.length
-
-// The piste side shows the app's own map until the resort's drawing is on the device.
-let piste: MapView = pisteMap
-let official: MapView | null = null
-const store = pack.official && createOfficialStore(platform, pack.official)
-
-function label() {
-  const onPisteSide = views.main === piste
-  byId('switch').textContent = onPisteSide ? 'Real map' : 'Piste map'
-  byId('inset').setAttribute('aria-label', onPisteSide ? 'Swap to real map' : 'Swap to piste map')
-
-  const other = onPisteSide ? (piste === pisteMap ? 'Resort map' : 'App map') : pack.baseMaps[nextBase()]!.name
-  byId('base').hidden = onPisteSide ? !pack.official : pack.baseMaps.length < 2
-  byId('base').textContent = other
-  byId('base').setAttribute('aria-label', onPisteSide ? `Show ${other.toLowerCase()}` : `Show ${other} map`)
-
-  // The resort's drawing already shows the mountain's shape.
-  byId('tilt').hidden = views.main === official
-
-  const credits = onPisteSide ? pack.attribution : [pack.attribution[0], pack.baseMaps[base]!.attribution]
-  byId('map-credit').textContent = piste === official && onPisteSide ? pack.official!.credit : credits.join(' · ')
-  // Each map draws the route in its own place.
-  route.fit()
-  lines.fit()
-}
-
 /** Shows a message until the next one, or only for a few seconds. */
 function notice(text: string, fleeting = false) {
   clearTimeout(noticeTimer)
@@ -109,60 +84,25 @@ function notice(text: string, fleeting = false) {
   byId('notice').hidden = text === ''
 }
 
-function showPiste(next: MapView) {
-  views.replace(piste, next)
-  piste = next
-  label()
-}
-
-function showOfficial(image: Blob) {
-  official ??= createOfficialMap(byId('official-map'), pack, pack.official!, URL.createObjectURL(image))
-  showPiste(official)
-}
-
-async function togglePiste() {
-  if (piste === official) return showPiste(pisteMap)
-  if (official) return showPiste(official)
-  const button = byId('base') as HTMLButtonElement
-  button.disabled = true
-  notice('Getting the resort’s piste map…')
-  const result = await store!.fetch()
-  button.disabled = false
-  if (result.ok) {
-    notice(result.kept ? '' : 'This map couldn’t be saved, so it won’t be here without signal.', true)
-    showOfficial(result.image)
-  } else {
-    notice(
-      result.reason === 'changed'
-        ? 'The resort has changed its piste map, and this app doesn’t know the new one yet. Use the app map for now.'
-        : 'Couldn’t get the resort’s piste map. Check your signal and try again.',
-      true,
-    )
-  }
-}
-
 setUpCompass(views, heading, () => position.follow(), say)
+await setUpChooser({
+  platform, pack, views, pisteMap, realMap, detail, pictures, notice,
+  store: pack.official && createOfficialStore(platform, pack.official),
+  // Each map draws the route in its own place.
+  onChange: () => {
+    route.fit()
+    lines.fit()
+  },
+})
 
-for (const id of ['switch', 'inset']) {
-  byId(id).addEventListener('click', () => {
-    views.swap()
-    label()
-  })
-}
-byId('base').addEventListener('click', () => {
-  if (views.main === piste) return void togglePiste()
-  base = nextBase()
-  realMap.showBase(base)
-  label()
+detail.onScenery(async (rich) => {
+  const found = rich ? await scenery().catch(() => null) : null
+  // The setting may have changed while it was on its way.
+  if (detail.rich() === rich) pisteMap.showScenery(found)
 })
-byId('tilt').addEventListener('click', () => {
-  const on = byId('tilt').getAttribute('aria-pressed') !== 'true'
-  byId('tilt').setAttribute('aria-pressed', String(on))
-  views.tilt(on)
-  route.fit()
-  lines.fit()
+pisteMap.onFrame((took) => {
+  if (views.main === pisteMap && detail.timed(took)) say('3D detail is now off, to keep the map quick. You can change it in the menu.')
 })
-label()
 
 /** A pin sent by a friend. Taken out of the address, so that reopening the app doesn't show it again. */
 function openLink() {
@@ -173,7 +113,3 @@ function openLink() {
 }
 addEventListener('hashchange', openLink)
 openLink()
-
-void store?.saved().then((image) => {
-  if (image && !official) showOfficial(image)
-})

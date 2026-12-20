@@ -5,6 +5,8 @@ import type { Platform } from './platform/types.ts'
 
 export type Fetched = { ok: true; image: Blob; kept: boolean } | { ok: false; reason: 'changed' | 'failed' }
 
+export type OfficialStore = ReturnType<typeof createOfficialStore>
+
 /** The resort's drawing, kept on this device after the first time. */
 export function createOfficialStore(platform: Platform, official: OfficialMap) {
   // A new version of the drawing gets a new name, so an old copy is never used with new positions.

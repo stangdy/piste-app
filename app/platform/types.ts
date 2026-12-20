@@ -51,6 +51,10 @@ export interface Platform {
     /** Asks the device not to clear stored maps when it runs short of space. */
     protect(): Promise<Result>
   }
+  device: {
+    /** Whether it says it has little memory, and so is likely to be slow. Many devices don't say. */
+    modest(): boolean
+  }
   keepAwake: {
     /** Keeps the screen on until the returned function is called, including after a trip to another app. */
     start(): Promise<Result<Stop>>

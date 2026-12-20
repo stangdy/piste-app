@@ -4,12 +4,17 @@ import type { Scenery } from '../../core/scenery.ts'
 import { ACCURACY_LAYER, directions, pathLayers, byZoom, ROUTE_NAMES, routeLayers, stepBack, FONT, LIFT_COLOUR, resortSources, RUN_COLOUR } from './layers.ts'
 import type { Heights } from '../resorts.ts'
 import { heightSource, SKY, tiltable } from './heights.ts'
-import { createScaleView, type MapView } from './map-view.ts'
+import { createScaleView, type MapView, type Pose } from './map-view.ts'
 import { createScenery } from './scenery.ts'
 
+/** The plainer mountains all around, which show only when leaning back. */
+const SHADE = 'shade'
 const CABLE_COLOUR = '#23262f'
 const TOILETS = '#0f766e'
 const FOOD = '#c2410c'
+
+/** The layers that show where to eat, and the toilets. */
+export const PLACE_LAYERS = ['restaurants', 'place-names']
 
 export interface PisteMap extends MapView {
   /** Stands trees, buildings and working lifts on the map, or clears them away. */
@@ -23,11 +28,14 @@ const growing = (far: number, near: number): ExpressionSpecification => ['interp
 export function createPisteMap(container: HTMLElement, pack: ResortPack, up: number, terrainUrl: string, heights: Heights, smooth: boolean): PisteMap {
   const [south, west, north, east] = pack.terrain
   const round = { 'line-cap': 'round', 'line-join': 'round' } as const
+  const tiles = heightSource(heights)
   const view = createScaleView(container, pack, up, {
     version: 8,
     sky: SKY,
     sources: {
-      heights: heightSource(heights),
+      heights: tiles,
+      // The map library wants shading to have its own copy.
+      [SHADE]: tiles,
       terrain: {
         type: 'image',
         url: terrainUrl,
@@ -37,9 +45,13 @@ export function createPisteMap(container: HTMLElement, pack: ResortPack, up: num
     },
     layers: stepBack([
       { id: 'background', type: 'background', paint: { 'background-color': '#cfdeee' } },
+      {
+        id: SHADE, type: 'hillshade', source: SHADE, layout: { visibility: 'none' },
+        paint: { 'hillshade-shadow-color': '#6d8fc0', 'hillshade-highlight-color': '#fff', 'hillshade-exaggeration': 0.5 },
+      },
       { id: 'terrain', type: 'raster', source: 'terrain', paint: { 'raster-fade-duration': 0 } },
       { id: 'areas', type: 'fill', source: 'areas', paint: { 'fill-color': '#fff', 'fill-opacity': 0.55 } },
-      ...pathLayers(13, 30),
+      ...pathLayers(9, 22),
       { id: 'runs-casing', type: 'line', source: 'runs', layout: round, paint: { 'line-color': '#fff', 'line-opacity': 0.85, 'line-width': growing(7.5, 36), 'line-blur': growing(1, 8) } },
       { id: 'runs', type: 'line', source: 'runs', layout: round, paint: { 'line-color': RUN_COLOUR, 'line-width': growing(4, 12) } },
       { id: 'lifts-casing', type: 'line', source: 'lifts', paint: { 'line-color': '#fff', 'line-width': byZoom(3.5, 5) } },
@@ -63,12 +75,18 @@ export function createPisteMap(container: HTMLElement, pack: ResortPack, up: num
       directions(15, 30, 110, 0.6),
       {
         id: 'place-names', type: 'symbol', source: 'places', minzoom: 14,
-        filter: ['in', ['get', 'kind'], ['literal', ['restaurant', 'toilets', 'col', 'peak']]],
+        filter: ['in', ['get', 'kind'], ['literal', ['restaurant', 'toilets']]],
         layout: {
           'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': 13,
           'text-variable-anchor': ['top', 'bottom', 'left', 'right'], 'text-radial-offset': 0.8,
         },
-        paint: { 'text-color': ['match', ['get', 'kind'], 'toilets', TOILETS, '#7c2d12'], 'text-halo-color': '#fff', 'text-halo-width': 2 },
+        paint: { 'text-color': ['match', ['get', 'kind'], 'toilets', TOILETS, '#9a3412'], 'text-halo-color': '#fff', 'text-halo-width': 2 },
+      },
+      {
+        id: 'peak-names', type: 'symbol', source: 'places', minzoom: 13.5,
+        filter: ['in', ['get', 'kind'], ['literal', ['col', 'peak']]],
+        layout: { 'text-field': ['concat', '▲ ', ['get', 'name']], 'text-font': FONT, 'text-size': 13 },
+        paint: { 'text-color': '#37445a', 'text-halo-color': '#fff', 'text-halo-width': 2 },
       },
       {
         id: 'run-names', type: 'symbol', source: 'runs', minzoom: 13,
@@ -89,8 +107,15 @@ export function createPisteMap(container: HTMLElement, pack: ResortPack, up: num
       ROUTE_NAMES(13, 19),
     ]),
   }, { ...tiltable(heights), smooth })
+  let tilted = false
   return {
     ...view,
+    pose(pose: Pose, over) {
+      view.pose(pose, over)
+      if (pose.tilted === tilted) return
+      tilted = pose.tilted
+      view.showLayers([SHADE], tilted)
+    },
     showScenery: (scenery) => view.showDrawing(scenery && createScenery(pack, scenery, 'heights')),
   }
 }

@@ -144,7 +144,7 @@ export async function setUpPins({ platform, pack, views, here, route, release, s
     onChange()
     drawHome()
     draw()
-    say(!kept ? 'This phone couldn’t save the pin.' : isHome(name) ? 'Home saved. Tap the house to find your way back.' : moved ? `${name} moved here.` : `${name} saved. Find it under “Where to?”.`)
+    say(!kept ? 'This phone couldn’t save the pin.' : isHome(name) ? 'Home saved. Tap “Home” to find your way back.' : moved ? `${name} moved here.` : `${name} saved. Find it under “Where to?”.`)
   }
 
   /** Opens a pin from a link, or says why not. */
@@ -183,9 +183,9 @@ export async function setUpPins({ platform, pack, views, here, route, release, s
     // The pin's card says so if they are there, and asks first if it takes a harder run.
     if (!fix || distance(fix, place()) >= HERE) directions(false, true)
   }
-  const drawHome = () => void (byId('home').hidden = home() === null)
+  const drawHome = () => byId('home').setAttribute('aria-label', home() ? 'Home: take me there' : 'Home: set where you’re staying')
   drawHome()
-  byId('home').addEventListener('click', goHome)
+  byId('home').addEventListener('click', () => (home() ? goHome() : aim(true)))
   byId('pin-go').addEventListener('click', () => directions(true))
   byId('pin-close').addEventListener('click', clear)
   byId('pin-save').addEventListener('click', () => {

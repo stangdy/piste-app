@@ -223,3 +223,9 @@ it('reports unsupported features instead of throwing', async () => {
   expect(await platform.offlineMaps.protect()).toEqual(unsupported)
   expect(await platform.offlineMaps.keepOnly(['a'])).toEqual(unsupported)
 })
+
+describe('device', () => {
+  it.each([[2, true], [4, false], [8, false], [undefined, false]])('with %s GB of memory is modest: %s', (deviceMemory, modest) => {
+    expect(createWebPlatform(fakeWindow({ deviceMemory })).device.modest()).toBe(modest)
+  })
+})
