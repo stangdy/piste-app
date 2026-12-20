@@ -3,7 +3,7 @@
   --ink: #1c1c1e;
   --soft-ink: #4d4e56;
   /* iPhones paint the bar behind the clock in this colour; a web app can't draw there. */
-  --bar: #0b3d91;
+  --bar: #f2f2f7;
   --accent: #0071e3;
   /* For words and icons on glass, which can have something dark behind it. */
   --blue-ink: #004f9f;
@@ -169,7 +169,11 @@ body:not(.demo) #demo-badge { display: none; }
   border-radius: 34px;
   background: var(--panel);
   box-shadow: var(--rim), var(--shadow);
+  /* Pulled by a finger; only the card's own text scrolls. */
+  overflow: clip;
+  touch-action: none;
 }
+#line-body { touch-action: pan-y; }
 #grabber { position: absolute; inset: 0 0 auto; height: 44px; min-height: 0; margin: 0 auto; width: 120px; height: 24px; padding: 0; background: none; touch-action: none; }
 #grabber::before { content: ''; display: block; width: 38px; height: 5px; margin: -6px auto 0; border-radius: 3px; background: rgb(60 60 67 / 40%); }
 .card-title { font-size: var(--title); font-weight: 700; letter-spacing: -0.01em; }
@@ -208,11 +212,13 @@ body:not(.demo) #demo-badge { display: none; }
 body.folded:not(.gloves) #shortcuts { display: none; }
 
 /* A run or lift */
-#line { animation: slide-up 0.25s ease-out; }
+/* What a panel holds comes in gently as the panel changes size. */
+#sheet > section { animation: fade-in 0.3s ease-out; }
+@keyframes fade-in { from { opacity: 0; translate: 0 6px; } }
 /* Scrolls inside the panel, as Chrome draws a patch over the map when a rounded panel scrolls itself. */
 #line-body { max-height: calc(48dvh - 64px); overflow-y: auto; overscroll-behavior: contain; }
-@keyframes slide-up { from { translate: 0 40%; opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { #line, dialog[open] { animation: none !important; } }
+@keyframes slide-up { from { translate: 0 100%; } }
+@media (prefers-reduced-motion: reduce) { #sheet > section, dialog[open] { animation: none !important; } }
 #line-kind { color: var(--soft-ink); font-size: 16px; }
 #line-kind .sign { width: 13px; height: 13px; margin-right: 6px; vertical-align: -1px; }
 #line-figures { display: flex; justify-content: space-between; gap: 8px; margin: 10px 0; }
@@ -341,7 +347,8 @@ dialog {
   color: var(--ink);
   box-shadow: var(--rim), var(--shadow);
 }
-dialog[open] { animation: slide-up 0.2s ease-out; }
+dialog[open] { animation: slide-up 0.32s cubic-bezier(0.2, 0.9, 0.3, 1); }
+dialog[open]::backdrop { animation: fade-in 0.32s ease-out; }
 dialog::backdrop { background: rgb(0 0 0 / 16%); }
 dialog h1 { margin: 0; font-size: 25px; letter-spacing: -0.01em; }
 dialog h2 { margin: 16px 0 8px; font-size: 19px; }
@@ -457,4 +464,14 @@ dialog .choice { min-height: 50px; margin-bottom: 8px; padding: 8px 14px; border
   .gloves #shortcuts button { font-size: 0; gap: 0; }
   .gloves .disc { font-size: 21px; }
   .gloves #line-chart { height: 50px; }
+}
+
+/* Things that come and go along the top and sides fade and slide, rather than popping. */
+:is(.note, #banner, #update, #recentre, #inset, #side > *, #shortcuts, #here) {
+  transition: opacity 0.25s ease-out, translate 0.25s ease-out, display 0.25s allow-discrete;
+  @starting-style { opacity: 0; translate: 0 -8px; }
+}
+#shortcuts, #here { @starting-style { translate: 0 6px; } }
+@media (prefers-reduced-motion: reduce) {
+  :is(.note, #banner, #update, #recentre, #inset, #side > *, #shortcuts, #here) { transition: none; }
 }

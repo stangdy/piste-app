@@ -85,7 +85,7 @@ test('shows the map without errors or overflow', async ({ page, app }, testInfo)
   expect(problems).toEqual([])
 })
 
-test('keeps the controls clear of an iPhone’s clock, on the app’s blue', async ({ page, context, app, browserName }, testInfo) => {
+test('keeps the controls clear of an iPhone’s clock, on light grey', async ({ page, context, app, browserName }, testInfo) => {
   test.skip(browserName !== 'chromium', 'Only Chromium can pretend to have a notch')
   const devtools = await context.newCDPSession(page)
   await devtools.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 59, bottom: 34 } })
@@ -93,7 +93,7 @@ test('keeps the controls clear of an iPhone’s clock, on the app’s blue', asy
   await mapReady(page)
   const screen = page.viewportSize()!
   expect(await page.locator('#piste-map').boundingBox()).toEqual({ x: 0, y: 0, ...screen })
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(11, 61, 145)')
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(242, 242, 247)')
   for (const id of ['#side', '#open-maps']) {
     expect((await page.locator(id).boundingBox())!.y).toBeGreaterThanOrEqual(59)
   }
@@ -666,6 +666,8 @@ test.describe('pins', () => {
     await page.screenshot({ path: testInfo.outputPath('picker.png') })
     await page.getByRole('button', { name: 'Set your home' }).click()
     await expect(page.locator('#aim-card')).toContainText('where you’re staying')
+    // Panels slide away, and the map can be moved once they have gone.
+    await expect(page.locator('#picker')).toBeHidden()
     const { width, height } = page.viewportSize()!
     await page.mouse.move(width / 2, height / 2)
     await page.mouse.down()
@@ -769,6 +771,8 @@ test.describe('glove mode', () => {
     await expect(page.locator('#drop')).toBeVisible()
     await expect(page.locator('#compass')).toBeHidden()
     const big = async () => {
+      // What glove mode hides fades out first.
+      await page.waitForTimeout(400)
       for (const button of await page.locator('button:visible').all()) {
         const { width, height } = (await button.boundingBox())!
         expect(Math.min(width, height), (await button.getAttribute('id')) ?? '').toBeGreaterThanOrEqual(68)
@@ -1194,6 +1198,7 @@ test.describe('finding the way', () => {
     await page.locator('#food').click()
     await expect(page.locator('#picker').getByRole('button', { name: 'Les Brevettes' })).toBeVisible()
     await page.locator('#picker').getByRole('button', { name: 'Close' }).click()
+    await expect(page.locator('#picker')).toBeHidden()
 
     const handle = (await page.getByRole('button', { name: 'Shortcuts' }).boundingBox())!
     const pull = async (by: number) => {

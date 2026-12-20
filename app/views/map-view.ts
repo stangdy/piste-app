@@ -1,6 +1,7 @@
 import { Map, Marker, setWorkerUrl, type GeoJSONSource, type MapMouseEvent, type MapTouchEvent, type PaddingOptions, type StyleSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
+import { frameTilted, type Room, type Spot } from '../../core/frame.ts'
 import { circle } from '../../core/geo.ts'
 import { normalise, turnBetween, turnTowards } from '../../core/heading.ts'
 import type { Box, ResortPack } from '../../core/resort.ts'
@@ -99,8 +100,6 @@ const STILL = 10
 const LATE = 50
 /** A second tap this soon is a double tap, which zooms. Milliseconds. */
 const DOUBLE = 250
-/** How long to keep checking once everything has arrived. Milliseconds. */
-const SETTLING = 3000
 /** How far a fingertip can miss by. Pixels. */
 const FINGER = 22
 const EARTH = 40_075_017
@@ -231,26 +230,37 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
   map.on('movestart', (event) => {
     if (event.originalEvent) moves++
   })
+  /** Corrections at most, each once everything on its way has arrived. Then however it looks is how it stays. */
+  const CORRECTIONS = 3
+  /** Where things land on a map leaning back depends on how high the ground is, which arrives with the map. */
+  const spotsOf = (points: [number, number][]): Spot[] =>
+    points.map(([lon, lat]) => ({ lat, lon, ele: map.queryTerrainElevation([lon, lat]) ?? undefined }))
+  const groundAt = ({ lat, lon }: LatLon) => map.queryTerrainElevation([lon, lat]) ?? undefined
+  const tiltedView = () => ({ bearing: upright, pitch, width: container.clientWidth, height: container.clientHeight, padding: space() })
   /**
    * Leaning back, how high the ground is also changes where it shows on screen, and that is
-   * only known once the map is there. So this looks where these points ended up, and puts it right.
+   * only known once the map is there. So this looks where these points ended up, and puts it right in one smooth move.
    */
-  const centreLeaning = (points: [number, number][], middle: number) => {
+  const settleLeaning = (points: [number, number][], room: Room, left = CORRECTIONS) => {
     const mine = moves
-    let until = Date.now() + SETTLING
-    const check = () => {
-      if (mine !== moves || !tilted) return
-      // A slow phone or signal can take longer, so it carries on for as long as something is on its way.
-      if (!map.loaded()) until = Date.now() + SETTLING
-      if (Date.now() > until) return
+    // 'idle' waits for the mountain's shape too, however late it comes.
+    map.once('idle', () => {
+      if (mine !== moves || !tilted || left === 0) return
       const spots = points.map((each) => map.project(each))
       const [xs, ys] = [spots.map(({ x }) => x), spots.map(({ y }) => y)]
-      const [x, y] = [(Math.min(...xs) + Math.max(...xs)) / 2 - container.clientWidth / 2, (Math.min(...ys) + Math.max(...ys)) / 2 - middle]
-      if (Math.hypot(x, y) > 12) map.panBy([x, y], { duration: 200 })
-      // The shape of the ground may still be arriving.
-      setTimeout(check, 300)
-    }
-    map.once('moveend', check)
+      const [want, wantTall] = [container.clientWidth - room.left - room.right, container.clientHeight - room.top - room.bottom]
+      const fits = Math.min(want / Math.max(1, Math.max(...xs) - Math.min(...xs)), wantTall / Math.max(1, Math.max(...ys) - Math.min(...ys)))
+      const off = Math.hypot(
+        (Math.min(...xs) + Math.max(...xs)) / 2 - (room.left + container.clientWidth - room.right) / 2,
+        (Math.min(...ys) + Math.max(...ys)) / 2 - (room.top + container.clientHeight - room.bottom) / 2,
+      )
+      if (off < 16 && Math.abs(Math.log2(fits)) < 0.15) return
+      const fit = frameTilted(spotsOf(points), tiltedView(), room, Math.min(maxZoom, 16), groundAt)
+      if (!fit) return
+      moves++
+      map.easeTo({ center: [fit.centre.lon, fit.centre.lat], zoom: fit.zoom, duration: 450, easing: (t) => 1 - (1 - t) ** 3 })
+      settleLeaning(points, room, left - 1)
+    })
   }
 
   /** Moving the map from here would end a gesture before it began. */
@@ -491,6 +501,15 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
     frame(paths, { top, bottom }, over = 0) {
       const points = paths.flatMap((path) => projection.line(path)).map(position)
       if (points.length === 0) return
+      if (tilted) {
+        const room = { top: top + 24, bottom: bottom + 24, left: 40, right: 40 }
+        const fit = frameTilted(spotsOf(points), tiltedView(), room, Math.min(maxZoom, 16), groundAt)
+        if (!fit) return
+        map.easeTo({ center: [fit.centre.lon, fit.centre.lat], zoom: fit.zoom, bearing: upright, pitch, padding: space(), duration: over })
+        moves++
+        settleLeaning(points, room)
+        return
+      }
       const [lons, lats] = [points.map(([lon]) => lon), points.map(([, lat]) => lat)]
       const camera = map.cameraForBounds([Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)], {
         padding: { top: top + 24, bottom: bottom + 24, left: 40, right: 40 },
@@ -503,7 +522,6 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
       const offset: [number, number] = [0, (top - bottom) / 2 - space().top / 2]
       map.easeTo({ center: centre, zoom: camera.zoom ?? map.getZoom(), bearing: upright, pitch, padding: space(), offset, duration: over })
       moves++
-      if (tilted) centreLeaning(points, (top + container.clientHeight - bottom) / 2)
     },
     reveal(at, { top, bottom }, over = 0) {
       const { y } = map.project(position(projection.pin(at)))
