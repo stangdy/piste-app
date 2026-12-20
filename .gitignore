@@ -21,3 +21,5 @@ playwright-report/
 .DS_Store
 .claude/settings.local.json
 dist-e2e/
+dist-trial/
+trial/public/heights/

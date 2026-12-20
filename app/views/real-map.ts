@@ -1,4 +1,4 @@
-import type { LayerSpecification } from 'maplibre-gl'
+import type { LayerSpecification, StyleSpecification } from 'maplibre-gl'
 import type { BaseMap, ResortPack } from '../../core/resort.ts'
 import planIgn from '../../styles/plan-ign.json'
 import { ACCURACY_LAYER, pathLayers, byZoom, FONT, LIFT_COLOUR, resortSources, RUN_COLOUR } from './layers.ts'
@@ -19,12 +19,12 @@ function layersOf(base: BaseMap): LayerSpecification[] {
 export const baseLayers = (base: BaseMap): string[] => layersOf(base).map((layer) => layer.id)
 
 /** Satellite or topo, with runs and lifts drawn on top. */
-export function createRealMap(container: HTMLElement, pack: ResortPack): MapView {
+export function realStyle(pack: ResortPack): StyleSpecification {
   const round = { 'line-cap': 'round', 'line-join': 'round' } as const
   const background = pack.baseMaps.flatMap((base, i) =>
     layersOf(base).map((layer) => ({ ...layer, layout: { ...layer.layout, visibility: i === 0 ? 'visible' : 'none' } }) as LayerSpecification),
   )
-  return createScaleView(container, pack, {
+  return {
     version: 8,
     sources: {
       ...Object.fromEntries(
@@ -66,5 +66,7 @@ export function createRealMap(container: HTMLElement, pack: ResortPack): MapView
         paint: { 'text-color': LIFT_COLOUR, 'text-halo-color': '#fff', 'text-halo-width': 2.5 },
       },
     ],
-  })
+  }
 }
+
+export const createRealMap = (container: HTMLElement, pack: ResortPack): MapView => createScaleView(container, pack, realStyle(pack))

@@ -80,3 +80,7 @@ Compass, current run, rotation and routes (2026-12-20, published the same day):
 - Not built: last-lift warnings, as `liftHours` is still unknown, and avoiding particular lifts or runs.
 - **Topo map** (2026-12-20): IGN's vector version, drawn on the phone, so names stay upright when the map turns. `npm run topo-style` makes `styles/plan-ign.json` from IGN's own style, with larger names and no fonts or icons to fetch. Tiles stop at level 15. The whole offline download is about 26 MB, down from 49; tiles no longer used are deleted from the phone.
 - Run browser tests with `npm run test:e2e`, not `npx playwright test` alone: they use their own build, `dist-e2e`.
+
+Planned next, not built (agreed 2026-12-20): a navigation screen like Google Maps, then finger-sized buttons with an optional glove mode (fewer, bigger buttons), then a 3D mountain view with a flat/3D button. The resort map stays flat.
+
+3D trial (2026-12-20, branch `trial-3d`, not in the app and not published): make the heights with `node pipeline/heights.ts sainte-foy trial/public/heights`, then `npm run trial` serves it on the home network. Heights are 190 tiles, 8.7 MB. At a tilt of 62 degrees the slope behind hid the skier at 10 of 37 points on the way down; at 55 or less, at none. 60 frames a second in the iPhone simulator, which says little about a real phone's speed or battery.
