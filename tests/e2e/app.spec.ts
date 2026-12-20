@@ -771,12 +771,17 @@ test.describe('glove mode', () => {
     await expect(page.locator('#drop')).toBeVisible()
     await expect(page.locator('#compass')).toBeHidden()
     const big = async () => {
-      // What glove mode hides fades out first.
-      await page.waitForTimeout(400)
-      for (const button of await page.locator('button:visible').all()) {
-        const { width, height } = (await button.boundingBox())!
-        expect(Math.min(width, height), (await button.getAttribute('id')) ?? '').toBeGreaterThanOrEqual(68)
-      }
+      // Measured all at once, and again until what glove mode hides has faded out.
+      await expect
+        .poll(() =>
+          page.evaluate(() =>
+            [...document.querySelectorAll('button')]
+              .filter((button) => button.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+              .map((button) => [button.id || button.textContent, Math.round(Math.min(button.getBoundingClientRect().width, button.getBoundingClientRect().height))] as const)
+              .filter(([, size]) => size < 68),
+          ),
+        )
+        .toEqual([])
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
     }
     await big()
