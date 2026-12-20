@@ -4,7 +4,7 @@ import type { Difficulty } from '../core/graph.ts'
 import { nearestRuns, type Spot } from '../core/locate.ts'
 import type { Destination } from '../core/places.ts'
 import type { ResortPack } from '../core/resort.ts'
-import { findRoute, mainLifts, upTo, type Route, type Step } from '../core/route.ts'
+import { findRoute, mainLifts, startsFrom, upTo, type Route, type Step } from '../core/route.ts'
 import type { Fix } from '../core/types.ts'
 import { byId, freeSpace } from './dom.ts'
 import type { Heading } from './heading.ts'
@@ -83,9 +83,10 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, say }
   const find = (to: Destination, limit = hardest()): Route | string => {
     const start = origin()
     if (!start) return 'You’re too far from the runs to plan a route.'
-    const route = findRoute(graph, start, to.goals, upTo(limit))
+    const search = (allow: ReturnType<typeof upTo>) => findRoute(graph, startsFrom(graph, start, allow), to.goals, allow)
+    const route = search(upTo(limit))
     if (route) return route
-    const harder = LIMITS.slice(LIMITS.indexOf(limit) + 1).find((each) => findRoute(graph, start, to.goals, upTo(each)))
+    const harder = LIMITS.slice(LIMITS.indexOf(limit) + 1).find((each) => search(upTo(each)))
     return harder ? `You can’t get to ${to.name} without a ${COLOUR_NAMES[harder]} run.` : `There’s no way to ${to.name} from here.`
   }
 
@@ -210,9 +211,14 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, say }
     })
   }
 
+  /** Fits a route being looked at between the controls. */
+  const fit = () => {
+    if (trip && mode() === 'preview') views.frame([trip.route.path], freeSpace())
+  }
+
   // Glove mode changes how much of the map the card covers.
   for (const box of document.querySelectorAll('input.glove')) {
-    box.addEventListener('change', () => requestAnimationFrame(() => mode() === 'preview' && views.frame([trip!.route.path], freeSpace())))
+    box.addEventListener('change', () => requestAnimationFrame(fit))
   }
   byId('preview-start').addEventListener('click', start)
   byId('preview-close').addEventListener('click', () => close('back'))
@@ -232,9 +238,10 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, say }
       if (problem) return problem
       setMode('preview')
       draw()
-      views.frame([trip!.route.path], freeSpace())
+      fit()
       return null
     },
+    fit,
     /** Puts a route being looked at away, without going back to where it was chosen. */
     dismiss() {
       if (!trip) return

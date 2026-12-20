@@ -224,6 +224,9 @@ test.describe('routes', () => {
     await expect(page.locator('#official-map')).toBeVisible()
     await page.waitForTimeout(800)
     await page.screenshot({ path: testInfo.outputPath('preview-resort-map.png') })
+    // The route is fitted to this map too, so where it starts is clear of the card.
+    const [dot, sheet] = [await page.locator('#official-map .position-dot').boundingBox(), await preview.boundingBox()]
+    expect(dot!.y + dot!.height).toBeLessThan(sheet!.y)
     await page.locator('#base').click()
 
     await page.getByRole('button', { name: 'Start' }).click()

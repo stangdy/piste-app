@@ -85,6 +85,8 @@ function label() {
 
   const credits = onPisteSide ? pack.attribution : [pack.attribution[0], pack.baseMaps[base]!.attribution]
   byId('map-credit').textContent = piste === official && onPisteSide ? pack.official!.credit : credits.join(' · ')
+  // Each map draws the route in its own place.
+  route.fit()
 }
 
 /** Shows a message until the next one, or only for a few seconds. */

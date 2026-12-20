@@ -95,14 +95,32 @@ interface Move {
 const situation = (index: number, { counted, current, metres }: Runs) =>
   `${index}|${counted}|${current}|${metres >= WAY_THROUGH ? 'on' : Math.round(metres)}`
 
+/** This close to where a run or lift begins, they could still take any other that begins there. Metres. */
+const JUST_STARTED = 50
+
+/**
+ * Where someone could set off from. At the top of a lift, GPS can't tell which of
+ * several runs they are about to take, so any of them will do, if they are allowed.
+ */
+export function startsFrom(graph: Graph, spot: Spot, allow: (edge: Edge) => boolean): Spot[] {
+  const here = graph.edges[spot.edge]!
+  if (spot.along > JUST_STARTED) return [spot]
+  const others = graph.edges.flatMap((edge, index): Spot[] =>
+    edge.from === here.from && index !== spot.edge ? [{ edge: index, along: 0, away: spot.away }] : [],
+  )
+  // With no other way on, they have to finish the run they are on, however hard.
+  if (others.length === 0) return [spot]
+  return [...(allow(here) ? [spot] : []), ...others.filter((other) => allow(graph.edges[other.edge]!))]
+}
+
 /**
  * The best way along the network to any of the goals, or null if there is none. Fewer
  * changes of run come first, unless that takes much longer.
  * Whatever run or lift the skier is already on can be finished, allowed or not.
  */
-export function findRoute(graph: Graph, start: Spot, goals: readonly Spot[], allow: (edge: Edge) => boolean): Route | null {
+export function findRoute(graph: Graph, start: Spot | readonly Spot[], goals: readonly Spot[], allow: (edge: Edge) => boolean): Route | null {
   const { edges } = graph
-  const here = edges[start.edge]!
+  const starts = 'edge' in start ? [start] : start
   const open: Move[] = []
   const best = new Map<string, number>()
   let found: { move: Move; goal: Spot } | null = null
@@ -122,10 +140,12 @@ export function findRoute(graph: Graph, start: Spot, goals: readonly Spot[], all
     if (last.seconds < (found?.move.seconds ?? Infinity)) found = { move: last, goal }
   }
 
-  const ways: Spot[] = [start]
-  // A level connection can be left by either end.
-  const reverse = edges.findIndex((edge) => edge.line === here.line && edge.kind === here.kind && edge.from === here.to && edge.to === here.from)
-  if (reverse >= 0) ways.push({ edge: reverse, along: edges[reverse]!.length - start.along, away: start.away })
+  const ways = starts.flatMap((start): Spot[] => {
+    const here = edges[start.edge]!
+    // A level connection can be left by either end.
+    const reverse = edges.findIndex((edge) => edge.line === here.line && edge.kind === here.kind && edge.from === here.to && edge.to === here.from)
+    return reverse < 0 ? [start] : [start, { edge: reverse, along: edges[reverse]!.length - start.along, away: start.away }]
+  })
   for (const way of ways) {
     const edge = edges[way.edge]!
     for (const goal of goals) if (goal.edge === way.edge && goal.along >= way.along) arrive(goal, move(null, edge, way.along, goal.along))
@@ -148,7 +168,7 @@ export function findRoute(graph: Graph, start: Spot, goals: readonly Spot[], all
   const { goal, move: last } = found as { move: Move; goal: Spot }
   const legs: Leg[] = []
   for (let step: Move | null = last; step; step = step.before) legs.unshift(step.leg)
-  return describe(legs.filter((leg) => leg.to > leg.from), goal, here.kind === 'lift')
+  return describe(legs.filter((leg) => leg.to > leg.from), goal, starts.some((start) => edges[start.edge]!.kind === 'lift'))
 }
 
 /** A heap: the quickest move is always first. */

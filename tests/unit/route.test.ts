@@ -4,7 +4,7 @@ import { bearing, destination, distance, pathLength, stretch } from '../../core/
 import type { Edge } from '../../core/graph'
 import { locate, nearestRuns, type Spot } from '../../core/locate'
 import type { ResortPack } from '../../core/resort'
-import { findRoute, nextLift, upTo } from '../../core/route'
+import { findRoute, nextLift, startsFrom, upTo } from '../../core/route'
 import type { Fix, LatLon } from '../../core/types'
 
 const pack: ResortPack = JSON.parse(readFileSync('resorts/sainte-foy/pack.json', 'utf8'))
@@ -57,6 +57,28 @@ describe('locating', () => {
 
 describe('routes', () => {
   const village = start('lift', 'Grand Plan')
+
+  it('never sets off down a harder run than asked for, whichever one GPS picks at the top of a lift', () => {
+    for (const lift of ['Aiguille', 'Arpettaz', 'Marquise', 'Grand Plan']) {
+      const { to, path } = graph.edges[index('lift', lift)]!
+      for (const [edge, { from }] of graph.edges.entries()) {
+        if (from !== to) continue
+        for (const limit of ['easy', 'intermediate'] as const) {
+          const allow = upTo(limit)
+          const route = findRoute(graph, startsFrom(graph, { edge, along: 10, away: 5 }, allow), [village], allow)
+          expect(route?.steps.every((step) => step.difficulty !== 'advanced' && (limit !== 'easy' || step.difficulty !== 'intermediate')) ?? true).toBe(true)
+          if (limit === 'intermediate') expect(distance(route!.path[0]!, path.at(-1)!)).toBeLessThan(30)
+        }
+      }
+    }
+  })
+
+  it('lets someone finish a hard run they are well into', () => {
+    const edge = graph.edges.findIndex(({ difficulty, length }) => difficulty === 'advanced' && length > 200)
+    const spot = { edge, along: 120, away: 0 }
+    expect(startsFrom(graph, spot, upTo('easy'))).toEqual([spot])
+    expect(findRoute(graph, startsFrom(graph, spot, upTo('intermediate')), [village], upTo('intermediate'))!.steps[0]!.difficulty).toBe('advanced')
+  })
 
   it('goes from the village to the top of Aiguille by its three lifts', () => {
     const route = findRoute(graph, village, [top('Aiguille')], upTo('intermediate'))!

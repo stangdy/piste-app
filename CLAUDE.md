@@ -10,7 +10,7 @@ Read `docs/brief.md` (local only, not in git) and `docs/progress.md` at the star
 - `app/platform/`: the only place device APIs may be used, behind one interface with an adapter per platform
 - `core/`: pure TypeScript (transforms, snapping, geo maths, routing)
 - `pipeline/`: build-time data pipeline (fetch OSM, detect, match, fit, gate)
-- `resorts/<id>/`: `resort.json` (config), `pack.json` (generated), `private/` (official map, gitignored)
+- `resorts/<id>/`: `resort.json` (config), `pack.json` and `heights/` (generated), `private/` (official map, gitignored)
 - `tests/`: unit, Playwright and fit-accuracy tests
 
 ## Rules
@@ -54,6 +54,7 @@ Read `docs/brief.md` (local only, not in git) and `docs/progress.md` at the star
 - `npm run pack <resort>`: rebuild `pack.json` from the downloaded data
 - `npm run terrain <resort>`: redraw the piste map's shaded background, then run `pack` again
 - `npm run fingerprint <resort>`: record how `private/official-map.jpg` looks, then run `pack` again
+- `npm run heights <resort>`: regenerate the mountain's shape for the 3D view
 - `npm run icons`: regenerate the PNG icons after changing `app/public/icon.svg`
 
 Keep the working copy outside iCloud-synced folders such as `~/Documents`; syncing `node_modules` makes builds hang.
