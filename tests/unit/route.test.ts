@@ -106,9 +106,26 @@ describe('routes', () => {
     expect(nextLift(graph, half)!.metres).toBeLessThan(400)
   })
 
-  it('prefers staying on one run to saving a few seconds', () => {
-    const home = findRoute(graph, top('Aiguille'), [village], upTo('intermediate'))!
-    expect(home.steps.length).toBeLessThanOrEqual(4)
+  it('keeps to one run from a lift when that gets there, even if mixing runs is quicker', () => {
+    expect(names(findRoute(graph, top('Marquise'), [start('lift', 'Marquise')], upTo('advanced')))).toEqual(['Grand Soliet'])
+    expect(names(findRoute(graph, top('Aiguille'), [village], upTo('intermediate')))).toEqual(["L'Aiguille", "L'Arpettaz", 'Les Charmettes'])
+  })
+
+  it('does not list a few metres of another run before a lift', () => {
+    const route = findRoute(graph, top('Arpettaz'), [start('lift', 'Aiguille')], upTo('intermediate'))!
+    expect(names(route)).toEqual(["L'Arpettaz"])
+    expect(route.steps[0]!.metres).toBeCloseTo(route.metres, -1)
+  })
+
+  it('always mentions a piece that is harder than the run before it', () => {
+    for (const from of ['Grand Plan', 'Arpettaz', 'Aiguille', 'Marquise']) {
+      for (let edge = 0; edge < graph.edges.length; edge++) {
+        const goal = { edge, along: graph.edges[edge]!.length, away: 0 }
+        const route = findRoute(graph, top(from), [goal], () => true)
+        if (!route || graph.edges[edge]!.difficulty !== 'advanced') continue
+        expect(route.steps.some((step) => step.difficulty === 'advanced')).toBe(true)
+      }
+    }
   })
 
   it('can reach the places to eat and the car parks from the village', () => {

@@ -6,8 +6,13 @@ import type { LatLon } from './types.ts'
 const ORDER: Difficulty[] = ['novice', 'easy', 'intermediate', 'advanced']
 /** Allowance for queueing and getting on and off a lift. A guess, until tracks are recorded. Seconds. */
 const LIFT_WAIT = 180
-/** Switching runs has to save at least this much, or it isn't worth looking out for. Seconds. */
-const CHANGE_OF_RUN = 45
+/**
+ * Switching runs has to save at least this much. High on purpose: one run all the way
+ * is far easier to follow than a quicker mix of several. Seconds.
+ */
+const CHANGE_OF_RUN = 300
+/** A run used for less than this, after another no easier, is just the way through to the next thing. Metres. */
+const WAY_THROUGH = 80
 /** Nameless pieces shorter than this are not worth mentioning. Metres. */
 const MINOR_CONNECTION = 150
 const MINOR_RUN = 50
@@ -49,8 +54,8 @@ export const upTo = (hardest: Difficulty) => (edge: Edge) =>
   edge.difficulty === null || ORDER.indexOf(edge.difficulty) <= ORDER.indexOf(hardest)
 
 /**
- * The best way along the network to any of the goals, or null if there is none: the
- * quickest, unless a slightly slower one has fewer changes of run to watch for.
+ * The best way along the network to any of the goals, or null if there is none. Fewer
+ * changes of run come first, unless that takes much longer.
  * Whatever run or lift the skier is already on can be finished, allowed or not.
  */
 export function findRoute(graph: Graph, start: Spot, goals: readonly Spot[], allow: (edge: Edge) => boolean): Route | null {
@@ -134,7 +139,23 @@ function describe(legs: Leg[], end: Spot): Route {
     all.push(step)
   }
   const seconds = all.reduce((sum, step) => sum + step.seconds, 0)
-  return { steps: simplify(all), path, metres: pathLength(path), seconds, end }
+  return { steps: foldShort(simplify(all)), path, metres: pathLength(path), seconds, end }
+}
+
+/** Counts a short way through as part of the run before it. */
+function foldShort(steps: Step[]): Step[] {
+  const out: Step[] = []
+  for (const step of steps) {
+    const last = out.at(-1)
+    const harder = ORDER.indexOf(step.difficulty ?? 'novice') > ORDER.indexOf(last?.difficulty ?? 'novice')
+    const through = step.kind === 'run' && step.metres < WAY_THROUGH && !harder
+    const same = last?.name === step.name && last.difficulty === step.difficulty
+    if (last?.kind === 'run' && (through || (step.kind === 'run' && same))) {
+      last.metres += step.metres
+      last.seconds += step.seconds
+    } else out.push(step)
+  }
+  return out
 }
 
 /** Joins pieces of the same run, and folds short nameless connections into whatever comes next. */
