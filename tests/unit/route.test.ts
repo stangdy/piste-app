@@ -111,6 +111,13 @@ describe('routes', () => {
     expect(names(findRoute(graph, top('Aiguille'), [village], upTo('intermediate')))).toEqual(["L'Aiguille", "L'Arpettaz", 'Les Charmettes'])
   })
 
+  it('takes La Chapelle from the top of Arpettaz, though its first metres are mapped as Les Combes', () => {
+    const route = findRoute(graph, top('Arpettaz'), [start('run', 'Crêt Serru du Haut')], upTo('intermediate'))!
+    expect(route.steps[0]!.name).toBe('La Chapelle')
+    expect(names(route)).not.toContain("L'Arpettaz")
+    expect(names(findRoute(graph, top('Arpettaz'), [start('run', 'Crêt Serru du Bas')], upTo('intermediate')))).toEqual(['La Chapelle'])
+  })
+
   it('does not list a few metres of another run before a lift', () => {
     const route = findRoute(graph, top('Arpettaz'), [start('lift', 'Aiguille')], upTo('intermediate'))!
     expect(names(route)).toEqual(["L'Arpettaz"])

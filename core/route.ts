@@ -11,7 +11,7 @@ const LIFT_WAIT = 180
  * is far easier to follow than a quicker mix of several. Seconds.
  */
 const CHANGE_OF_RUN = 300
-/** A run used for less than this, after another no easier, is just the way through to the next thing. Metres. */
+/** A run used for less than this is just the way through to the next thing, unless it is harder. Metres. */
 const WAY_THROUGH = 80
 /** Nameless pieces shorter than this are not worth mentioning. Metres. */
 const MINOR_CONNECTION = 150
@@ -53,6 +53,48 @@ const share = (edge: Edge, metres: number) => (edge.length === 0 ? 0 : (metres /
 export const upTo = (hardest: Difficulty) => (edge: Edge) =>
   edge.difficulty === null || ORDER.indexOf(edge.difficulty) <= ORDER.indexOf(hardest)
 
+/** Which runs someone has had to watch for since their last lift. */
+interface Runs {
+  /** The last one long enough to count. */
+  counted: string | null
+  /** The one they are on, and how far they have been on it. */
+  current: string | null
+  metres: number
+  difficulty: Difficulty | null
+}
+const NO_RUNS: Runs = { counted: null, current: null, metres: 0, difficulty: null }
+
+const isHarder = (a: Difficulty | null, b: Difficulty | null) => ORDER.indexOf(a ?? 'novice') > ORDER.indexOf(b ?? 'novice')
+
+/** Adds a piece of run, and says whether it makes one more change to follow. */
+function ski(runs: Runs, edge: Edge, metres: number): { runs: Runs; changed: boolean } {
+  if (edge.kind === 'lift') return { runs: NO_RUNS, changed: false }
+  // Nameless level connections are never mentioned, so they change nothing.
+  if (edge.name === null && edge.difficulty === null) return { runs, changed: false }
+  const name = edge.name ?? `unnamed ${edge.line}`
+  const same = name === runs.current
+  const next: Runs = { ...runs, current: name, metres: metres + (same ? runs.metres : 0), difficulty: edge.difficulty }
+  const before = same ? null : runs.difficulty
+  const matters = next.metres >= WAY_THROUGH || (!same && runs.current !== null && isHarder(edge.difficulty, before))
+  if (!matters || name === runs.counted) return { runs: next, changed: false }
+  return { runs: { ...next, counted: name }, changed: runs.counted !== null }
+}
+
+/** Part of a way through the network: one edge, and how they came to it. */
+interface Move {
+  leg: Leg
+  seconds: number
+  runs: Runs
+  before: Move | null
+}
+
+/**
+ * Two ways to the same place are only rivals if the same changes lie ahead. Otherwise
+ * both are kept, as the slower one may turn out to be the simpler.
+ */
+const situation = (index: number, { counted, current, metres }: Runs) =>
+  `${index}|${counted}|${current}|${metres >= WAY_THROUGH ? 'on' : Math.round(metres)}`
+
 /**
  * The best way along the network to any of the goals, or null if there is none. Fewer
  * changes of run come first, unless that takes much longer.
@@ -60,68 +102,85 @@ export const upTo = (hardest: Difficulty) => (edge: Edge) =>
  */
 export function findRoute(graph: Graph, start: Spot, goals: readonly Spot[], allow: (edge: Edge) => boolean): Route | null {
   const { edges } = graph
-  // Works edge by edge, not junction by junction, because a change depends on what came before.
-  const cost = edges.map(() => Infinity)
-  const via: (number | null)[] = edges.map(() => null)
-  const entered = edges.map(() => 0)
-  const done = new Set<number>()
-
   const here = edges[start.edge]!
-  const starts: Spot[] = [start]
+  const open: Move[] = []
+  const best = new Map<string, number>()
+  let found: { move: Move; goal: Spot } | null = null
+
+  const move = (before: Move | null, edge: Edge, from: number, to: number): Move => {
+    const skied = ski(before?.runs ?? NO_RUNS, edge, to - from)
+    const extra = !before || to === from ? 0 : edge.kind === 'lift' ? LIFT_WAIT : skied.changed ? CHANGE_OF_RUN : 0
+    return { leg: { edge, from, to }, seconds: (before?.seconds ?? 0) + extra + share(edge, to - from), runs: skied.runs, before }
+  }
+  const visit = (index: number, next: Move) => {
+    const key = situation(index, next.runs)
+    if (next.seconds >= (best.get(key) ?? Infinity)) return
+    best.set(key, next.seconds)
+    push(open, next)
+  }
+  const arrive = (goal: Spot, last: Move) => {
+    if (last.seconds < (found?.move.seconds ?? Infinity)) found = { move: last, goal }
+  }
+
+  const ways: Spot[] = [start]
   // A level connection can be left by either end.
   const reverse = edges.findIndex((edge) => edge.line === here.line && edge.kind === here.kind && edge.from === here.to && edge.to === here.from)
-  if (reverse >= 0) starts.push({ edge: reverse, along: edges[reverse]!.length - start.along, away: start.away })
-  for (const { edge, along } of starts) {
-    cost[edge] = share(edges[edge]!, edges[edge]!.length - along)
-    entered[edge] = along
+  if (reverse >= 0) ways.push({ edge: reverse, along: edges[reverse]!.length - start.along, away: start.away })
+  for (const way of ways) {
+    const edge = edges[way.edge]!
+    for (const goal of goals) if (goal.edge === way.edge && goal.along >= way.along) arrive(goal, move(null, edge, way.along, goal.along))
+    visit(way.edge, move(null, edge, way.along, edge.length))
   }
 
-  const change = (from: Edge, to: Edge) =>
-    to.kind === 'lift' ? LIFT_WAIT : from.kind === 'run' && from.name !== to.name && (to.name ?? to.difficulty) !== null ? CHANGE_OF_RUN : 0
-
-  for (;;) {
-    let next = -1
-    cost.forEach((seconds, i) => {
-      if (!done.has(i) && seconds < (next < 0 ? Infinity : cost[next]!)) next = i
-    })
-    if (next < 0) break
-    done.add(next)
-    edges.forEach((edge, i) => {
-      if (edge.from !== edges[next]!.to || done.has(i) || !allow(edge)) return
-      const seconds = cost[next]! + change(edges[next]!, edge) + edge.time
-      if (seconds >= cost[i]!) return
-      cost[i] = seconds
-      via[i] = next
-      entered[i] = 0
-    })
-  }
-
-  let best: { seconds: number; goal: Spot; from: number; before: number | null } | null = null
-  const offer = (seconds: number, goal: Spot, from: number, before: number | null) => {
-    if (seconds < (best?.seconds ?? Infinity)) best = { seconds, goal, from, before }
-  }
-  for (const goal of goals) {
-    const edge = edges[goal.edge]!
-    for (const from of starts) {
-      if (from.edge === goal.edge && from.along <= goal.along) offer(share(edge, goal.along - from.along), goal, from.along, null)
+  for (let next = pop(open); next && next.seconds < ((found as { move: Move } | null)?.move.seconds ?? Infinity); next = pop(open)) {
+    const at = next.leg.edge.to
+    for (const goal of goals) {
+      const edge = edges[goal.edge]!
+      // Reaching the start of a run is fine even if the run itself is too hard.
+      if (edge.from === at && (goal.along === 0 || allow(edge))) arrive(goal, move(next, edge, 0, goal.along))
     }
-    // Reaching the start of a run is fine even if the run itself is too hard.
-    if (goal.along > 0 && !allow(edge)) continue
-    edges.forEach((previous, i) => {
-      if (previous.to !== edge.from || cost[i] === Infinity) return
-      const changing = goal.along > 0 ? change(previous, edge) : 0
-      offer(cost[i]! + changing + share(edge, goal.along), goal, 0, i)
+    edges.forEach((edge, index) => {
+      if (edge.from === at && allow(edge)) visit(index, move(next!, edge, 0, edge.length))
     })
   }
-  if (!best) return null
+  if (!found) return null
 
-  const { goal, from, before } = best as { goal: Spot; from: number; before: number | null }
-  const legs: Leg[] = [{ edge: edges[goal.edge]!, from, to: goal.along }]
-  for (let i = before; i !== null; i = via[i]!) legs.unshift({ edge: edges[i]!, from: entered[i]!, to: edges[i]!.length })
-  return describe(legs.filter((leg) => leg.to > leg.from), goal)
+  const { goal, move: last } = found as { move: Move; goal: Spot }
+  const legs: Leg[] = []
+  for (let step: Move | null = last; step; step = step.before) legs.unshift(step.leg)
+  return describe(legs.filter((leg) => leg.to > leg.from), goal, here.kind === 'lift')
 }
 
-function describe(legs: Leg[], end: Spot): Route {
+/** A heap: the quickest move is always first. */
+function push(heap: Move[], item: Move): void {
+  let i = heap.push(item) - 1
+  while (i > 0) {
+    const parent = (i - 1) >> 1
+    if (heap[parent]!.seconds <= item.seconds) break
+    heap[i] = heap[parent]!
+    i = parent
+  }
+  heap[i] = item
+}
+
+function pop(heap: Move[]): Move | undefined {
+  const first = heap[0]
+  const item = heap.pop()
+  if (!item || heap.length === 0) return first
+  let i = 0
+  for (;;) {
+    let child = 2 * i + 1
+    if (child >= heap.length) break
+    if (child + 1 < heap.length && heap[child + 1]!.seconds < heap[child]!.seconds) child++
+    if (heap[child]!.seconds >= item.seconds) break
+    heap[i] = heap[child]!
+    i = child
+  }
+  heap[i] = item
+  return first
+}
+
+function describe(legs: Leg[], end: Spot, offLift: boolean): Route {
   const path: LatLon[] = []
   const all: Step[] = []
   for (const { edge, from, to } of legs) {
@@ -139,28 +198,38 @@ function describe(legs: Leg[], end: Spot): Route {
     all.push(step)
   }
   const seconds = all.reduce((sum, step) => sum + step.seconds, 0)
-  return { steps: foldShort(simplify(all)), path, metres: pathLength(path), seconds, end }
+  return { steps: foldShort(simplify(all), offLift), path, metres: pathLength(path), seconds, end }
 }
 
-/** Counts a short way through as part of the run before it. */
-function foldShort(steps: Step[]): Step[] {
-  const out: Step[] = []
-  for (const step of steps) {
+/** A step with the length of the run itself, without any connections folded into it. */
+type Piece = Step & { own: number }
+
+/** Counts a short way through as part of the run before it or, straight off a lift, the run after. */
+function foldShort(steps: Piece[], offLift: boolean): Step[] {
+  const out: Piece[] = []
+  steps.forEach((step, i) => {
     const last = out.at(-1)
-    const harder = ORDER.indexOf(step.difficulty ?? 'novice') > ORDER.indexOf(last?.difficulty ?? 'novice')
-    const through = step.kind === 'run' && step.metres < WAY_THROUGH && !harder
+    const next = steps[i + 1]
+    const short = step.kind === 'run' && step.own < WAY_THROUGH
+    const justOff = last ? last.kind === 'lift' : offLift
+    if (short && justOff && next?.kind === 'run' && !isHarder(step.difficulty, next.difficulty)) {
+      steps[i + 1] = { ...next, own: next.own + step.own, metres: next.metres + step.metres, seconds: next.seconds + step.seconds }
+      return
+    }
+    const through = short && !isHarder(step.difficulty, last?.difficulty ?? null)
     const same = last?.name === step.name && last.difficulty === step.difficulty
     if (last?.kind === 'run' && (through || (step.kind === 'run' && same))) {
+      last.own += step.own
       last.metres += step.metres
       last.seconds += step.seconds
     } else out.push(step)
-  }
-  return out
+  })
+  return out.map(({ own: _own, ...step }) => step)
 }
 
 /** Joins pieces of the same run, and folds short nameless connections into whatever comes next. */
-function simplify(pieces: Step[]): Step[] {
-  const steps: Step[] = []
+function simplify(pieces: Step[]): Piece[] {
+  const steps: Piece[] = []
   let carried = { metres: 0, seconds: 0 }
   for (const piece of pieces) {
     if (piece.name === null && piece.metres < (piece.difficulty ? MINOR_RUN : MINOR_CONNECTION)) {
@@ -169,8 +238,9 @@ function simplify(pieces: Step[]): Step[] {
     }
     const last = steps.at(-1)
     const same = last && last.kind === piece.kind && last.name === piece.name && last.difficulty === piece.difficulty
-    const into = same ? last : { ...piece, metres: 0, seconds: 0 }
+    const into = same ? last : { ...piece, own: 0, metres: 0, seconds: 0 }
     if (!same) steps.push(into)
+    into.own += piece.metres
     into.metres += piece.metres + carried.metres
     into.seconds += piece.seconds + carried.seconds
     carried = { metres: 0, seconds: 0 }
@@ -179,7 +249,7 @@ function simplify(pieces: Step[]): Step[] {
   if (last) {
     last.metres += carried.metres
     last.seconds += carried.seconds
-  } else if (carried.metres > 0) steps.push({ kind: 'link', name: null, difficulty: null, ...carried })
+  } else if (carried.metres > 0) steps.push({ kind: 'link', name: null, difficulty: null, own: carried.metres, ...carried })
   return steps
 }
 
