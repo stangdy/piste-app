@@ -6,6 +6,7 @@ import { normalise, turnBetween, turnTowards } from '../../core/heading.ts'
 import type { Box, ResortPack } from '../../core/resort.ts'
 import type { Piece } from '../../core/route.ts'
 import type { Fix, LatLon } from '../../core/types.ts'
+import type { Drawing } from './scenery.ts'
 import { fadeOf, feature, position, routeFeatures } from './layers.ts'
 
 // Bundled with the app so that the map also works offline.
@@ -74,6 +75,10 @@ export interface MapView {
   /** Names are left off in the small inset, where they would only be clutter. */
   showNames(on: boolean): void
   showLayers(ids: string[], on: boolean): void
+  /** Adds something of the app's own to the map, or takes it away. The small inset leaves it out. */
+  showDrawing(drawing: Drawing | null): void
+  /** Calls back with the milliseconds between one picture and the next, while the map moves. */
+  onFrame(listener: (took: number) => void): void
   onMove(listener: (byUser: boolean) => void): void
   /** Call after the container changes size. */
   resize(): void
@@ -143,6 +148,8 @@ export interface ViewOptions {
   projection: Projection
   /** Where the mountain's shape comes from, on maps that can be tilted. */
   heights?: string
+  /** Smooths the edges of shapes that stand on the map, at some cost. */
+  smooth?: boolean
   /** Changes the address of things the map fetches. */
   address?: (url: string) => string
 }
@@ -162,7 +169,7 @@ const TRUE_TO_LIFE: Projection = {
  * A view drawn to scale, opening on all the runs and lifts. `up` is the compass direction
  * at the top: the same on every map, so that switching never turns someone round.
  */
-export function createScaleView(container: HTMLElement, pack: ResortPack, up: number, style: StyleSpecification, extras: Pick<ViewOptions, 'heights' | 'address'> = {}): MapView {
+export function createScaleView(container: HTMLElement, pack: ResortPack, up: number, style: StyleSpecification, extras: Pick<ViewOptions, 'heights' | 'address' | 'smooth'> = {}): MapView {
   const [south, west, north, east] = surroundings(pack)
   const points = pack.graph.edges.flatMap((edge) => edge.path)
   const lats = points.map((p) => p.lat)
@@ -181,7 +188,7 @@ export function createScaleView(container: HTMLElement, pack: ResortPack, up: nu
 }
 
 export function createMapView(container: HTMLElement, options: ViewOptions): MapView {
-  const { style, bounds, maxBounds, maxZoom, padding, projection, heights, address, upright } = options
+  const { style, bounds, maxBounds, maxZoom, padding, projection, heights, address, upright, smooth = false } = options
   const map = new Map({
     container,
     style,
@@ -190,6 +197,7 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
     fitBoundsOptions: { padding, bearing: upright },
     maxBounds,
     maxZoom,
+    canvasContextAttributes: { antialias: smooth },
     maxPitch: heights ? MOST_TILT : 0,
     ...(address && { transformRequest: (url: string) => ({ url: address(url) }) }),
     dragRotate: false,
@@ -368,6 +376,15 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
 
   let faded = false
   let named = true
+  let drawing: Drawing | null = null
+  const placeDrawing = () =>
+    void loaded.then(() => {
+      const on = map.getLayer('scenery') !== undefined
+      if (on) map.removeLayer('scenery')
+      if (!drawing || !named) return
+      drawing.fade(faded)
+      map.addLayer(drawing.layer, drawing.under)
+    })
   const hidden = new Set(style.layers.filter((layer) => layer.layout?.visibility === 'none').map((layer) => layer.id))
   const showLayer = (id: string, on: boolean) =>
     void loaded.then(() => map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'))
@@ -451,6 +468,7 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
         map.getSource<GeoJSONSource>('route')!.setData(drawn)
         if (fade === faded) return
         faded = fade
+        drawing?.fade(fade)
         for (const layer of style.layers) for (const [property, value] of fadeOf(layer, fade)) map.setPaintProperty(layer.id, property, value)
       })
     },
@@ -512,8 +530,22 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
       const { lat, lng } = map.getCenter()
       return pointedAt({ lat, lon: lng })
     },
+    showDrawing(next) {
+      drawing = next
+      placeDrawing()
+    },
+    onFrame(listener) {
+      let last = 0
+      map.on('render', () => {
+        const now = performance.now()
+        if (last && map.isMoving() && map.loaded()) listener(now - last)
+        last = map.isMoving() ? now : 0
+      })
+    },
     showNames(on) {
+      const changed = named !== on
       named = on
+      if (changed && drawing) placeDrawing()
       for (const layer of style.layers) if (layer.type === 'symbol' && !hidden.has(layer.id)) showLayer(layer.id, on)
     },
     onMove(listener) {

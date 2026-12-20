@@ -62,6 +62,15 @@ export interface Place {
   at: Point
 }
 
+/** What a lift looks like, to draw it. */
+export interface LiftStyle {
+  type: 'chair' | 'cabin' | 'drag' | 'carpet'
+  /** Chairs with a windshield that closes over them. */
+  bubble: boolean
+  /** Metres between one chair or cabin and the next. */
+  apart: number
+}
+
 /** The resort's own piste map. The image is never shipped: each phone fetches it from the resort. */
 export interface OfficialMap {
   url: string
@@ -81,7 +90,7 @@ export interface ResortPack {
   id: string
   name: string
   bbox: Box
-  /** What terrain.png covers. */
+  /** What terrain.webp and scenery.bin cover. */
   terrain: Box
   /** When the OpenStreetMap data was current. */
   mapDate: string
@@ -92,6 +101,8 @@ export interface ResortPack {
   areas: Area[]
   places: Place[]
   emergency: EmergencyNumber[]
+  /** By name. */
+  liftStyles: Record<string, LiftStyle>
   official: OfficialMap | null
   graph: Graph
 }

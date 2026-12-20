@@ -1,0 +1,167 @@
+import { CABLE, hang, SIDE, wayAt, type Cable, type Spot } from '../../core/cable.ts'
+import type { LiftStyle } from '../../core/resort.ts'
+import { EIGHTH, FULL, type Scenery } from '../../core/scenery.ts'
+
+type Colour = [red: number, green: number, blue: number]
+type Flat = [x: number, y: number]
+
+/** Bytes for each corner: where it is (east, south, the ground there, and above that ground), then its colour. */
+export const CORNER = 20
+/** Low sun from the north-west. Every shape is lit once, here, which costs the phone nothing later. */
+const SUN = [-0.5, -0.5, 0.7].map((v, _, all) => v / Math.hypot(...all)) as [number, number, number]
+
+const STEEL: Colour = [0.16, 0.18, 0.24]
+const DARK: Colour = [0.2, 0.22, 0.28]
+const SEAT: Colour = [0.86, 0.16, 0.2]
+const GLASS: Colour = [0.3, 0.55, 0.78]
+const RUBBER: Colour = [0.3, 0.32, 0.36]
+const SNOW: Colour = [0.97, 0.98, 1]
+const WOOD: Colour[] = [[0.47, 0.31, 0.2], [0.55, 0.38, 0.25], [0.4, 0.27, 0.19], [0.62, 0.47, 0.34]]
+
+/** Collects triangles. */
+class Shape {
+  private readonly values: number[] = []
+
+  triangle(corners: [Spot, Spot, Spot], colours: Colour | [Colour, Colour, Colour]): void {
+    const [a, b, c] = corners.map(([x, y, ground, above]) => [x, y, ground + above]) as [number[], number[], number[]]
+    const [u, v] = [b.map((value, i) => value - a[i]!), c.map((value, i) => value - a[i]!)] as [number[], number[]]
+    const normal = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!]
+    const facing = normal.reduce((sum, value, i) => sum + value * SUN[i]!, 0) / (Math.hypot(...normal) || 1)
+    const light = 0.68 + 0.36 * Math.max(0, facing)
+    corners.forEach((corner, i) => {
+      const colour = (Array.isArray(colours[0]) ? colours[i] : colours) as Colour
+      this.values.push(...corner, ...colour.map((value) => Math.min(255, Math.round(value * light * 255))))
+    })
+  }
+  square(a: Spot, b: Spot, c: Spot, d: Spot, colour: Colour): void {
+    this.triangle([a, b, c], colour)
+    this.triangle([a, c, d], colour)
+  }
+  /** Upright sides around a rectangle, and a lid. */
+  box([x0, y0]: Flat, [x1, y1]: Flat, ground: number, from: number, to: number, colour: Colour, lid = true): void {
+    const ring: Flat[] = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+    ring.forEach((a, i) => {
+      const b = ring[(i + 1) % 4]!
+      this.square([...a, ground, from], [...b, ground, from], [...b, ground, to], [...a, ground, to], colour)
+    })
+    if (lid) this.square(...(ring.map((p) => [...p, ground, to]) as [Spot, Spot, Spot, Spot]), colour)
+  }
+
+  finish(): ArrayBuffer {
+    const corners = this.values.length / 7
+    const view = new DataView(new ArrayBuffer(corners * CORNER))
+    for (let i = 0; i < corners; i++) {
+      for (let k = 0; k < 4; k++) view.setFloat32(i * CORNER + k * 4, this.values[i * 7 + k]!, true)
+      for (let k = 0; k < 3; k++) view.setUint8(i * CORNER + 16 + k, this.values[i * 7 + 4 + k]!)
+    }
+    return view.buffer
+  }
+}
+
+/** A tree one metre tall, which is stretched to make all the others: two tiers, with frost on top. */
+export function tree(): ArrayBuffer {
+  const [foot, middle, frost]: Colour[] = [[0.11, 0.25, 0.2], [0.2, 0.38, 0.3], [0.88, 0.94, 0.97]]
+  const SIDES = 7
+  const shape = new Shape()
+  for (const [from, to, radius, top] of [[0.1, 0.62, 0.2, middle], [0.38, 1, 0.14, frost]] as [number, number, number, Colour][]) {
+    for (let i = 0; i < SIDES; i++) {
+      const at = (n: number): Spot => [Math.cos((n / SIDES) * 2 * Math.PI) * radius, Math.sin((n / SIDES) * 2 * Math.PI) * radius, 0, from]
+      shape.triangle([at(i), at(i + 1), [0, 0, 0, to]], [foot!, foot!, top])
+    }
+  }
+  return shape.finish()
+}
+
+/** Wooden walls under a gabled roof with snow on it. `size` is that of the whole box, in metres. */
+export function chalets({ houses }: Scenery, size: Flat): ArrayBuffer {
+  const shape = new Shape()
+  const OVERHANG = 0.9
+  for (let i = 0; i < houses.x.length; i++) {
+    const [cx, cy] = [(houses.x[i]! / FULL) * size[0], (houses.y[i]! / FULL) * size[1]]
+    const turn = (houses.turn[i]! / FULL) * Math.PI
+    const [cos, sin] = [Math.cos(turn), Math.sin(turn)]
+    const [low, high] = [houses.low[i]! / EIGHTH, houses.high[i]! / EIGHTH]
+    const [u, v, height] = [houses.long[i]! / 20, houses.wide[i]! / 20, houses.height[i]! / 10]
+    const at = (along: number, across: number, ground: number, above: number): Spot => [cx + along * cos - across * sin, cy + along * sin + across * cos, ground, above]
+    const rise = Math.min(height * 0.45, v * 0.56)
+    const eave = Math.max(2, height - rise)
+    const ridge = eave + rise
+    const wood = WOOD[houses.x[i]! % WOOD.length]!
+    const walls: [Flat, Flat][] = [[[-u, -v], [u, -v]], [[u, -v], [u, v]], [[u, v], [-u, v]], [[-u, v], [-u, -v]]]
+    for (const [a, b] of walls) shape.square(at(...a, low, -2), at(...b, low, -2), at(...b, high, eave), at(...a, high, eave), wood)
+    for (const end of [-1, 1]) shape.triangle([at(end * u, end * v, high, eave), at(end * u, -end * v, high, eave), at(end * u, 0, high, ridge)], wood)
+    const [long, wide] = [u + OVERHANG, v + OVERHANG]
+    for (const side of [-1, 1]) {
+      shape.square(at(side * long, side * wide, high, eave), at(-side * long, side * wide, high, eave), at(-side * long, 0, high, ridge), at(side * long, 0, high, ridge), SNOW)
+    }
+  }
+  return shape.finish()
+}
+
+/** Everything about the lifts that stands still, and the cables that things hang from. */
+export function liftWorks(lifts: { line: Spot[]; style: LiftStyle }[]): { shape: ArrayBuffer; cables: Cable[][] } {
+  const shape = new Shape()
+  const cables = lifts.map(({ line, style }) => {
+    if (style.type === 'carpet') {
+      for (let i = 1; i < line.length; i++) belt(shape, line[i - 1]!, line[i]!)
+      return []
+    }
+    line.forEach(([x, y, ground], i) => {
+      const [dx, dy] = wayAt(line, i)
+      const ARM = SIDE + 0.4
+      shape.box([x - 0.45, y - 0.45], [x + 0.45, y + 0.45], ground, -6, CABLE + 0.6, STEEL)
+      const tip = (side: number, forward: number, up: number): Spot => [x - dy * ARM * side + dx * forward, y + dx * ARM * side + dy * forward, ground, CABLE + up]
+      for (const forward of [-0.35, 0.35]) shape.square(tip(1, forward, 0), tip(-1, forward, 0), tip(-1, 0, 0.7), tip(1, 0, 0.7), STEEL)
+    })
+    const sides = hang(line)
+    for (const { spots } of sides) {
+      for (let i = 1; i < spots.length; i++) {
+        const [a, b] = [spots[i - 1]!, spots[i]!]
+        const [dx, dy] = wayAt(spots, i)
+        const THICK = 0.13
+        for (const [x, y, z] of [[-dy * THICK, dx * THICK, 0], [0, 0, THICK]] as const) {
+          const move = (spot: Spot, way: number): Spot => [spot[0] + x * way, spot[1] + y * way, spot[2], spot[3] + z * way]
+          shape.square(move(a, -1), move(b, -1), move(b, 1), move(a, 1), STEEL)
+        }
+      }
+    }
+    return sides
+  })
+  return { shape: shape.finish(), cables }
+}
+
+/** A moving carpet: a strip to stand on, with a rail along each side. */
+function belt(shape: Shape, a: Spot, b: Spot): void {
+  const [dx, dy] = wayAt([a, b], 0)
+  const beside = (spot: Spot, side: number, up: number): Spot => [spot[0] - dy * side, spot[1] + dx * side, spot[2], up]
+  shape.square(beside(a, -0.8, 0.8), beside(b, -0.8, 0.8), beside(b, 0.8, 0.8), beside(a, 0.8, 0.8), RUBBER)
+  for (const side of [-1, 1]) shape.square(beside(a, side, -1), beside(b, side, -1), beside(b, side, 1.6), beside(a, side, 1.6), SEAT)
+}
+
+/** What hangs from a lift's cable, which is above its middle. It travels towards +x. */
+export function hanging({ type, bubble }: LiftStyle): ArrayBuffer {
+  const shape = new Shape()
+  if (type === 'cabin') {
+    shape.box([-0.1, -0.1], [0.1, 0.1], 0, -1.6, 0.2, DARK)
+    shape.box([-1.2, -1.2], [1.2, 1.2], 0, -4.4, -3.4, SEAT)
+    shape.box([-1.2, -1.2], [1.2, 1.2], 0, -3.4, -2, GLASS)
+    shape.box([-1.3, -1.3], [1.3, 1.3], 0, -2, -1.6, SEAT)
+  } else if (type === 'drag') {
+    shape.box([-0.08, -0.08], [0.08, 0.08], 0, -5.5, 0.2, DARK)
+    shape.box([-0.15, -0.7], [0.15, 0.7], 0, -5.8, -5.5, SEAT)
+  } else {
+    shape.box([-0.1, -0.1], [0.1, 0.1], 0, -3, 0.2, DARK)
+    shape.box([-0.6, -1.5], [0.6, 1.5], 0, -3.9, -3.6, SEAT)
+    shape.box([-0.75, -1.5], [-0.5, 1.5], 0, -3.6, -2.5, SEAT)
+    shape.box([0.6, -1.2], [0.8, 1.2], 0, -4.7, -4.55, DARK)
+    if (bubble) {
+      // From over their heads, round in front of them, down to their knees.
+      const curve: Flat[] = [[-0.6, -1.8], [0.3, -1.7], [1, -2.2], [1.2, -3], [1, -3.6]]
+      for (let i = 1; i < curve.length; i++) {
+        const [[x0, z0], [x1, z1]] = [curve[i - 1]!, curve[i]!]
+        shape.square([x0, -1.6, 0, z0], [x0, 1.6, 0, z0], [x1, 1.6, 0, z1], [x1, -1.6, 0, z1], GLASS)
+      }
+    }
+  }
+  return shape.finish()
+}

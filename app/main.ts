@@ -38,12 +38,13 @@ void setUpGlove(platform)
 
 let noticeTimer: ReturnType<typeof setTimeout> | undefined
 
-const { pack, terrainUrl, heights } = await loadResort()
+const { pack, terrainUrl, heights, scenery } = await loadResort()
 byId('credits').textContent = [...pack.attribution, ...pack.baseMaps.map((base) => base.attribution), pack.official?.credit ?? []].flat().join('. ')
 
 // Every map has the same direction at the top as the resort's drawing, or switching would turn people round.
 const up = pack.official ? normalise(-createDrawnMap(pack.official.traces).north) : 0
-const pisteMap = createPisteMap(byId('piste-map'), pack, up, terrainUrl, heights)
+const pisteMap = createPisteMap(byId('piste-map'), pack, up, terrainUrl, heights, true)
+void scenery().then((found) => pisteMap.showScenery(found))
 const realMap = createRealMap(byId('real-map'), pack, up, heights)
 const views = createSwitcher(pisteMap, realMap, pack.bbox, () => position.onUserMove())
 const heading = setUpHeading(platform, (degrees) => views.showHeading(degrees))

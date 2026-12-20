@@ -45,7 +45,7 @@ export default defineConfig({
       registerType: 'prompt',
       injectRegister: false,
       workbox: {
-        globPatterns: ['**/*.{html,js,css,svg,png,json}'],
+        globPatterns: ['**/*.{html,js,css,svg,png,webp,bin,json}'],
         globIgnores: ['heights/**'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         // Serves maps saved with the download button, and keeps other tiles that have
