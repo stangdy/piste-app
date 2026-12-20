@@ -390,6 +390,23 @@ test.describe('runs and lifts', () => {
     await expect(page.locator('#here')).toBeVisible()
   })
 
+  test('are not opened by a long press, even while the map follows the skier', async ({ page, context, app }) => {
+    await page.goto(app.url)
+    await mapReady(page)
+    await expect(page.locator('#here')).toBeVisible()
+    await page.waitForTimeout(800)
+    const { width, height } = page.viewportSize()!
+    await page.mouse.move(width / 2, height / 2)
+    await page.mouse.down()
+    await page.waitForTimeout(150)
+    await context.setGeolocation({ ...ON_RUN, latitude: ON_RUN.latitude + 0.0001 })
+    await page.waitForTimeout(700)
+    await page.mouse.up()
+    await expect(page.locator('#pin-card')).toBeVisible()
+    await page.waitForTimeout(500)
+    await expect(page.locator('#line')).toBeHidden()
+  })
+
   test('make way for a pin, and a double tap only zooms', async ({ page, app }) => {
     await page.goto(app.url)
     await mapReady(page)

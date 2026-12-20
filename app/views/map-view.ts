@@ -284,14 +284,22 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
 
   let holding: ReturnType<typeof setTimeout> | undefined
   let pressed = { x: 0, y: 0 }
+  /** When the finger came down, and whether that has already dropped a pin. */
+  let since = 0
+  let dropped = false
   const letGo = () => clearTimeout(holding)
   const press = (event: MapMouseEvent | MapTouchEvent) => {
     letGo()
     if ('points' in event && event.points.length > 1) return
     if ('button' in event.originalEvent && event.originalEvent.button !== 0) return
     if (pinElement.contains(event.originalEvent.target as Node)) return
+    since = Date.now()
+    dropped = false
     const { lat, lng } = event.lngLat
-    const drop = () => point(pointedAt({ lat, lon: lng }))
+    const drop = () => {
+      dropped = true
+      point(pointedAt({ lat, lon: lng }))
+    }
     // A busy phone can be late to hear that the finger moved, so give it one more moment.
     holding = setTimeout(() => (holding = setTimeout(drop, LATE)), HOLD)
   }
@@ -310,7 +318,13 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
   const early = { capture: true, passive: true }
   for (const start of ['mousedown', 'touchstart'] as const) container.addEventListener(start, touch, early)
   for (const along of ['mousemove', 'touchmove'] as const) container.addEventListener(along, slide, early)
-  for (const end of ['mouseup', 'touchend', 'touchcancel', 'zoomstart', 'rotatestart'] as const) map.on(end, letGo)
+  for (const end of ['mouseup', 'touchend', 'touchcancel'] as const) map.on(end, letGo)
+  // Gestures only: the map also moves by itself to follow the skier, which is no reason to give up.
+  for (const start of ['zoomstart', 'rotatestart'] as const) {
+    map.on(start, (event) => {
+      if (event.originalEvent) letGo()
+    })
+  }
 
   const spotElement = document.createElement('div')
   spotElement.className = 'spot'
@@ -320,6 +334,9 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
   let tap = (_place: Pointed) => {}
   let tapping: ReturnType<typeof setTimeout> | undefined
   map.on('click', ({ lngLat: { lat, lng } }) => {
+    if (dropped) return
+    // Held long enough, but the phone was too busy to notice in time.
+    if (Date.now() - since > HOLD + LATE) return point(pointedAt({ lat, lon: lng }))
     if (tapping) {
       clearTimeout(tapping)
       tapping = undefined
