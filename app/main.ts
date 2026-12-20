@@ -1,6 +1,7 @@
 import { byId } from './dom.ts'
 import { resortTiles, setUpDownload } from './download.ts'
 import { setUpHeading } from './heading.ts'
+import { setUpHere } from './here.ts'
 import { createOfficialStore } from './official.ts'
 import { setUpOffline } from './offline.ts'
 import { createWebPlatform } from './platform/web.ts'
@@ -32,7 +33,18 @@ const pisteMap = createPisteMap(byId('piste-map'), pack, terrainUrl)
 const realMap = createRealMap(byId('real-map'), pack)
 const views = createSwitcher(pisteMap, realMap, pack.bbox, () => position.onUserMove())
 const heading = setUpHeading(platform, (degrees) => views.showHeading(degrees))
-const position = setUpPosition(platform, pack, views, heading)
+const here = setUpHere(pack, views)
+const position = setUpPosition(
+  platform,
+  pack,
+  views,
+  (fix, atResort) => {
+    heading.onFix(fix)
+    here.onFix(atResort ? fix : null)
+  },
+  // The facing beam is an extra, so a refusal needs no message.
+  () => void heading.ask(),
+)
 
 void setUpDownload(platform, resortTiles(pack, surroundings(pack)))
 

@@ -1,11 +1,15 @@
 import { createDrawnMap, type Pixel } from '../../core/drawn-map.ts'
+import { spaced } from '../../core/geo.ts'
 import type { OfficialMap, ResortPack } from '../../core/resort.ts'
 import type { LatLon } from '../../core/types.ts'
-import { ACCURACY_LAYER } from './layers.ts'
+import { ACCURACY_LAYER, byZoom } from './layers.ts'
 import { createMapView, type MapView } from './map-view.ts'
 
 /** Further than this from any run or lift, the drawing can't show where someone is. Metres. */
 const OFF_THE_MAP = 500
+
+/** The artist bends straight lines, so paths are redrawn through points this close together. Metres. */
+const SPACING = 25
 
 const EARTH = 40_075_017
 /** At this zoom, one pixel of the image is one pixel on screen. */
@@ -55,11 +59,17 @@ export function createOfficialMap(container: HTMLElement, pack: ResortPack, offi
           url: imageUrl,
           coordinates: [corner(0, 0), corner(width, 0), corner(width, height), corner(0, height)],
         },
+        path: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
         accuracy: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       },
       layers: [
         { id: 'background', type: 'background', paint: { 'background-color': '#dbe6ee' } },
         { id: 'drawing', type: 'raster', source: 'drawing', paint: { 'raster-fade-duration': 0 } },
+        {
+          // See-through, because it lies on top of the artwork.
+          id: 'path', type: 'line', source: 'path', layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: { 'line-color': '#ffd60a', 'line-opacity': 0.6, 'line-width': byZoom(8, 26) },
+        },
         ACCURACY_LAYER,
       ],
     },
@@ -80,6 +90,7 @@ export function createOfficialMap(container: HTMLElement, pack: ResortPack, offi
         return { at: onSheet(spot), radius: (fix.accuracy * drawing.scale * EARTH) / WORLD }
       },
       direction: (from, degrees) => drawing.direction(from, degrees),
+      line: (path) => spaced(path, SPACING).map((point) => onSheet(drawing.place(point))),
     },
   })
 }

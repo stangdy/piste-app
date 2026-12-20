@@ -1,6 +1,6 @@
 import { insideBox } from '../../core/geo.ts'
 import type { Box } from '../../core/resort.ts'
-import type { Fix } from '../../core/types.ts'
+import type { Fix, LatLon } from '../../core/types.ts'
 import type { MapView } from './map-view.ts'
 
 const FOLLOW_ZOOM = 15
@@ -16,6 +16,8 @@ export interface Switcher {
   showPosition(fix: Fix): void
   /** Which way the user faces, in degrees from north, or null if unknown. */
   showHeading(degrees: number | null): void
+  /** Highlights a run, a lift or a route on every view. An empty list clears it. */
+  showPath(paths: LatLon[][]): void
   /** Keeps the position centred until the user moves the map. */
   follow(on: boolean): void
 }
@@ -25,6 +27,7 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
   let latest: Fix | null = null
   let following = false
   let heading: number | null = null
+  let paths: LatLon[][] = []
 
   const aimInset = () => {
     const { centre, zoom } = main.camera()
@@ -89,6 +92,7 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
       next.container.hidden = false
       if (latest) next.showPosition(latest)
       next.showHeading(heading)
+      next.showPath(paths)
       arrange()
       main.look(camera)
       if (following) centre(false)
@@ -105,6 +109,11 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
       heading = degrees
       main.showHeading(degrees)
       inset.showHeading(degrees)
+    },
+    showPath(next) {
+      paths = next
+      main.showPath(paths)
+      inset.showPath(paths)
     },
     follow(on) {
       following = on

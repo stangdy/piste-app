@@ -75,3 +75,42 @@ export function circle(centre: LatLon, radius: number, steps = 64): LatLon[] {
 export function insideBox(p: LatLon, [south, west, north, east]: readonly [number, number, number, number]): boolean {
   return p.lat >= south && p.lat <= north && p.lon >= west && p.lon <= east
 }
+
+/** Direction from one point to another, in degrees clockwise from north. */
+export function bearing(from: LatLon, to: LatLon): number {
+  const east = (to.lon - from.lon) * Math.cos(((from.lat + to.lat) / 2) * RAD)
+  return (Math.atan2(east, to.lat - from.lat) / RAD + 360) % 360
+}
+
+/** The stretch of a path between two distances along it, in metres. */
+export function stretch(path: readonly LatLon[], from: number, to: number): LatLon[] {
+  const out: LatLon[] = []
+  let walked = 0
+  for (let i = 1; i < path.length; i++) {
+    const [a, b] = [path[i - 1]!, path[i]!]
+    const size = distance(a, b)
+    const at = (metres: number) => {
+      const t = size === 0 ? 0 : (metres - walked) / size
+      return { lat: a.lat + (b.lat - a.lat) * t, lon: a.lon + (b.lon - a.lon) * t }
+    }
+    if (walked + size >= from && walked <= to) {
+      if (out.length === 0) out.push(at(Math.max(from, walked)))
+      out.push(at(Math.min(to, walked + size)))
+    }
+    walked += size
+  }
+  return out
+}
+
+/** The same path with extra points, so that none are further apart than this. Metres. */
+export function spaced(path: readonly LatLon[], apart: number): LatLon[] {
+  return path.flatMap((b, i) => {
+    if (i === 0) return [b]
+    const a = path[i - 1]!
+    const steps = Math.max(1, Math.ceil(distance(a, b) / apart))
+    return Array.from({ length: steps }, (_, n) => {
+      const t = (n + 1) / steps
+      return { lat: a.lat + (b.lat - a.lat) * t, lon: a.lon + (b.lon - a.lon) * t }
+    })
+  })
+}

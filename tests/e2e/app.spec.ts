@@ -2,8 +2,9 @@ import { rm } from 'node:fs/promises'
 import { expect, type Page } from '@playwright/test'
 import { standInForResort, standInForTiles, test } from './server'
 
-// Part-way up the Arpettaz lift, and a place far from any resort.
+// Part-way up the Arpettaz lift, half-way down La Savonnette, and a place far from any resort.
 const ON_LIFT = { latitude: 45.57915, longitude: 6.9102, accuracy: 30 }
+const ON_RUN = { latitude: 45.578098, longitude: 6.897545, accuracy: 8 }
 const LONDON = { latitude: 51.5, longitude: -0.12, accuracy: 30 }
 
 async function mapReady(page: Page) {
@@ -118,6 +119,34 @@ test.describe('position', () => {
     await locate.click()
     await expect(locate).toHaveAttribute('aria-pressed', 'true')
     await expect.poll(() => dotOffset(page)).toBeLessThan(3)
+  })
+})
+
+test.describe('where you are', () => {
+  test.use({ permissions: ['geolocation'], geolocation: ON_LIFT })
+
+  test('names the run or lift and the next lift', async ({ page, context, app }, testInfo) => {
+    await page.goto(app.url)
+    await mapReady(page)
+    const card = page.locator('#here')
+    await expect(card).toContainText('Arpettaz lift')
+    await expect(card).toContainText(/Next lift: Aiguille, \d+ m from the top/)
+    await page.waitForTimeout(800)
+    await page.screenshot({ path: testInfo.outputPath('on-a-lift.png') })
+
+    await context.setGeolocation(ON_RUN)
+    await expect(card).toContainText('La Savonnette, red run')
+    await expect(card).toContainText('Nearest lift: Grand Plan')
+    await page.waitForTimeout(800)
+    await page.screenshot({ path: testInfo.outputPath('on-a-run.png') })
+    await page.locator('#switch').click()
+    await page.waitForTimeout(800)
+    await page.screenshot({ path: testInfo.outputPath('on-a-run-real-map.png') })
+
+    await context.setGeolocation({ latitude: 45.595, longitude: 6.9, accuracy: 10 })
+    await expect(card).toContainText('Not on a run or lift')
+    await context.setGeolocation(LONDON)
+    await expect(card).toBeHidden()
   })
 })
 

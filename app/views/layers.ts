@@ -5,13 +5,13 @@ import type { ResortPack } from '../../core/resort.ts'
 import type { LatLon } from '../../core/types.ts'
 
 /** Standard European run colours. */
-const COLOURS: Record<Difficulty, string> = {
+export const COLOURS: Record<Difficulty, string> = {
   novice: '#1a9c3c',
   easy: '#1667e0',
   intermediate: '#e0202b',
   advanced: '#111111',
 }
-const UNGRADED = '#f59e0b'
+export const UNGRADED = '#f59e0b'
 export const LIFT_COLOUR = '#5b1a8b'
 export const RUN_COLOUR = [
   'match', ['get', 'difficulty'],
@@ -58,6 +58,7 @@ export function resortSources(pack: ResortPack): Record<string, GeoJSONSourceSpe
     places: geojson(
       pack.places.map(({ kind, name, at }) => feature({ type: 'Point', coordinates: position(at) }, { kind, name })),
     ),
+    path: geojson([]),
     accuracy: geojson([]),
   }
 }
@@ -65,6 +66,15 @@ export function resortSources(pack: ResortPack): Record<string, GeoJSONSourceSpe
 /** A size that grows with zoom: the first value at zoom 12, the second at zoom 16. */
 export const byZoom = (far: number, near: number): ExpressionSpecification =>
   ['interpolate', ['linear'], ['zoom'], 12, far, 16, near]
+
+/** A highlighter stroke under the run or route that matters now. Dark edges keep it clear on snow. */
+export const pathLayers = (far: number, near: number): LayerSpecification[] => {
+  const layout = { 'line-cap': 'round', 'line-join': 'round' } as const
+  return [
+    { id: 'path-edge', type: 'line', source: 'path', layout, paint: { 'line-color': '#0a1628', 'line-width': byZoom(far + 3, near + 4) } },
+    { id: 'path', type: 'line', source: 'path', layout, paint: { 'line-color': '#ffd60a', 'line-width': byZoom(far, near) } },
+  ]
+}
 
 export const ACCURACY_LAYER: LayerSpecification = {
   id: 'accuracy', type: 'fill', source: 'accuracy',

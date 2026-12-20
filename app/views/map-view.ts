@@ -22,6 +22,8 @@ export interface MapView {
   showPosition(fix: Fix): void
   /** Points a beam from the position the way the user faces: degrees clockwise from north, or null to hide it. */
   showHeading(degrees: number | null): void
+  /** Highlights a run, a lift or a route. An empty list clears it. */
+  showPath(paths: LatLon[][]): void
   /** Names are left off in the small inset, where they would only be clutter. */
   showNames(on: boolean): void
   showLayer(id: string, on: boolean): void
@@ -49,6 +51,8 @@ export interface Projection {
   dot(fix: Fix): { at: LatLon; radius: number } | null
   /** Which way a compass direction points in the view, from a spot in the real world. */
   direction(from: LatLon, degrees: number): number
+  /** Where a line along runs and lifts is drawn. */
+  line(path: LatLon[]): LatLon[]
 }
 
 export interface ViewOptions {
@@ -66,6 +70,7 @@ const TRUE_TO_LIFE: Projection = {
   fromView: (camera) => camera,
   dot: (fix) => ({ at: fix, radius: fix.accuracy }),
   direction: (_from, degrees) => degrees,
+  line: (path) => path,
 }
 
 /** A view drawn to scale, opening on all the runs and lifts. */
@@ -159,6 +164,10 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
     showHeading(degrees) {
       heading = degrees
       aimBeam()
+    },
+    showPath(paths) {
+      const coordinates = paths.map((path) => projection.line(path).map(position))
+      void loaded.then(() => map.getSource<GeoJSONSource>('path')!.setData(feature({ type: 'MultiLineString', coordinates })))
     },
     showNames(on) {
       for (const layer of style.layers) if (layer.type === 'symbol') showLayer(layer.id, on)
