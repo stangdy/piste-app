@@ -407,6 +407,25 @@ test.describe('runs and lifts', () => {
     await expect(page.locator('#line')).toBeHidden()
   })
 
+  test('are not opened by a long press when the phone is too busy to notice it', async ({ page, app }) => {
+    await page.goto(app.url)
+    await mapReady(page)
+    await expect(page.locator('#here')).toBeVisible()
+    await page.waitForTimeout(800)
+    const { width, height } = page.viewportSize()!
+    await page.mouse.move(width / 2, height / 2)
+    await page.mouse.down()
+    const busy = page.evaluate(() => {
+      const until = performance.now() + 900
+      while (performance.now() < until);
+    })
+    await new Promise((resolve) => setTimeout(resolve, 700))
+    await Promise.all([busy, page.mouse.up()])
+    await expect(page.locator('#pin-card')).toBeVisible()
+    await page.waitForTimeout(500)
+    await expect(page.locator('#line')).toBeHidden()
+  })
+
   test('make way for a pin, and a double tap only zooms', async ({ page, app }) => {
     await page.goto(app.url)
     await mapReady(page)
