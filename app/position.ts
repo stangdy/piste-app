@@ -2,6 +2,7 @@ import { distance, insideBox } from '../core/geo.ts'
 import type { ResortPack } from '../core/resort.ts'
 import type { Fix } from '../core/types.ts'
 import { byId } from './dom.ts'
+import type { Heading } from './heading.ts'
 import type { Failure, Platform, Stop } from './platform/types.ts'
 import type { Switcher } from './views/switcher.ts'
 
@@ -12,7 +13,7 @@ const MESSAGES: Record<Failure, string> = {
 }
 
 /** Shows the user's position, and keeps it centred while the button is on. */
-export function setUpPosition(platform: Platform, pack: ResortPack, views: Switcher) {
+export function setUpPosition(platform: Platform, pack: ResortPack, views: Switcher, heading: Heading) {
   const button = byId('locate')
   const message = byId('message')
   let stop: Stop | null = null
@@ -33,6 +34,7 @@ export function setUpPosition(platform: Platform, pack: ResortPack, views: Switc
     const first = fix === null
     fix = next
     views.showPosition(next)
+    heading.onFix(next)
     if (insideBox(next, pack.bbox)) {
       say('')
       if (first && following) setFollowing(true)
@@ -58,6 +60,8 @@ export function setUpPosition(platform: Platform, pack: ResortPack, views: Switc
 
   button.addEventListener('click', () => {
     start()
+    // The facing beam is an extra, so a refusal needs no message.
+    void heading.ask()
     if (!fix) following = true
     else setFollowing(insideBox(fix, pack.bbox))
   })

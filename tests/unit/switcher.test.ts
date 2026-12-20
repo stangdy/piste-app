@@ -15,7 +15,7 @@ function fakeView(zoom: number) {
     container,
     camera: () => camera,
     look: (next) => void (camera = { centre: { lat: next.centre.lat, lon: next.centre.lon }, zoom: next.zoom }),
-    showPosition() {}, showNames() {}, showLayer() {}, resize() {},
+    showPosition() {}, showHeading() {}, showNames() {}, showLayer() {}, resize() {},
     onMove: (listener) => void (moved = listener),
   }
   return { view, drag: (next: Camera) => { camera = next; moved(true) } }

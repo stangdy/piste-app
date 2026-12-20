@@ -1,4 +1,5 @@
-import { nearestOnPath, pathLength } from './geo.ts'
+import { destination, nearestOnPath, pathLength } from './geo.ts'
+import { normalise } from './heading.ts'
 import type { LatLon } from './types.ts'
 
 /** A spot on a drawing, in image pixels from the top left. */
@@ -16,6 +17,8 @@ export interface DrawnMap {
   /** A smooth version of the above, for moving the view around. */
   toDrawing(p: LatLon): Pixel
   toGround(p: Pixel): LatLon
+  /** Which way a compass direction points on the drawing around a spot, in degrees clockwise from up. */
+  direction(p: LatLon, bearing: number): number
   /** Pixels drawn per metre, on average. */
   scale: number
 }
@@ -28,6 +31,9 @@ const ESTIMATE = 60
 const PULL = 4
 /** Keeps weights finite on top of a known point. Metres. */
 const SOFTEN = 8
+
+/** Directions are measured across this far each way. Any less picks up the drawing's small wiggles. Metres. */
+const LOOK_AROUND = 100
 
 const METRES_PER_DEGREE = 111_195
 
@@ -145,6 +151,11 @@ export function createDrawnMap(traces: readonly Trace[]): DrawnMap {
         north += dn * step
       }
       return { lat: lat0 + best.north / METRES_PER_DEGREE, lon: lon0 + best.east / perLon }
+    },
+    direction(p, bearing) {
+      const back = smooth(destination(p, -LOOK_AROUND, bearing))
+      const ahead = smooth(destination(p, LOOK_AROUND, bearing))
+      return normalise((Math.atan2(ahead.x - back.x, back.y - ahead.y) * 180) / Math.PI)
     },
     scale: drawn / ground,
   }

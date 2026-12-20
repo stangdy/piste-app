@@ -14,6 +14,8 @@ export interface Switcher {
   /** Puts another view in the place of one of the two, showing the same area. */
   replace(old: MapView, next: MapView): void
   showPosition(fix: Fix): void
+  /** Which way the user faces, in degrees from north, or null if unknown. */
+  showHeading(degrees: number | null): void
   /** Keeps the position centred until the user moves the map. */
   follow(on: boolean): void
 }
@@ -22,6 +24,7 @@ export interface Switcher {
 export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserMove: () => void): Switcher {
   let latest: Fix | null = null
   let following = false
+  let heading: number | null = null
 
   const aimInset = () => {
     const { centre, zoom } = main.camera()
@@ -85,6 +88,7 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
       old.container.hidden = true
       next.container.hidden = false
       if (latest) next.showPosition(latest)
+      next.showHeading(heading)
       arrange()
       main.look(camera)
       if (following) centre(false)
@@ -96,6 +100,11 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
       inset.showPosition(fix)
       if (following) centre(true)
       aimInset()
+    },
+    showHeading(degrees) {
+      heading = degrees
+      main.showHeading(degrees)
+      inset.showHeading(degrees)
     },
     follow(on) {
       following = on

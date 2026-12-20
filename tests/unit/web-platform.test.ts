@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createWebPlatform } from '../../app/platform/web'
 
 function fakeWindow(navigator: object): Window {
@@ -102,6 +102,53 @@ describe('offlineMaps', () => {
       throw new DOMException('', 'QuotaExceededError')
     })
     expect(await maps.save(TILE, signal)).toEqual({ ok: false, reason: 'full' })
+  })
+})
+
+describe('compass', () => {
+  /** Android has no permission step; iPhones add one, and their own direction. */
+  function phone(sensor: object, extras: object = {}) {
+    const win = Object.assign(fakeWindow({}), { DeviceOrientationEvent: sensor }, extras)
+    const turn = (name: string, reading: object) => win.dispatchEvent(Object.assign(new Event(name), reading))
+    return { compass: createWebPlatform(win).compass, turn }
+  }
+  afterEach(() => void vi.useRealTimers())
+
+  it('asks on an iPhone, and reports a refusal', async () => {
+    expect(await phone({ requestPermission: async () => 'granted' }).compass.requestPermission()).toEqual({ ok: true, value: undefined })
+    expect(await phone({ requestPermission: async () => 'denied' }).compass.requestPermission()).toEqual({ ok: false, reason: 'denied' })
+    expect(await phone({}).compass.requestPermission()).toEqual({ ok: true, value: undefined })
+  })
+
+  it('uses the iPhone’s direction once it has settled, until stopped', () => {
+    const { compass, turn } = phone({})
+    const seen: number[] = []
+    const stop = compass.watch((degrees) => seen.push(degrees), vi.fn())
+    turn('deviceorientation', { webkitCompassHeading: -1 })
+    turn('deviceorientation', { webkitCompassHeading: 123 })
+    stop()
+    turn('deviceorientation', { webkitCompassHeading: 200 })
+    expect(seen).toEqual([123])
+  })
+
+  it('works the direction out on Android, allowing for a screen on its side', () => {
+    const { compass, turn } = phone({}, { ondeviceorientationabsolute: null, screen: { orientation: { angle: 90 } } })
+    const onHeading = vi.fn()
+    compass.watch(onHeading, vi.fn())()
+    const stop = compass.watch(onHeading, vi.fn())
+    turn('deviceorientation', { alpha: 10, beta: 0, gamma: 0, absolute: false })
+    turn('deviceorientationabsolute', { alpha: 350, beta: 0, gamma: 0, absolute: true })
+    stop()
+    expect(onHeading).toHaveBeenCalledOnce()
+    expect(onHeading.mock.calls[0]![0]).toBeCloseTo(100)
+  })
+
+  it('says so when no reading arrives', () => {
+    vi.useFakeTimers()
+    const onError = vi.fn()
+    phone({}).compass.watch(vi.fn(), onError)
+    vi.advanceTimersByTime(5000)
+    expect(onError).toHaveBeenCalledExactlyOnceWith('failed')
   })
 })
 

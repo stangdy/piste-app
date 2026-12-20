@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { createDrawnMap, type Trace } from '../../core/drawn-map'
 import { destination } from '../../core/geo'
+import { turnBetween } from '../../core/heading'
 import type { ResortPack } from '../../core/resort'
 import { matchOfficialMap } from '../../pipeline/official'
 
@@ -21,6 +22,15 @@ describe('the official map', { timeout: 60_000 }, () => {
         // Where lines share ground, either drawn line will do, and those are drawn close together.
         expect(apart(spot, { x, y })).toBeLessThan(12)
       }
+    }
+  })
+
+  it('points up the page for east, as the artist looks from the west', () => {
+    for (const trace of traces) {
+      const [lat, lon] = trace[trace.length >> 1]!
+      expect(Math.abs(turnBetween(0, map.direction({ lat, lon }, 90)))).toBeLessThan(75)
+      // Never mirrored: south is always clockwise of east.
+      expect(turnBetween(map.direction({ lat, lon }, 90), map.direction({ lat, lon }, 180))).toBeGreaterThan(0)
     }
   })
 

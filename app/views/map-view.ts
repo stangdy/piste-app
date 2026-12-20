@@ -20,6 +20,8 @@ export interface MapView {
   camera(): Camera
   look(camera: Camera, animate?: boolean): void
   showPosition(fix: Fix): void
+  /** Points a beam from the position the way the user faces: degrees clockwise from north, or null to hide it. */
+  showHeading(degrees: number | null): void
   /** Names are left off in the small inset, where they would only be clutter. */
   showNames(on: boolean): void
   showLayer(id: string, on: boolean): void
@@ -45,6 +47,8 @@ export interface Projection {
   fromView(camera: Camera): Camera
   /** Where to draw a position and its accuracy circle, or null if it is off the map. */
   dot(fix: Fix): { at: LatLon; radius: number } | null
+  /** Which way a compass direction points in the view, from a spot in the real world. */
+  direction(from: LatLon, degrees: number): number
 }
 
 export interface ViewOptions {
@@ -61,6 +65,7 @@ const TRUE_TO_LIFE: Projection = {
   toView: (camera) => camera,
   fromView: (camera) => camera,
   dot: (fix) => ({ at: fix, radius: fix.accuracy }),
+  direction: (_from, degrees) => degrees,
 }
 
 /** A view drawn to scale, opening on all the runs and lifts. */
@@ -96,12 +101,25 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
   })
   map.touchZoomRotate.disableRotation()
 
+  const you = document.createElement('div')
+  you.className = 'you'
+  you.setAttribute('role', 'img')
+  you.setAttribute('aria-label', 'Your position')
+  const beam = document.createElement('div')
+  beam.className = 'beam'
   const dot = document.createElement('div')
   dot.className = 'position-dot'
-  dot.setAttribute('role', 'img')
-  dot.setAttribute('aria-label', 'Your position')
-  const marker = new Marker({ element: dot })
+  you.append(beam, dot)
+  // Aligned with the map, so that the beam keeps pointing the right way when the map turns.
+  const marker = new Marker({ element: you, rotationAlignment: 'map' })
   let placed = false
+  let latest: Fix | null = null
+  let heading: number | null = null
+  const aimBeam = () => {
+    beam.hidden = heading === null
+    if (heading !== null && latest) marker.setRotation(projection.direction(latest, heading))
+  }
+  aimBeam()
 
   const loaded = new Promise<void>((resolve) => {
     map.once('load', () => {
@@ -126,6 +144,8 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
       else map.jumpTo(target)
     },
     showPosition(fix) {
+      latest = fix
+      aimBeam()
       const dot = projection.dot(fix)
       if (dot) marker.setLngLat(position(dot.at))
       if (dot && !placed) marker.addTo(map)
@@ -135,6 +155,10 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
         const ring = dot ? circle(dot.at, dot.radius).map(position) : []
         map.getSource<GeoJSONSource>('accuracy')!.setData(feature({ type: 'Polygon', coordinates: dot ? [ring] : [] }))
       })
+    },
+    showHeading(degrees) {
+      heading = degrees
+      aimBeam()
     },
     showNames(on) {
       for (const layer of style.layers) if (layer.type === 'symbol') showLayer(layer.id, on)

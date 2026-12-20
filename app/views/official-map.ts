@@ -79,6 +79,7 @@ export function createOfficialMap(container: HTMLElement, pack: ResortPack, offi
         if (spot.metresFromLine > OFF_THE_MAP) return null
         return { at: onSheet(spot), radius: (fix.accuracy * drawing.scale * EARTH) / WORLD }
       },
+      direction: (from, degrees) => drawing.direction(from, degrees),
     },
   })
 }

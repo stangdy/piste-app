@@ -121,6 +121,56 @@ test.describe('position', () => {
   })
 })
 
+/** Gives the test browsers, which have no sensors, a compass that has been allowed. */
+const addCompass = (page: Page) =>
+  page.addInitScript(() => {
+    const sensor = Object.assign(class extends Event {}, { requestPermission: async () => 'granted' })
+    Object.defineProperty(window, 'DeviceOrientationEvent', { value: sensor })
+  })
+
+/** Holds the phone facing one way for a moment, as its compass would report it. */
+async function face(page: Page, degrees: number) {
+  await page.evaluate(async (heading) => {
+    const name = 'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation'
+    for (let i = 0; i < 20; i++) {
+      const event = new Event(name)
+      Object.assign(event, { absolute: true, alpha: (360 - heading) % 360, beta: 0, gamma: 0, webkitCompassHeading: heading })
+      dispatchEvent(event)
+      await new Promise((resolve) => setTimeout(resolve, 70))
+    }
+  }, degrees)
+}
+/** Which way something points on screen, in degrees clockwise from up. */
+const pointing = (page: Page, selector: string) =>
+  page.locator(selector).evaluate((element) => {
+    const { a, b } = new DOMMatrix(getComputedStyle(element).transform)
+    return Math.round((Math.atan2(b, a) * 180) / Math.PI + 360) % 360
+  })
+
+test.describe('facing', () => {
+  test.use({ permissions: ['geolocation'], geolocation: ON_LIFT })
+
+  test('shows a beam the way the phone faces', async ({ page, app }, testInfo) => {
+    await addCompass(page)
+    await page.goto(app.url)
+    await mapReady(page)
+    await expect(page.locator('#piste-map .position-dot')).toBeVisible()
+    await expect(page.locator('#piste-map .beam')).toBeHidden()
+    await page.getByRole('button', { name: 'Follow my position' }).click()
+    await face(page, 90)
+    await expect(page.locator('#piste-map .beam')).toBeVisible()
+    expect(Math.abs((await pointing(page, '#piste-map .you')) - 90)).toBeLessThan(4)
+    await page.screenshot({ path: testInfo.outputPath('beam.png') })
+
+    // The resort's drawing looks from the west, so east is up its page.
+    await page.locator('#base').click()
+    await expect(page.locator('#official-map .beam')).toBeVisible()
+    const up = await pointing(page, '#official-map .you')
+    expect(Math.min(up, 360 - up)).toBeLessThan(50)
+    await page.screenshot({ path: testInfo.outputPath('beam-resort-map.png') })
+  })
+})
+
 test.describe('switching', () => {
   test.use({ permissions: ['geolocation'], geolocation: ON_LIFT })
 
