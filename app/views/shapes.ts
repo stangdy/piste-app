@@ -344,7 +344,7 @@ export function vehicle(kind: 'car' | 'bus', paint: Colour = COACH): ArrayBuffer
     // the roof 1.77 m, a long flat bonnet and a raked windscreen.
     solid(shape, [
       [-2.25, 0.36, 0.97], [2.19, 0.36, 0.97], [2.32, 0.56, 0.97], [2.33, 0.9, 0.97], [2.25, 1.02, 0.97],
-      [2.05, 1.08, 0.97], [0.78, 1.2, 0.97], [-2.3, 1.22, 0.97], [-2.35, 1.1, 0.97], [-2.36, 0.56, 0.97],
+      [2.05, 1.08, 0.97], [1.02, 1.2, 0.97], [-2.3, 1.22, 0.97], [-2.35, 1.1, 0.97], [-2.36, 0.56, 0.97],
     ], paint)
     // A thin black sill between the wheels, dark lower grilles, and black arches over the wheels.
     extrude(shape, [[-0.92, 0.3], [1.02, 0.3], [1.02, 0.4], [-0.92, 0.4]], -0.99, 0.99, TRIM)
@@ -357,21 +357,21 @@ export function vehicle(kind: 'car' | 'bus', paint: Colour = COACH): ArrayBuffer
       }
     }
     // Glass leaning in towards the roof, and the roof floating above it, black, with a small spoiler.
-    solid(shape, [[0.78, 1.2, 0.92], [-2.28, 1.22, 0.92], [-2.16, 1.68, 0.76], [0.1, 1.72, 0.76]], TINT)
-    solid(shape, [[-2.2, 1.67, 0.78], [0.14, 1.71, 0.78], [0.08, 1.77, 0.76], [-2.22, 1.75, 0.76]], TRIM)
+    solid(shape, [[1.02, 1.2, 0.92], [-2.28, 1.22, 0.92], [-2.16, 1.68, 0.76], [0.25, 1.72, 0.76]], TINT)
+    solid(shape, [[-2.2, 1.67, 0.78], [0.29, 1.71, 0.78], [0.23, 1.77, 0.76], [-2.22, 1.75, 0.76]], TRIM)
     shape.box([-2.28, -0.72], [-2.0, 0.72], 0, 1.72, 1.79, TRIM)
     // Black pillars between the side windows.
     for (const y of [-1, 1]) for (const x of [-0.4, -1.5]) shape.box([x, y * 0.75], [x + 0.1, y * 0.935], 0, 1.21, 1.7, TRIM)
     // The bonnet: a raised middle, and a black line where it meets the windscreen.
-    solid(shape, [[2, 1.08, 0.55], [0.86, 1.2, 0.6], [0.86, 1.23, 0.52], [1.95, 1.11, 0.48]], paint)
-    shape.box([0.7, -0.92], [0.86, 0.92], 0, 1.19, 1.23, TRIM)
+    solid(shape, [[2, 1.08, 0.55], [1.1, 1.2, 0.6], [1.1, 1.23, 0.52], [1.95, 1.11, 0.48]], paint)
+    shape.box([0.94, -0.92], [1.1, 0.92], 0, 1.19, 1.23, TRIM)
     for (const y of [-1, 1]) {
       const at = (x: number, half: number, z: number): Spot => [x, y * (half + 0.006), 0, z]
-      shape.square(at(0.8, 0.925, 1.2), at(0.62, 0.925, 1.2), at(-0.04, 0.765, 1.72), at(0.12, 0.765, 1.72), TRIM)
-      shape.square(at(0.12, 0.765, 1.72), at(-0.04, 0.765, 1.72), at(0.62, 0.925, 1.2), at(0.8, 0.925, 1.2), TRIM)
+      shape.square(at(1.04, 0.925, 1.2), at(0.86, 0.925, 1.2), at(0.11, 0.765, 1.72), at(0.27, 0.765, 1.72), TRIM)
+      shape.square(at(0.27, 0.765, 1.72), at(0.11, 0.765, 1.72), at(0.86, 0.925, 1.2), at(1.04, 0.925, 1.2), TRIM)
     }
     // Snow on the roof, as on every car up a mountain in winter.
-    solid(shape, [[-2.0, 1.75, 0.7], [-0.05, 1.77, 0.7], [-0.1, 1.82, 0.64], [-1.95, 1.8, 0.64]], SNOW)
+    solid(shape, [[-2.0, 1.75, 0.7], [0.12, 1.77, 0.7], [0.07, 1.82, 0.64], [-1.95, 1.8, 0.64]], SNOW)
     // Slim headlights wrapping round the nose, a dark grille, and a light bar across the tailgate.
     for (const y of [-1, 1]) {
       shape.box([2.23, y * 0.42], [2.34, y * 0.9], 0, 0.9, 0.96, HEADLIGHT)
@@ -379,8 +379,8 @@ export function vehicle(kind: 'car' | 'bus', paint: Colour = COACH): ArrayBuffer
       shape.box([-2.37, y * 0.62], [-2.2, y * 0.97], 0, 1.04, 1.1, TAIL_LIGHT)
       // The vent on each front wing, a black mirror and the door seams.
       shape.box([1.6, y * 0.98], [1.9, y * 0.99], 0, 0.95, 0.99, TRIM)
-      shape.box([0.6, y * 0.97], [0.85, y * 1.16], 0, 1.2, 1.34, TRIM)
-      for (const x of [0.75, -0.35]) shape.box([x, y * 0.975], [x + 0.02, y * 0.99], 0, 0.5, 1.2, TRIM)
+      shape.box([0.84, y * 0.97], [1.09, y * 1.16], 0, 1.2, 1.34, TRIM)
+      for (const x of [0.95, -0.35]) shape.box([x, y * 0.975], [x + 0.02, y * 0.99], 0, 0.5, 1.2, TRIM)
       for (const x of WHEELS) wheel(shape, x, y * 0.76, y * 1.0)
     }
     shape.box([-2.38, -0.62], [-2.34, 0.62], 0, 1.05, 1.09, TAIL_LIGHT)
