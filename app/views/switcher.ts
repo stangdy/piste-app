@@ -1,3 +1,4 @@
+import type { Difficulty } from '../../core/graph.ts'
 import { insideBox } from '../../core/geo.ts'
 import type { Box } from '../../core/resort.ts'
 import type { Piece } from '../../core/route.ts'
@@ -63,6 +64,7 @@ export interface Switcher {
   showSpot(at: LatLon | null): void
   /** Shows where the shade lies, on the big view only. Null takes it away. */
   showShade(shade: Shade | null): void
+  showReach(hardest: Difficulty, beyond: ReadonlySet<number>): void
   /** Calls back whenever the map on screen turns, with where north is on it. */
   onTurn(listener: (north: number) => void): void
 }
@@ -215,6 +217,10 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
       main.showHeading(degrees)
       inset.showHeading(degrees)
       if (facing && degrees !== null) turnTo(degrees, TURN)
+    },
+    showReach(hardest, beyond) {
+      main.showReach(hardest, beyond)
+      inset.showReach(hardest, beyond)
     },
     showShade(next) {
       shade = next
