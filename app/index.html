@@ -22,8 +22,12 @@
         <span id="banner-hint" hidden>Shows all steps</span>
       </button>
       <div id="demo-badge" class="note">
-        <p>Demo: not your real position</p>
-        <label><span class="sr">Speed</span><span aria-hidden="true">Slow</span><input id="demo-speed" type="range" min="-2" max="4.5" step="0.25" value="0" /><span aria-hidden="true">Fast</span></label>
+        <p>Preview: not your real position</p>
+        <label><span class="sr">Speed</span><span aria-hidden="true">Slow</span><input id="demo-speed" class="range" type="range" min="-2" max="4.5" step="0.25" value="0" /><span aria-hidden="true">Fast</span></label>
+      </div>
+      <div id="sun-bar" class="note" hidden>
+        <p><span>Sun at <b id="sun-clock"></b></span><button id="sun-now" class="chip" type="button">Now</button><button id="sun-off" class="x" type="button" aria-label="Hide sun and shade"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button></p>
+        <label><span class="sr">Time of day</span><input id="sun-time" class="range" type="range" /></label>
       </div>
       <p id="offline-badge" class="note" hidden>Offline</p>
       <p id="message" class="note" role="status" hidden></p>
@@ -103,6 +107,11 @@
               <div id="line-chart" role="slider" tabindex="0" aria-label="Height along the way" aria-valuemin="0"></div>
               <p id="line-scale"><span id="line-start"></span><span id="line-read"></span><span id="line-end"></span></p>
             </div>
+            <div id="line-sun" class="group" hidden>
+              <p id="line-sun-say"></p>
+              <label><span class="sr">Time of day</span><input id="line-sun-time" class="range day" type="range" /></label>
+              <p id="line-sun-read"></p>
+            </div>
             <button id="line-go" type="button">Directions</button>
             <p id="line-way"></p>
             <ul id="line-facts"></ul>
@@ -117,6 +126,7 @@
           <label class="toggle">Glove mode<input class="glove switch" type="checkbox" role="switch" /></label>
           <div class="actions">
             <button id="preview-start" type="button">Start</button>
+            <button id="preview-play" class="plain" type="button">Preview</button>
             <button id="preview-steps" class="plain" type="button">Steps</button>
           </div>
         </section>
@@ -132,16 +142,17 @@
     </div>
 
     <dialog id="maps" aria-labelledby="maps-title">
-      <form class="heading" method="dialog"><h1 id="maps-title">Map</h1><button class="x" type="submit" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button></form>
+      <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><h1 id="maps-title">Map</h1></form>
       <div id="map-tiles" role="group" aria-labelledby="maps-title"></div>
       <div class="group">
         <label id="tilt-row" class="toggle">3D mountain<input id="tilt-switch" class="switch" type="checkbox" role="switch" /></label>
+        <label id="sun-row" class="toggle">Sun and shade<input id="sun-switch" class="switch" type="checkbox" role="switch" /></label>
         <label id="places-row" class="toggle">Food and toilets<input id="places-switch" class="switch" type="checkbox" role="switch" /></label>
       </div>
     </dialog>
 
     <dialog id="picker" aria-labelledby="picker-title">
-      <form class="heading" method="dialog"><h1 id="picker-title">Where to?</h1><button class="x" type="submit" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button></form>
+      <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><h1 id="picker-title">Where to?</h1></form>
       <input id="search" type="search" autocomplete="off" aria-label="Search for a place" placeholder="Run, lift, restaurant…" />
       <fieldset id="limit">
         <legend>Hardest run you’ll ski</legend>
@@ -177,7 +188,7 @@
     </dialog>
 
     <dialog id="steps" aria-labelledby="steps-title">
-      <form class="heading" method="dialog"><h1 id="steps-title"></h1><button class="x" type="submit" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button></form>
+      <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><h1 id="steps-title"></h1></form>
       <ol id="steps-list"></ol>
       <p id="steps-end"></p>
       <p class="caution">Times are rough. This app can’t tell which lifts and runs are open.</p>
@@ -198,8 +209,14 @@
       </form>
     </dialog>
 
+    <dialog id="webcams" aria-labelledby="webcams-title">
+      <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><h1 id="webcams-title">Webcams</h1></form>
+      <ul id="webcam-list"></ul>
+      <p id="webcam-note" class="status"></p>
+    </dialog>
+
     <dialog id="sos" aria-labelledby="sos-title">
-      <form class="heading" method="dialog"><h1 id="sos-title">Get help</h1><button class="x" type="submit" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button></form>
+      <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><h1 id="sos-title">Get help</h1></form>
       <div id="sos-calls"></div>
       <p class="caution">Your phone shows the number before it calls. If you can’t get through, call 112: it can use any phone network.</p>
       <h2>Tell them where you are</h2>
@@ -209,8 +226,9 @@
     </dialog>
 
     <dialog id="about">
-      <form class="heading" method="dialog"><h1>Piste Map</h1><button class="x" type="submit" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button></form>
+      <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><h1>Piste Map</h1></form>
       <button id="open-sos" type="button">SOS: get help</button>
+      <button id="open-webcams" class="plain" type="button" hidden>Webcams</button>
       <div class="group">
         <label class="toggle">Glove mode<input class="glove switch" type="checkbox" role="switch" /></label>
         <div class="setting" role="radiogroup" aria-labelledby="detail-title" aria-describedby="detail-note">

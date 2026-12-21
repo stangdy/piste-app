@@ -265,6 +265,8 @@ test.describe('routes', () => {
     expect(dot!.y + dot!.height).toBeLessThan(sheet!.y)
     await choose(page, 'Piste map')
 
+    // At the resort, a preview is still there to try first.
+    await expect(page.getByRole('button', { name: 'Preview', exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Start' }).click()
     const banner = page.locator('#banner')
     await expect(preview).toBeHidden()
@@ -341,7 +343,7 @@ test.describe('routes', () => {
     await expect(page.locator('#steps-list')).toContainText('Ride Grand Plan')
     await page.locator('#steps').getByRole('button', { name: 'Close' }).click()
 
-    await page.getByRole('button', { name: 'Try it' }).click()
+    await page.getByRole('button', { name: 'Preview', exact: true }).click()
     await expect(page.locator('#demo-badge')).toBeVisible()
     await expect(page.locator('#banner')).toContainText('Ride Grand Plan')
     await page.waitForTimeout(4000)
@@ -547,7 +549,7 @@ test.describe('runs and lifts', () => {
 test.describe('SOS', () => {
   test.use({ permissions: ['geolocation'], geolocation: ON_RUN })
 
-  test('gives the numbers and the real position, even during a demo', async ({ page, context, app }, testInfo) => {
+  test('gives the numbers and the real position, even during a preview', async ({ page, context, app }, testInfo) => {
     await page.goto(app.url)
     await mapReady(page)
     await expect(page.locator('#here')).toBeVisible()
@@ -568,7 +570,7 @@ test.describe('SOS', () => {
     await expect(page.locator('#message')).toContainText('km from')
     await page.getByRole('button', { name: 'Where to?' }).click()
     await page.getByRole('button', { name: 'Nearest restaurant' }).click()
-    await page.getByRole('button', { name: 'Try it' }).click()
+    await page.getByRole('button', { name: 'Preview', exact: true }).click()
     await page.getByRole('button', { name: 'Menu and SOS' }).click()
     await page.getByRole('button', { name: 'SOS: get help' }).click()
     await expect(page.locator('#sos-position')).toHaveText('51.50000, -0.12000')
@@ -1270,4 +1272,53 @@ test('hides food and toilets when asked, and remembers', async ({ page, app }, t
   await mapReady(page)
   await page.getByRole('button', { name: 'Choose a map' }).click()
   await expect(places).not.toBeChecked()
+})
+
+test.describe('sun, lifts and webcams', () => {
+  test.use({ permissions: ['geolocation'], geolocation: ON_RUN })
+
+  test('show the sun along a run and over the map, and list the webcams', async ({ page, app }, testInfo) => {
+    await page.goto(app.url)
+    await mapReady(page)
+    await expect(page.locator('#here')).toBeVisible()
+    await page.waitForTimeout(800)
+    const { width, height } = page.viewportSize()!
+    await page.mouse.click(width / 2, height / 2)
+    await expect(page.locator('#line-title')).toHaveText('La Savonnette')
+    await expect(page.locator('#line-sun-say')).toHaveText(/^(Sun \d\d:\d\d–\d\d:\d\d|In the shade all day|No sun today)/, { timeout: 20_000 })
+    // Midday, wherever the slider's day starts and ends.
+    await page.locator('#line-sun-time').evaluate((input: HTMLInputElement) => {
+      input.value = String((Number(input.min) + Number(input.max)) / 2)
+      input.dispatchEvent(new Event('input'))
+    })
+    await expect(page.locator('#line-sun-read')).toHaveText(/^\d\d:\d\d: (in the sun|partly in the sun|in the shade)$/)
+    await page.locator('#line-sun').scrollIntoViewIfNeeded()
+    await page.waitForTimeout(800)
+    await page.screenshot({ path: testInfo.outputPath('sun-run.png') })
+    await page.locator('#line-close').click()
+
+    await page.getByRole('button', { name: 'Choose a map' }).click()
+    await page.getByRole('switch', { name: 'Sun and shade' }).click()
+    await page.locator('#maps').getByRole('button', { name: 'Close' }).click()
+    await expect(page.locator('#sun-bar')).toBeVisible()
+    await expect(page.locator('#sun-clock')).toHaveText(/^\d\d:\d\d$/)
+    await page.getByRole('slider', { name: 'Time of day' }).evaluate((input: HTMLInputElement) => {
+      input.value = input.max
+      input.dispatchEvent(new Event('input'))
+    })
+    await page.waitForTimeout(800)
+    await page.screenshot({ path: testInfo.outputPath('sun-map.png') })
+    await page.getByRole('button', { name: 'Hide sun and shade' }).click()
+    await expect(page.locator('#sun-bar')).toBeHidden()
+
+    await page.getByRole('button', { name: 'Menu and SOS' }).click()
+    await page.getByRole('button', { name: 'Webcams' }).click()
+    const links = page.locator('#webcam-list a')
+    await expect(links).toHaveCount(4)
+    await expect(links.first()).toHaveAttribute('href', /saintefoy-ski\.com/)
+    // Until the resort agrees, no picture of theirs is loaded.
+    await expect(page.locator('#webcam-list iframe')).toHaveCount(0)
+    await page.waitForTimeout(500)
+    await page.screenshot({ path: testInfo.outputPath('webcams.png') })
+  })
 })

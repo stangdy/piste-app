@@ -106,7 +106,7 @@ button svg { display: block; width: 24px; height: 24px; fill: none; stroke: curr
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .glass:not(.gloves), .glass:not(.gloves) :is(#sheet, dialog) { --panel: #fff; --dark: rgb(16 36 63); }
 }
-button:not(.plain, .chip, .soft, .tinted, .x, .tile, .choice, #go, #grabber, #inset, #side *, #shortcuts *), .disc, .call { box-shadow: var(--gleam); }
+button:not(.plain, .chip, .soft, .tinted, .x, .grab, .tile, .choice, #go, #grabber, #inset, #side *, #shortcuts *), .disc, .call { box-shadow: var(--gleam); }
 
 /* Along the top */
 #top {
@@ -123,18 +123,30 @@ button:not(.plain, .chip, .soft, .tinted, .x, .tile, .choice, #go, #grabber, #in
 .note { padding: 10px 15px; border-radius: 20px; background: var(--dark); color: #fff; font-weight: 600; box-shadow: var(--gleam), var(--shadow); }
 #demo-badge { width: 100%; padding-bottom: 0; background: rgb(255 214 10 / 86%); color: var(--ink); pointer-events: auto; }
 #demo-badge label { display: flex; align-items: center; gap: 10px; min-height: 44px; }
-#demo-speed { flex: 1; min-width: 0; height: 44px; margin: 0; appearance: none; background: none; touch-action: none; }
+.range { flex: 1; min-width: 0; height: 44px; margin: 0; appearance: none; background: none; touch-action: none; }
 /* A thin track, filled as far as a wide thumb that turns to clear glass while held. */
-#demo-speed::-webkit-slider-runnable-track {
+.range::-webkit-slider-runnable-track {
   height: 6px;
   border-radius: 3px;
   background: linear-gradient(90deg, var(--ink) calc(19px + (100% - 38px) * var(--at, 0.5)), rgb(0 0 0 / 20%) 0);
 }
-#demo-speed::-webkit-slider-thumb { appearance: none; width: 38px; height: 24px; margin-top: -9px; border-radius: 12px; background: #fff; box-shadow: 0 1px 6px rgb(0 0 0 / 30%); transition: scale 0.2s, background 0.2s; }
-#demo-speed:active::-webkit-slider-thumb { scale: 1.35; background: rgb(255 255 255 / 30%); box-shadow: var(--rim), 0 3px 10px rgb(0 0 0 / 30%); }
+.range::-webkit-slider-thumb { appearance: none; width: 38px; height: 24px; margin-top: -9px; border-radius: 12px; background: #fff; box-shadow: 0 1px 6px rgb(0 0 0 / 30%); transition: scale 0.2s, background 0.2s; }
+.range:active::-webkit-slider-thumb { scale: 1.35; background: rgb(255 255 255 / 30%); box-shadow: var(--rim), 0 3px 10px rgb(0 0 0 / 30%); }
 #demo-badge label > span { font-size: 15px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.gloves #demo-badge label, .gloves #demo-speed { min-height: 64px; }
+.gloves #demo-badge label, .gloves .range { min-height: 64px; }
+/* Sun and shade: over the map, and along a run through the day. */
+:root { --sunny: #ffc93c; --shady: #8f9bb3; }
+#sun-bar { width: 100%; padding: 6px 8px 0 15px; background: rgb(255 255 255 / 88%); color: var(--ink); pointer-events: auto; -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+#sun-bar p { display: flex; align-items: center; gap: 8px; }
+#sun-bar p > span { flex: 1; }
+#sun-bar label { display: flex; min-height: 44px; }
+#line-sun label { display: flex; min-height: 44px; }
+#line-sun p { margin: 0; }
+#line-sun-say { font-weight: 600; }
+#line-sun-read { color: var(--grey, #6b7280); font-size: 15px; }
+.range.day::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; background: var(--day, var(--shady)); }
+.range.day::-webkit-slider-thumb { margin-top: -7px; }
 body:not(.demo) #demo-badge { display: none; }
 
 /* Down the right */
@@ -182,7 +194,7 @@ body:not(.demo) #demo-badge { display: none; }
 .group { padding: 0 14px; border-radius: 22px; background: var(--fill); }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
 .actions button { flex: 1 1 auto; padding: 0 12px; }
-.actions button:first-child { flex-grow: 2; }
+.actions button:not(.plain) { flex-grow: 2; }
 
 .toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 50px; touch-action: manipulation; }
 .group > * + * { border-top: 1px solid var(--line); }
@@ -356,7 +368,11 @@ dialog h2 { margin: 16px 0 8px; font-size: 19px; }
 /* Stays in sight however far down the list they are. */
 dialog .heading { position: sticky; z-index: 1; top: -18px; align-items: center; margin: -18px -16px 4px; padding: 16px 16px 10px; }
 dialog.scrolled .heading { background: linear-gradient(rgb(255 255 255 / 96%) 75%, transparent); }
-dialog .heading .x { width: 44px; }
+dialog .heading { flex-wrap: wrap; padding-top: 0; }
+/* A handle to pull the panel down by, or tap, in place of a close button. */
+.grab { display: grid; place-items: center; flex: 0 0 100%; height: 30px; min-height: 30px; margin: 0 0 -2px; padding: 0; background: none; box-shadow: none; touch-action: none; }
+.grab::before { content: ''; width: 40px; height: 5px; border-radius: 3px; background: rgb(60 60 67 / 30%); }
+.gloves .grab { height: 68px; min-height: 68px; }
 dialog button { width: 100%; }
 dialog input:is([type='text'], [type='search']) {
   width: 100%;
@@ -437,7 +453,7 @@ dialog .choice { min-height: 50px; margin-bottom: 8px; padding: 8px 14px; border
 .gloves .disc svg { width: 36px; height: 36px; }
 .gloves :is(.chip, dialog .choice, .toggle, fieldset label, .segments label) { min-height: 68px; }
 .gloves :is(fieldset label, .segments, .segments label) { border-radius: 34px; }
-.gloves :is(.x, dialog .heading .x) { width: 68px; min-height: 68px; }
+.gloves .x { width: 68px; min-height: 68px; }
 .gloves .x svg { width: 54px; height: 54px; padding: 15px; }
 .gloves .actions { gap: 14px; }
 .gloves .switch { scale: 1.3; margin-right: 8px; }
@@ -476,3 +492,11 @@ dialog .choice { min-height: 50px; margin-bottom: 8px; padding: 8px 14px; border
 @media (prefers-reduced-motion: reduce) {
   :is(.note, #banner, #update, #recentre, #inset, #side > *, #shortcuts, #here) { transition: none; }
 }
+
+/* Webcams: the live picture once the resort allows it, otherwise a link to its page. */
+#webcam-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+#webcam-list li { display: grid; gap: 6px; }
+#webcam-list b { font-size: 17px; }
+#webcam-list small { color: #6b7280; font-size: 15px; }
+#webcam-list iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 14px; background: var(--fill); }
+#webcam-list a { display: flex; align-items: center; justify-content: space-between; min-height: 56px; padding: 8px 16px; border-radius: 14px; background: var(--fill); color: var(--blue-ink); font-weight: 600; text-decoration: none; }

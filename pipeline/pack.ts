@@ -84,6 +84,20 @@ export function buildPack(config: ResortConfig, source: Source, terrain: Box, of
     else problems.push(`toilets are listed at "${name}", which is not a lift`)
   }
 
+  const webcams = config.webcams.flatMap(({ at, ...camera }) => {
+    const lift = graph.edges.find((edge) => edge.kind === 'lift' && edge.name === at.lift)
+    if (!lift) {
+      problems.push(`the webcam "${camera.name}" is at "${at.lift}", which is not a lift`)
+      return []
+    }
+    return [{ ...camera, at: at.end === 'bottom' ? lift.path[0]! : lift.path.at(-1)! }]
+  })
+  for (const season of config.liftHours ?? []) {
+    for (const name of Object.keys(season.lifts)) {
+      if (!graph.edges.some((edge) => edge.kind === 'lift' && edge.name === name)) problems.push(`lift hours are given for "${name}", which is not a lift`)
+    }
+  }
+
   return {
     pack: {
       id: config.id,
@@ -98,6 +112,9 @@ export function buildPack(config: ResortConfig, source: Source, terrain: Box, of
       areas,
       places,
       emergency: config.emergency,
+      liftHours: config.liftHours,
+      liftFeed: config.liftFeed,
+      webcams,
       liftStyles: liftStyles(source.elements, graph),
       official: official && matchOfficialMap(official, graph),
       graph,

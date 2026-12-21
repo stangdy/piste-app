@@ -128,3 +128,13 @@ Smoother panels and 3D framing (2026-12-21, branch `smooth-panel`):
 - Notes, banner and buttons that come and go fade and slide rather than pop.
 - The bar behind the iPhone clock is light grey again (#f2f2f7), to suit the glass look.
 - Browser tests wait for panels to finish sliding away before touching the map.
+
+Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
+- **Sun and shade** (`core/sun.ts`, `app/sun.ts`): the sun's place in the sky from the time and date, and whether each spot is in it, by stepping towards the sun over the mountain's heights (the level-12 height tiles, about 30 m, reaching 9 km beyond the resort for far ridges). Clouds aren't known. A run's card shows its sunny spells today ("Sun 10:10–13:20") and a slider through the day, coloured where the run is in sun; touching it shades the map for that time. "Sun and shade" in the map chooser shades the whole map, with its own slider and a Now button. The shade is a picture over the resort's box, coarser on modest phones; each new time takes about 40 ms on a Mac. Not on the resort's drawing, which isn't to scale.
+- **Lift hours** (`core/lift-hours.ts`, `app/lifts-open.ts`): `liftHours` in `resort.json` takes seasons, each lift in one or more spells ("10:30-12:30", "14:00-17:00"). A lift's card says "Open until 16:30" or "Closed now. Opens at 09:00", and a closed lift's chairs stop (`stopLifts` in `app/views/scenery.ts`). **Still null for Sainte Foy**: the resort's site doesn't publish the hours in a form found so far, and they must come from the resort.
+- **Live lift status**: `liftFeed` takes the resort's feed with `approved`. Until approved the app never asks it. Its reader is a stand-in (`example`): the real format is needed from the resort. The resort's word beats the timetable, and is ignored after 15 minutes.
+- **Webcams** (`app/webcams.ts`): in the menu. The four on the resort's site (webcam-hd.com), placed by lift as the resort's piste map shows them. Each has `approved: false`, so the app only links to the resort's page; set it to true once the resort agrees, and the live picture shows in the app.
+- **Preview** (was "Demo"): on a route's card, Preview plays the route without moving. At the resort, it sits beside Start.
+- **Windows**: chalets have framed windows, a row to each floor (`windows` in `app/views/shapes.ts`).
+- Waiting on the resort: lift hours, permission and format for live status, permission to show webcam pictures.
+- **Handles, not ✕** on the panels that slide up ("Where to?", Map, Steps, the menu, SOS, Webcams): a handle at the top to pull them down by, or tap. Taller in glove mode. Cards in the bottom panel keep their ✕, as that panel already has its handle.

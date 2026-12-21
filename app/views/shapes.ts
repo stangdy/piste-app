@@ -16,6 +16,8 @@ const SEAT: Colour = [0.86, 0.16, 0.2]
 const GLASS: Colour = [0.3, 0.55, 0.78]
 const RUBBER: Colour = [0.3, 0.32, 0.36]
 const SNOW: Colour = [0.97, 0.98, 1]
+const GLASS_PANE: Colour = [0.2, 0.26, 0.34]
+const FRAME: Colour = [0.93, 0.91, 0.86]
 const WOOD: Colour[] = [[0.47, 0.31, 0.2], [0.55, 0.38, 0.25], [0.4, 0.27, 0.19], [0.62, 0.47, 0.34]]
 
 /** Collects triangles. */
@@ -88,7 +90,10 @@ export function chalets({ houses }: Scenery, size: Flat): ArrayBuffer {
     const ridge = eave + rise
     const wood = WOOD[houses.x[i]! % WOOD.length]!
     const walls: [Flat, Flat][] = [[[-u, -v], [u, -v]], [[u, -v], [u, v]], [[u, v], [-u, v]], [[-u, v], [-u, -v]]]
-    for (const [a, b] of walls) shape.square(at(...a, low, -2), at(...b, low, -2), at(...b, high, eave), at(...a, high, eave), wood)
+    for (const [a, b] of walls) {
+      shape.square(at(...a, low, -2), at(...b, low, -2), at(...b, high, eave), at(...a, high, eave), wood)
+      windows(shape, a, b, eave, (along, across, above) => at(along, across, high, above))
+    }
     for (const end of [-1, 1]) shape.triangle([at(end * u, end * v, high, eave), at(end * u, -end * v, high, eave), at(end * u, 0, high, ridge)], wood)
     const [long, wide] = [u + OVERHANG, v + OVERHANG]
     for (const side of [-1, 1]) {
@@ -96,6 +101,32 @@ export function chalets({ houses }: Scenery, size: Flat): ArrayBuffer {
     }
   }
   return shape.finish()
+}
+
+/** Windows in a white frame, a row to each floor, standing just proud of the wall from a to b. */
+function windows(shape: Shape, a: Flat, b: Flat, eave: number, at: (along: number, across: number, above: number) => Spot): void {
+  const [FLOOR, APART, WIDE, TALL, SILL] = [2.8, 3.2, 1.1, 1.3, 1]
+  const long = Math.hypot(b[0] - a[0], b[1] - a[1])
+  const count = Math.floor((long - 1) / APART)
+  if (count < 1) return
+  // Outwards: the wall's middle, seen from the middle of the house.
+  const middle: Flat = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+  const out = Math.hypot(...middle) || 1
+  const [ox, oy] = [middle[0] / out, middle[1] / out]
+  const [dx, dy] = [(b[0] - a[0]) / long, (b[1] - a[1]) / long]
+  const pane = (along: number, bottom: number, grow: number, proud: number, colour: Colour) => {
+    const spot = (side: number, up: number) => at(a[0] + dx * (along + side) + ox * proud, a[1] + dy * (along + side) + oy * proud, up)
+    const [left, right] = [-WIDE / 2 - grow, WIDE / 2 + grow]
+    const [low, top] = [bottom - grow, bottom + TALL + grow]
+    shape.square(spot(left, low), spot(right, low), spot(right, top), spot(left, top), colour)
+  }
+  for (let bottom = SILL; bottom + TALL < eave - 0.3; bottom += FLOOR) {
+    for (let i = 0; i < count; i++) {
+      const along = (long - (count - 1) * APART) / 2 + i * APART
+      pane(along, bottom, 0.12, 0.04, FRAME)
+      pane(along, bottom, 0, 0.07, GLASS_PANE)
+    }
+  }
 }
 
 /** Everything about the lifts that stands still, and the cables that things hang from. */

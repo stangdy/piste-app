@@ -13,6 +13,12 @@ export interface Drawing {
   fade(on: boolean): void
 }
 
+/** Lifts that are closed, by name: their chairs hang still. */
+let stopped = new Set<string>()
+export function stopLifts(names: Iterable<string>) {
+  stopped = new Set(names)
+}
+
 /** Trees look better a little taller than they are. */
 const STRETCH = 1.25
 const CHAIR_SIZE = 1.25
@@ -94,14 +100,12 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
       const [x, y] = shareOf(p, pack.terrain)
       return [x * size[0], y * size[1], p.ele, 0]
     })
-    return [{ line, style, speed: edge.length / edge.time }]
+    return [{ name: edge.name!, line, style, speed: edge.length / edge.time }]
   })
 
   let map: Map
   let fading = 0
   let onGround = false
-  /** Seconds that the lifts have run for. */
-  let running = 0
   let drawn = 0
   let touched = performance.now()
   let next: ReturnType<typeof setTimeout> | undefined
@@ -163,13 +167,15 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
       const one = tree()
       const [treeBuffer, placeBuffer] = [store(one), store(places)]
       const treeShape = arrange(() => attach(forest, treeBuffer, CORNERS))
-      const hung = lifts.flatMap(({ style, speed, line }, i) => {
+      const hung = lifts.flatMap(({ name, style, speed, line }, i) => {
         const cables: Cable[] = works.cables[i]!
         if (cables.length === 0) return []
         const shape = hanging(style)
         const [buffer, spots] = [store(shape), store(null)]
         return [{
-          style, speed, line, cables, spots, count: shape.byteLength / CORNER,
+          name, style, speed, line, cables, spots, count: shape.byteLength / CORNER,
+          /** Seconds it has run for. */
+          ran: 0,
           shape: arrange(() => {
             attach(moving, buffer, CORNERS)
             attach(moving, spots, [['at', 4, 'float', 24, 0, 1], ['way', 2, 'float', 24, 16, 1]])
@@ -218,14 +224,16 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
 
         const now = performance.now()
         const awake = now - touched < REST
-        if (awake) running += Math.min(0.2, (now - drawn) / 1000)
+        const step = awake ? Math.min(0.2, (now - drawn) / 1000) : 0
         drawn = now
         let seen = false
         use(moving)
-        for (const { style, speed, line, cables, spots, count, shape } of hung) {
+        for (const lift of hung) {
+          const { name, style, speed, line, cables, spots, count, shape } = lift
+          if (!stopped.has(name)) lift.ran += step
           if (line.some(([x, y, ground]) => scaleAt([x, y, ground], 60) > VISIBLE)) seen = true
           const out: number[] = []
-          for (const cable of cables) hangOn(cable, style, running * speed, out)
+          for (const cable of cables) hangOn(cable, style, lift.ran * speed, out)
           gl.bindVertexArray(shape)
           gl.bindBuffer(gl.ARRAY_BUFFER, spots)
           gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(out), gl.DYNAMIC_DRAW)

@@ -1,4 +1,5 @@
 import { nearestOnPath } from '../core/geo.ts'
+import type { LatLon } from '../core/types.ts'
 import type { Edge } from '../core/graph.ts'
 import type { Spot } from '../core/locate.ts'
 import { lineAt, lineDetails, liftAfter, liftTo, progress, runsFrom, slopeAt, type LineDetails } from '../core/line-details.ts'
@@ -36,11 +37,13 @@ interface Surroundings {
   views: Switcher
   here: Here
   route: RouteGuide
+  sun: { showRun(points: LatLon[] | null): void }
+  liftsOpen: { describe(name: string): string | null }
   follow: () => void
 }
 
 /** Tap a run or lift: it stands out, everything else fades, and a card says what it is like. */
-export function setUpLines({ pack, views, here, route, follow }: Surroundings) {
+export function setUpLines({ pack, views, here, route, sun, liftsOpen, follow }: Surroundings) {
   const { graph } = pack
   const chart = byId('line-chart')
   let open: LineDetails | null = null
@@ -61,6 +64,8 @@ export function setUpLines({ pack, views, here, route, follow }: Surroundings) {
     const away = progress(graph, details, here.spot())
     if (away !== null) out.push(`You’re on it, with ${metres(length - away)} to go.`)
     if (edge.kind === 'lift') {
+      const open = edge.name ? liftsOpen.describe(edge.name) : null
+      if (open) out.push(open)
       const runs = runsFrom(graph, edge).map((run) => `${run.name} (${COLOUR_NAMES[run.difficulty!]})`)
       if (runs.length) out.push(`Runs from the top: ${runs.join(', ')}.`)
     } else {
@@ -170,10 +175,13 @@ export function setUpLines({ pack, views, here, route, follow }: Surroundings) {
     byId('line-body').scrollTop = 0
     draw()
     fit()
+    // Lifts carry people up whatever the light.
+    sun.showRun(edge.kind === 'run' ? open.samples.map((sample) => sample.at) : null)
   }
 
   const close = () => {
     open = null
+    sun.showRun(null)
     views.showSpot(null)
     views.showRoute()
     setMode('browse')
@@ -185,6 +193,7 @@ export function setUpLines({ pack, views, here, route, follow }: Surroundings) {
   onMode((next) => {
     if (!open || next === 'line' || next === 'browse') return
     open = null
+    sun.showRun(null)
     views.showSpot(null)
     if (next !== 'preview') views.showRoute()
   })
@@ -232,6 +241,8 @@ export function setUpLines({ pack, views, here, route, follow }: Surroundings) {
   return {
     fit,
     /** Call with each position, as they may be on the run being shown. */
+    /** Call when lifts open or close, as one may be on the card. */
+    redraw: () => draw(),
     onFix() {
       const spot = here.spot()
       if (open && (spot || last)) draw()
