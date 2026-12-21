@@ -439,7 +439,9 @@ dialog .choice { min-height: 50px; margin-bottom: 8px; padding: 8px 14px; border
 
 /* Menu and SOS */
 #open-sos { margin-bottom: 14px; background: var(--danger); }
-#about .group { margin-bottom: 16px; }
+#about > button { display: block; width: 100%; margin: 0 0 12px; }
+#about > #open-sos { margin-bottom: 22px; }
+#about .group { margin: 22px 0 16px; }
 .setting { padding: 12px 0; }
 .segments { display: flex; margin: 8px 0; padding: 2px; border-radius: 24px; background: var(--fill); }
 .segments label { flex: 1; display: grid; place-items: center; min-height: 44px; border-radius: 22px; font-size: 16px; font-weight: 500; touch-action: manipulation; }
