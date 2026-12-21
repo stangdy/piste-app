@@ -252,3 +252,11 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - New resort settings for imperfect map data: `leaveOut`, `links` (each with a note) and `standalone`. Two links: Grande Motte top (15 m) and the Perce-Neige bottom to the Bollin run (80 m).
 - Offline download for Tignes: 64 MB. Emergency: 112 only, until Tignes' own rescue number is found in a source it publishes.
 - The e2e stand-in for the official map now skips resorts that have none.
+
+## Roads, cars, menu and mountain names (21 Dec 2026, branch `roads-cars`)
+
+- Roads have a true width on the ground (7 m main, about 5 m small), so they grow with the land when zooming in.
+- Cars are modelled on a Range Rover Sport from a side photo: 4.7 m long, 3 m wheelbase, upright tailgate, floating black roof, round five-spoke wheels. 984 triangles each (wheels and arches draw only their outer faces); about 220 cars at most, so roughly as much to draw as the trees.
+- Menu buttons have space between them.
+- Mountain and pass names are spaced capitals in dark slate, and summits and passes are kept anywhere on the resort's map, not only inside the ski area. They are names only, not destinations. Tignes now names 43.
+- The e2e test "on a slow phone › stay in view in 3D" fails about half the time when repeated, on main too: it runs close to its time limit. Worth a look.
