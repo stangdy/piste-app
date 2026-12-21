@@ -150,3 +150,4 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - **Tap a restaurant or toilets** on the app's map to get its route card, as choosing it from "Where to?" would (`placeAt` in `app/lines.ts`). Only while their dots are showing, and not on the real map, which doesn't draw them.
 - **Height charts to one scale**: every run's chart draws heights at 0.8 times their length's scale, so steep runs look steep and gentle ones gentle; only runs averaging over about 25% are squeezed to fit.
 - **Each place once**: places mapped twice (a point and its building) with the same kind and name, under 100 m apart, become one when the pack is built. Les Marquises and car park P4 were listed twice.
+- **No ring on the menu button**: closing a dialog hands focus back to its button, and iPhones then drew the orange keyboard ring round it. After a tap the focus is now let go (`setUpSheet`), and the ring, still there for keyboards, is the app's blue.

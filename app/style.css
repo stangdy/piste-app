@@ -84,7 +84,7 @@ button {
 }
 button:active { filter: brightness(0.9); }
 button:disabled { opacity: 0.5; }
-:is(button, .call, .toggle input, input, summary):focus-visible { outline: 3px solid #ff9f0a; outline-offset: 2px; }
+:is(button, .call, .toggle input, input, summary):focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 button svg { display: block; width: 24px; height: 24px; fill: none; stroke: currentcolor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .plain, .chip, .soft { background: var(--fill); color: var(--blue-ink); }
 .tinted { background: rgb(0 113 227 / 12%); color: var(--blue-ink); }
@@ -244,7 +244,7 @@ dialog[open] { animation: none !important; } }
 #line-chart { height: 76px; cursor: crosshair; }
 /* The chart's box is all one slider: no scrolling, and no text selection on a long press, which on iPhones takes the finger away. */
 #line-body .group:has(#line-chart) { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-#line-chart:focus-visible { outline: 3px solid #ff9f0a; outline-offset: 2px; }
+#line-chart:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 #line-chart svg { display: block; width: 100%; height: 100%; }
 #line-chart .ground { fill: var(--run); opacity: 0.16; }
 #line-chart .slope { fill: none; stroke: var(--run); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
@@ -422,7 +422,7 @@ fieldset label:has([value='novice']) { --run: #15803d; }
 fieldset label:has([value='easy']) { --run: #1667e0; }
 fieldset label:has([value='intermediate']) { --run: #d81f29; }
 fieldset label:has([value='advanced']) { --run: #111111; }
-:is(fieldset, .segments) label:has(:focus-visible) { outline: 3px solid #ff9f0a; outline-offset: 2px; }
+:is(fieldset, .segments) label:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
 summary { padding: 14px 4px; border-top: 1px solid var(--line); font-size: 19px; font-weight: 600; touch-action: manipulation; }
 dialog .choice { min-height: 50px; margin-bottom: 8px; padding: 8px 14px; border-radius: 18px; background: var(--fill); color: var(--ink); font-weight: 500; text-align: left; }
 .problem { margin-bottom: 12px; padding: 12px 15px; border-radius: var(--corner); background: var(--ink); color: #fff; font-weight: 600; }
