@@ -8,6 +8,7 @@ import type { Platform, Result } from './platform/types.ts'
 import { catalog, loadResort } from './resorts.ts'
 import { surroundings } from './views/map-view.ts'
 import { colourName } from './words.ts'
+import { openingPlayed } from './veil.ts'
 
 /** What they chose while setting up. */
 export interface Answers {
@@ -237,6 +238,7 @@ export async function setUp(platform: Platform, resort: string | null): Promise<
       }, 300)
     })
     void show(0)
-    page.showModal()
+    // The opening plays first; set-up then fades in over the logo, which waits behind it for the map.
+    void openingPlayed().then(() => page.showModal())
   })
 }

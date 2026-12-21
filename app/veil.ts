@@ -14,6 +14,9 @@ const LONGEST = 6000
  * leaning back as the mountain's shape arrives. The opening (the icon becoming the logo) covers that,
  * holds until the map is in place, then lifts away, so it opens in one calm move.
  */
+/** Resolves once the opening has played, so the first-time set-up waits for it. */
+export const openingPlayed = () => wait(OPENING - performance.now())
+
 export function liftVeil(mapReady: Promise<void>, firstFix: Promise<void>) {
   const veil = document.getElementById('veil')
   if (!veil) return
@@ -25,7 +28,7 @@ export function liftVeil(mapReady: Promise<void>, firstFix: Promise<void>) {
   void mapReady
     .then(() => Promise.race([firstFix, wait(FIX_WAIT)]))
     .then(() => wait(SETTLE))
-    .then(() => wait(OPENING - performance.now()))
+    .then(openingPlayed)
     .then(lift)
   setTimeout(lift, LONGEST)
 }

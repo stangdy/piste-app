@@ -577,7 +577,9 @@ dialog .choice { min-height: 50px; margin-bottom: 8px; padding: 8px 14px; border
   transition: opacity 0.3s, scale 0.3s; }
 #setup[open] { display: flex; flex-direction: column; }
 #setup.leaving { opacity: 0; scale: 1.04; }
-#setup::backdrop { background: #fff; }
+#setup::backdrop { background: #fff; transition: opacity 0.4s; }
+/* It fades in over the opening's logo. */
+@starting-style { #setup[open] { opacity: 0; scale: 0.98; } #setup[open]::backdrop { opacity: 0; } }
 #setup-top { display: flex; align-items: center; min-height: 48px; }
 #setup-back { flex: none; width: auto; min-width: 0; min-height: 48px; padding: 0 8px 0 0; background: none; color: var(--accent); font-size: var(--text); font-weight: 500; }
 #setup-dots { display: flex; gap: 6px; margin-left: auto; }
@@ -611,21 +613,20 @@ dialog .choice { min-height: 50px; margin-bottom: 8px; padding: 8px 14px; border
 .setup-ask .allow.done { background: #e3f5e8; color: #1a7a35; }
 .setup-ask .allow.done::before { content: '✓ '; }
 
-/* The opening: the icon's tile opens out to white as the peaks slide into place and PISTE rises in.
+/* The opening: the screen starts in the icon's blue and turns white as the peaks slide into place and PISTE rises in.
    The logo then stays until the map is ready, and lifts away. Sizes follow the logo's drawing (572 × 158). */
-#veil { position: fixed; inset: 0; z-index: 1000; background: #fff; pointer-events: none; transition: opacity 0.5s ease-out 0.05s; --ease: cubic-bezier(0.2, 0.8, 0.2, 1); }
-#veil .tile { position: absolute; inset: 0; background: linear-gradient(#5aa0e6, #d4e7f9); clip-path: inset(calc(50% - 60px) calc(50% - 60px) round 27px); animation: veil-open 0.65s 0.25s var(--ease) forwards; }
-#veil .tile::after { content: ''; position: absolute; inset: 0; background: #fff; opacity: 0; animation: veil-whiten 0.65s 0.25s ease-in forwards; }
+#veil { position: fixed; inset: 0; z-index: 1000; background: linear-gradient(#5aa0e6, #d4e7f9); pointer-events: none; transition: opacity 0.5s ease-out 0.05s; --ease: cubic-bezier(0.2, 0.8, 0.2, 1); }
+/* The whole screen starts in the icon's sky blue and turns white (opacity only, so it stays smooth on phones). */
+#veil .tile { position: absolute; inset: 0; background: #fff; opacity: 0; will-change: opacity; animation: veil-whiten 0.75s 0.3s ease-in-out forwards; }
 #veil .lift { position: absolute; left: 50%; top: 50%; width: 300px; margin: -41px 0 0 -150px; transition: transform 0.45s var(--ease), opacity 0.4s; }
-/* At first only the peaks show, centred in the tile like the icon; then the logo grows into place. */
-#veil .logo { display: block; width: 300px; height: auto; transform-origin: 79.7px 41.4px; transform: translateX(70.3px) scale(0.65); animation: veil-settle 0.7s 0.5s var(--ease) forwards; }
+/* At first only the peaks show, centred like the icon; then the logo grows into place. */
+#veil .logo { display: block; width: 300px; height: auto; will-change: transform; transform-origin: 79.7px 41.4px; transform: translateX(70.3px) scale(0.65); animation: veil-settle 0.7s 0.5s var(--ease) forwards; }
 #veil .l { opacity: 0; transform-box: fill-box; animation: veil-rise 0.42s var(--ease) forwards; }
 #veil .l:nth-child(1) { animation-delay: 0.8s; }
 #veil .l:nth-child(2) { animation-delay: 0.87s; }
 #veil .l:nth-child(3) { animation-delay: 0.94s; }
 #veil .l:nth-child(4) { animation-delay: 1.01s; }
 #veil .l:nth-child(5) { animation-delay: 1.08s; }
-@keyframes veil-open { to { clip-path: inset(0 round 0); } }
 @keyframes veil-whiten { to { opacity: 1; } }
 @keyframes veil-settle { to { transform: none; } }
 @keyframes veil-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
@@ -633,11 +634,13 @@ dialog .choice { min-height: 50px; margin-bottom: 8px; padding: 8px 14px; border
 #veil.gone .lift { transform: translateY(-40px) scale(0.92); opacity: 0; }
 @media (prefers-reduced-motion: reduce) {
   #veil .tile, #veil .logo, #veil .l { animation: none; }
-  #veil .tile { clip-path: none; background: #fff; }
+  #veil .tile { opacity: 1; }
   #veil .logo { transform: none; }
   #veil .l { opacity: 1; }
   #veil, #veil .lift { transition-duration: 0.2s; }
 }
 /* If the app fails to start, the cover still goes, so any message shows. */
 #veil { animation: veil-safety 0.6s 9s forwards; }
+/* …but not while the first-time set-up is in front: the logo waits behind it for the map. */
+body:has(#setup[open]) #veil { animation-play-state: paused; }
 @keyframes veil-safety { to { opacity: 0; visibility: hidden; } }

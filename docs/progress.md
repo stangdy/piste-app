@@ -215,3 +215,4 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - New icon: the logo's "MA" as snowy peaks with a red run, on sky blue (`app/public/icon.svg`; PNGs from `npm run icons`).
 - Opening: the icon's tile opens out to white as the peaks slide into place and PISTE rises in (CSS in `#veil`). The logo holds until the map is ready and in place (at least 1.6 s, at most 6 s, as before), then lifts away. No skipping. Reduced-motion phones get a plain fade.
 - Brand masters in `brand/`: SVG icon and logo (lettering outlined from Avenir Next Heavy), full-size PNGs, the opening as a 60 fps video at iPhone resolution, colours, and the scripts that make them.
+- The opening now plays before the first-time set-up too: set-up fades in over the logo, and after Done the logo waits for the map. The screen starts fully in the icon's blue and fades to white (opacity only, smoother on iPhone than the earlier opening-out tile).
