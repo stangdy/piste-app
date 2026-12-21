@@ -357,11 +357,11 @@ test.describe('routes', () => {
     await expect(page.getByRole('button', { name: 'Re-centre' })).toBeHidden()
 
     const speed = page.getByRole('slider', { name: 'Speed' })
-    await expect(page.locator('#demo-pace')).toHaveText('1×')
+    await expect(speed).toHaveAttribute('aria-valuetext', 'Normal')
     await speed.fill('-2')
-    await expect(page.locator('#demo-pace')).toHaveText('0.25×')
-    await speed.fill('2')
-    await expect(page.locator('#demo-pace')).toHaveText('4×')
+    await expect(speed).toHaveAttribute('aria-valuetext', 'Slow')
+    await speed.fill('4.5')
+    await expect(speed).toHaveAttribute('aria-valuetext', 'Very fast')
     await expect(page.locator('#banner')).toContainText('You’ve arrived at Les Brevettes', { timeout: 90_000 })
     // The pretend position goes, and the real one is back.
     await page.getByRole('button', { name: 'Done' }).click()

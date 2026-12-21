@@ -261,10 +261,10 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
   /** Each step of the slider multiplies, so that slow and fast are equally easy to set. */
   const pace = () => 2 ** Number(slider.value)
   const showPace = () => {
-    const text = `${Number(pace().toFixed(pace() < 1 ? 2 : 1))}×`
-    byId('demo-pace').textContent = text
+    // Words, not numbers: nobody knows how fast "1×" is.
+    const text = pace() < 0.7 ? 'Slow' : pace() <= 1.5 ? 'Normal' : pace() < 8 ? 'Fast' : 'Very fast'
     slider.style.setProperty('--at', String((Number(slider.value) - Number(slider.min)) / (Number(slider.max) - Number(slider.min))))
-    slider.setAttribute('aria-valuetext', `${text} speed`)
+    slider.setAttribute('aria-valuetext', text)
   }
   slider.addEventListener('input', showPace)
   showPace()
