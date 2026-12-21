@@ -216,3 +216,10 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - Opening: the icon's tile opens out to white as the peaks slide into place and PISTE rises in (CSS in `#veil`). The logo holds until the map is ready and in place (at least 1.6 s, at most 6 s, as before), then lifts away. No skipping. Reduced-motion phones get a plain fade.
 - Brand masters in `brand/`: SVG icon and logo (lettering outlined from Avenir Next Heavy), full-size PNGs, the opening as a 60 fps video at iPhone resolution, colours, and the scripts that make them.
 - The opening now plays before the first-time set-up too: set-up fades in over the logo, and after Done the logo waits for the map. The screen starts fully in the icon's blue and fades to white (opacity only, smoother on iPhone than the earlier opening-out tile).
+
+## Tignes – Val d'Isère, in progress (21 Dec 2026, branch `tignes`)
+
+- OSM maps Tignes and Val d'Isère as one ski area (way 45421423), so the resort is the whole linked area. `resorts/tignes/resort.json` and `source.json` are in; the pack does not build yet.
+- Funiculars (`railway=funicular`, e.g. Perce-Neige, Funival) are now fetched and treated as lifts of type `train`, drawn with nothing above ground.
+- 85 lifts; 49 form the main network. About a dozen gaps in the map data cut off the rest: Pissaillas (27 m, 20 m), Grande Motte top (15 m), Perce-Neige pieces (79–314 m), Signal (66 m), Poum (28 m), Lanche (48 m), Savonnette (237 m), Termignon (≈245 m), Rosolin (79 m, 447 m), plus beginner lifts (Club Med, PiouPiou, Village, Snowtubing).
+- Emergency: only 112 so far; the resort's own rescue number was not found in a source it publishes.

@@ -316,6 +316,7 @@ export default {
   "drag lift": "téléski",
   "east": "est",
   "gentle": "douce",
+  "funicular": "funiculaire",
   "gondola": "télécabine",
   "green": "verte",
   "green run": "piste verte",

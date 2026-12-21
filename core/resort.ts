@@ -104,7 +104,8 @@ export interface Place {
 
 /** What a lift looks like, to draw it. */
 export interface LiftStyle {
-  type: 'chair' | 'cabin' | 'drag' | 'carpet'
+  /** A train is a funicular: it runs on rails, mostly in a tunnel. */
+  type: 'chair' | 'cabin' | 'drag' | 'carpet' | 'train'
   /** Chairs with a windshield that closes over them. */
   bubble: boolean
   /** Metres between one chair or cabin and the next. */

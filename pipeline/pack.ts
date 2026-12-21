@@ -9,6 +9,9 @@ const LIFT_TYPES = new Map<string, LiftStyle['type']>([
   ['cable_car', 'cabin'], ['gondola', 'cabin'], ['mixed_lift', 'chair'], ['chair_lift', 'chair'],
   ['drag_lift', 'drag'], ['t-bar', 'drag'], ['j-bar', 'drag'], ['platter', 'drag'], ['rope_tow', 'drag'], ['magic_carpet', 'carpet'],
 ])
+/** Funiculars are railways, not aerialways, on the map; a lift all the same, mostly in a tunnel. */
+const liftType = (tags: Record<string, string>): LiftStyle['type'] | undefined =>
+  tags['railway'] === 'funicular' ? 'train' : LIFT_TYPES.get(tags['aerialway'] ?? '')
 /** Metres between chairs where the map doesn't say how many people the lift carries, and the limits of belief. */
 const USUALLY_APART = 40
 const [CLOSEST, FURTHEST] = [8, 400]
@@ -45,7 +48,7 @@ export function buildPack(config: ResortConfig, source: Source, terrain: Box, of
     if (e.type !== 'way' || !e.geometry || !e.nodes) continue
     if (!belongs.has(e.id)) continue
 
-    const isLift = LIFT_TYPES.has(tags['aerialway'] ?? '')
+    const isLift = liftType(tags) !== undefined
     const pisteType = tags['piste:type']
     if (!isLift && pisteType !== 'downhill' && pisteType !== 'connection') continue
 
@@ -138,7 +141,7 @@ export function buildPack(config: ResortConfig, source: Source, terrain: Box, of
  * lies outside still counts if it continues a run of the same name from inside.
  */
 function resortLines(elements: OsmElement[], boundary: LatLon[]): Set<number> {
-  const ways = elements.filter((e) => e.type === 'way' && e.geometry && e.nodes && (e.tags?.['piste:type'] || e.tags?.['aerialway']))
+  const ways = elements.filter((e) => e.type === 'way' && e.geometry && e.nodes && (e.tags?.['piste:type'] || e.tags?.['aerialway'] || e.tags?.['railway'] === 'funicular'))
   const inside = ways.filter((e) => insidePolygon(e.geometry![e.geometry!.length >> 1]!, boundary))
   const belongs = new Set(inside.map((e) => e.id))
   const queue = [...inside]
@@ -162,7 +165,7 @@ function liftStyles(elements: OsmElement[], graph: ResortPack['graph']): Record<
       const [people, seats] = [Number(tags['aerialway:capacity']), Number(tags['aerialway:occupancy'])]
       const apart = people > 0 && seats > 0 ? ((edge.length / edge.time) * 3600 * seats) / people : USUALLY_APART
       return [edge.name!, {
-        type: LIFT_TYPES.get(tags['aerialway'] ?? '') ?? 'chair',
+        type: liftType(tags) ?? 'chair',
         bubble: tags['aerialway:bubble'] === 'yes',
         apart: Math.round(Math.max(CLOSEST, Math.min(FURTHEST, apart))),
       }]

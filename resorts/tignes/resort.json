@@ -1,0 +1,43 @@
+{
+  "id": "tignes",
+  "name": "Tignes – Val d’Isère",
+  "bbox": [
+    45.4,
+    6.85,
+    45.515,
+    7.08
+  ],
+  "boundaryWay": 45421423,
+  "elevation": "ign",
+  "joinDistance": 40,
+  "lifts": {},
+  "toiletsAtLifts": [],
+  "timeZone": "Europe/Paris",
+  "emergency": [
+    {
+      "name": "112, emergency services",
+      "phone": "112",
+      "shown": "Anywhere in Europe"
+    }
+  ],
+  "liftHours": null,
+  "liftFeed": null,
+  "webcams": [],
+  "baseMaps": [
+    {
+      "id": "satellite",
+      "name": "Satellite",
+      "tiles": "https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}",
+      "maxZoom": 19,
+      "attribution": "Imagery © IGN"
+    },
+    {
+      "id": "topo",
+      "name": "Topo",
+      "tiles": "https://data.geopf.fr/tms/1.0.0/PLAN.IGN/{z}/{x}/{y}.pbf",
+      "style": "plan-ign",
+      "maxZoom": 15,
+      "attribution": "Plan IGN © IGN"
+    }
+  ]
+}
