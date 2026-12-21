@@ -123,8 +123,12 @@ export function createPisteMap(container: HTMLElement, pack: ResortPack, up: num
       {
         id: 'peak-names', type: 'symbol', source: 'places', minzoom: 13.5,
         filter: ['in', ['get', 'kind'], ['literal', ['col', 'peak']]],
-        layout: { 'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': 13, 'text-anchor': 'top', 'text-offset': [0, 0.7] },
-        paint: { 'text-color': '#37445a', 'text-halo-color': '#fff', 'text-halo-width': 2 },
+        // Named like an old paper map: spaced capitals, set apart from the runs' and lifts' names.
+        layout: {
+          'text-field': ['upcase', ['get', 'name']], 'text-font': FONT, 'text-size': 13, 'text-letter-spacing': 0.22,
+          'text-anchor': 'top', 'text-offset': [0, 0.8], 'text-max-width': 12,
+        },
+        paint: { 'text-color': '#28344a', 'text-halo-color': 'rgba(255,255,255,0.9)', 'text-halo-width': 2, 'text-halo-blur': 0.5 },
       },
       {
         id: 'run-names', type: 'symbol', source: 'runs', minzoom: 13,

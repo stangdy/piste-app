@@ -74,7 +74,11 @@ export function buildPack(config: ResortConfig, source: Source, terrain: Box, of
   const places = source.elements.flatMap((e): Place[] => {
     const kind = placeKind(e)
     const at = positionOf(e)
-    if (!kind || !at || !insidePolygon(at, boundary)) return []
+    if (!kind || !at) return []
+    // Summits and passes name the mountains around the ski area too, as far as the map goes.
+    const [south, west, north, east] = terrain
+    const named = kind === 'peak' || kind === 'col'
+    if (named ? !(at.lat >= south && at.lat <= north && at.lon >= west && at.lon <= east) : !insidePolygon(at, boundary)) return []
     return [{ kind, name: e.tags!['name'] ?? UNNAMED_TOILETS, at: withHeight(at) }]
   })
 
