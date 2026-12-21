@@ -1,4 +1,5 @@
 import { clockOf, hoursOn, liftNow, type LiftNow, type LiveState } from '../core/lift-hours.ts'
+import { clockIn, dateIn, minuteOfDay } from '../core/clock.ts'
 import type { LiftFeed, ResortPack } from '../core/resort.ts'
 import type { Platform } from './platform/types.ts'
 import { stopLifts } from './views/scenery.ts'
@@ -15,7 +16,6 @@ const READERS: Record<LiftFeed['format'], (body: unknown) => Record<string, Live
   example: (body) => (body as { lifts: Record<string, LiveState> }).lifts,
 }
 
-const today = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 
 /** Which lifts are running: from their hours, and from the resort's live word once it allows that. */
 export function setUpLiftsOpen(platform: Platform, pack: ResortPack, onChange: () => void) {
@@ -26,10 +26,11 @@ export function setUpLiftsOpen(platform: Platform, pack: ResortPack, onChange: (
   let states = new Map<string, LiftNow>()
 
   const check = () => {
-    const now = new Date()
-    const minute = now.getHours() * 60 + now.getMinutes()
-    const fresh = live && now.getTime() - live.time < STALE ? live.states : {}
-    states = new Map(lifts.map((name) => [name, liftNow(hoursOn(pack.liftHours, name, today(now)), minute, fresh[name] ?? null)]))
+    // Lift hours are the resort's, whatever the phone's own clock says.
+    const now = Date.now()
+    const minute = minuteOfDay(pack.timeZone, now)
+    const fresh = live && now - live.time < STALE ? live.states : {}
+    states = new Map(lifts.map((name) => [name, liftNow(hoursOn(pack.liftHours, name, dateIn(pack.timeZone, now)), minute, fresh[name] ?? null)]))
     // Chairs hang still on a lift that isn't running. A lift nobody knows about keeps moving.
     stopLifts(lifts.filter((name) => ['closed', 'hold'].includes(states.get(name)!.state)))
     // Not on the first look, while the app is still being set up.
@@ -61,7 +62,7 @@ export function setUpLiftsOpen(platform: Platform, pack: ResortPack, onChange: (
     describe(name: string): string | null {
       const now = states.get(name)
       if (!now || now.state === 'unknown') return null
-      const word = now.live && live ? ` (resort, ${new Date(live.time).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })})` : ''
+      const word = now.live && live ? ` (resort, ${clockIn(pack.timeZone, live.time)})` : ''
       if (now.state === 'hold') return `Stopped for now${word}.`
       if (now.state === 'open') return now.closes ? `Open until ${clockOf(now.closes)}${word}.` : `Open${word}.`
       return now.opens !== null ? `Closed now. Opens at ${clockOf(now.opens)}${word}.` : `Closed for today${word}.`
