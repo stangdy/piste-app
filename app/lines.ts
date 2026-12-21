@@ -1,9 +1,9 @@
-import { nearestOnPath } from '../core/geo.ts'
+import { distance, nearestOnPath } from '../core/geo.ts'
 import type { LatLon } from '../core/types.ts'
 import type { Edge } from '../core/graph.ts'
 import type { Spot } from '../core/locate.ts'
 import { lineAt, lineDetails, liftAfter, liftTo, progress, runsFrom, slopeAt, type LineDetails } from '../core/line-details.ts'
-import type { Destination } from '../core/places.ts'
+import { destinations, type Destination } from '../core/places.ts'
 import type { LiftStyle, ResortPack } from '../core/resort.ts'
 import { summariseRun } from '../core/run-summary.ts'
 import { byId, freeSpace } from './dom.ts'
@@ -24,8 +24,8 @@ const FLAT = 0.1
 const HEIGHT = 76
 /** Room in the chart for the line's own thickness. */
 const EDGE = 6
-/** The chart never makes less than this look like a mountain. Metres. */
-const LEAST_RISE = 60
+/** How much taller than life every chart draws heights: a run averaging about 25% fills it. */
+const SAME_SCALE = 0.8
 const COMPASS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west']
 
 const LIFT_NAMES: Record<LiftStyle['type'], string> = { chair: 'chairlift', cabin: 'gondola', drag: 'drag lift', carpet: 'moving carpet' }
@@ -139,9 +139,12 @@ export function setUpLines({ pack, views, here, route, sun, liftsOpen, follow }:
     const width = Math.max(200, chart.clientWidth)
     const heights = samples.map((each) => each.ele)
     const [low, high] = [Math.min(...heights), Math.max(...heights)]
-    const spare = Math.max(0, LEAST_RISE - (high - low)) / 2
-    const x = (along: number) => EDGE + (along / length) * (width - 2 * EDGE)
-    const y = (ele: number) => tall - EDGE - ((ele - low + spare) / (high - low + 2 * spare)) * (tall - 2 * EDGE)
+    // The same scale for every run, so that a steep one looks steep and a gentle one looks gentle.
+    // Only the steepest are squeezed to fit.
+    const across = (width - 2 * EDGE) / length
+    const up = Math.min(across * SAME_SCALE, (tall - 2 * EDGE) / Math.max(1, high - low))
+    const x = (along: number) => EDGE + along * across
+    const y = (ele: number) => tall - EDGE - (ele - low) * up
     const line = (from: number, to: number) =>
       samples.filter(({ along }) => along >= from && along <= to).map(({ along, ele }, i) => `${i ? 'L' : 'M'}${x(along).toFixed(1)} ${y(ele).toFixed(1)}`).join('')
     const colour = lift ? LIFT_COLOUR : edge.difficulty ? COLOURS[edge.difficulty] : UNGRADED
@@ -216,8 +219,27 @@ export function setUpLines({ pack, views, here, route, sun, liftsOpen, follow }:
     if (next !== 'preview') views.showRoute()
   })
 
+  const goingTo = destinations(pack)
+  /** A restaurant or toilets the finger landed on, if their dots are showing. */
+  const placeAt = (at: LatLon, reach: number) => {
+    // Only the app's own map draws them.
+    if (views.main.container.id !== 'piste-map' || !(byId('places-switch') as HTMLInputElement).checked) return null
+    const near = pack.places
+      .filter(({ kind }) => kind === 'restaurant' || kind === 'toilets')
+      .map((place) => ({ place, metres: distance(place.at, at) }))
+      .filter(({ metres }) => metres <= reach * 1.2)
+      .sort((a, b) => a.metres - b.metres)[0]
+    return near ? (goingTo.find(({ kind, name }) => kind === near.place.kind && name === near.place.name) ?? null) : null
+  }
+
   views.onTap(({ at, reach }) => {
     if (mode() !== 'browse' && mode() !== 'line') return
+    // A tap on a restaurant or toilets offers the way there, as choosing it from the list would.
+    const place = placeAt(at, reach)
+    if (place) {
+      if (open) close()
+      if (!route.preview(place, route.estimate(place).harder)) return
+    }
     const edge = lineAt(graph, at, reach)
     if (edge) show(edge)
     else if (mode() === 'line') close()

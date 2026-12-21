@@ -76,3 +76,9 @@ it('has rescue numbers that can be dialled from any phone', () => {
     if (phone !== '112') expect(shown.replaceAll(' ', '')).toBe(phone)
   }
 })
+
+it('lists each place once, even where it is mapped twice', () => {
+  const seen = pack.places.map(({ kind, name }) => `${kind}:${name}`)
+  expect(seen.filter((key, i) => seen.indexOf(key) !== i)).toEqual([])
+  expect(pack.places.filter(({ name }) => name === 'Les Marquises')).toHaveLength(1)
+})
