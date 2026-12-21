@@ -5,6 +5,7 @@ import { byId } from './dom.ts'
 import { resortTiles, setUpDownload } from './download.ts'
 import { setUpChooser } from './chooser.ts'
 import { setUpDetail } from './detail.ts'
+import { setUpFriends } from './friends.ts'
 import { setUpGlove } from './glove.ts'
 import { setUpHeading } from './heading.ts'
 import { setUpHere } from './here.ts'
@@ -81,6 +82,7 @@ const position = setUpPosition(
   route.onFollow,
 )
 setUpSos(platform, pack, position.real)
+const friends = await setUpFriends({ platform, pack, views, real: position.real, show: pins.show, say })
 
 void setUpDownload(platform, resortTiles(pack, surroundings(pack), heights))
 
@@ -112,11 +114,14 @@ pisteMap.onFrame((took) => {
   if (views.main === pisteMap && detail.timed(took)) say('3D detail is now off, to keep the map quick. You can change it in the menu.')
 })
 
-/** A pin sent by a friend. Taken out of the address, so that reopening the app doesn't show it again. */
+/** A pin or a group sent by a friend. Taken out of the address, so that reopening the app doesn't show it again. */
 function openLink() {
-  if (!location.hash.includes('pin=')) return
-  const trouble = pins.open(location.hash)
-  if (trouble) say(trouble)
+  if (location.hash.includes('friends=')) friends.openLink(location.hash)
+  else if (!location.hash.includes('pin=')) return
+  else {
+    const trouble = pins.open(location.hash)
+    if (trouble) say(trouble)
+  }
   history.replaceState(null, '', location.pathname + location.search)
 }
 addEventListener('hashchange', openLink)

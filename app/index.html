@@ -216,6 +216,37 @@
       <p id="webcam-note" class="status"></p>
     </dialog>
 
+    <dialog id="friends" aria-labelledby="friends-title">
+      <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><h1 id="friends-title">Friends</h1></form>
+      <div id="friends-out">
+        <p class="status">See each other on the map. Where you are is sent only while this app is open, and wiped after a day. No account needed.</p>
+        <input id="friends-name" type="text" maxlength="30" autocomplete="nickname" aria-label="Your name" placeholder="Your name" />
+        <div class="setting" role="radiogroup" aria-labelledby="friends-last-title">
+          <p id="friends-last-title">A new group lasts</p>
+          <div class="segments">
+            <label><input type="radio" name="friends-last" value="1" />1 day</label>
+            <label><input type="radio" name="friends-last" value="7" checked />1 week</label>
+            <label><input type="radio" name="friends-last" value="14" />2 weeks</label>
+            <label><input type="radio" name="friends-last" value="none" />No end</label>
+          </div>
+        </div>
+        <button id="friends-start" type="button">Start a group</button>
+        <div class="join">
+          <input id="friends-code" type="text" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Group code" placeholder="Group code" />
+          <button id="friends-join" class="plain" type="button">Join</button>
+        </div>
+      </div>
+      <div id="friends-in" hidden>
+        <p class="code-line">Group <b id="friends-group"></b></p>
+        <p id="friends-ends" class="status"></p>
+        <button id="friends-invite" type="button">Invite friends</button>
+        <label class="toggle">Share where I am<input id="friends-sharing" class="switch" type="checkbox" role="switch" /></label>
+        <ul id="friends-list"></ul>
+        <button id="friends-leave" class="plain" type="button">Leave group</button>
+      </div>
+      <p id="friends-note" class="status"></p>
+    </dialog>
+
     <dialog id="sos" aria-labelledby="sos-title">
       <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><h1 id="sos-title">Get help</h1></form>
       <div id="sos-calls"></div>
@@ -230,6 +261,7 @@
     <dialog id="about">
       <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><h1>Piste Map</h1></form>
       <button id="open-sos" type="button">SOS: get help</button>
+      <button id="open-friends" class="plain" type="button">Friends</button>
       <button id="open-webcams" class="plain" type="button" hidden>Webcams</button>
       <div class="group">
         <label class="toggle">Glove mode<input class="glove switch" type="checkbox" role="switch" /></label>

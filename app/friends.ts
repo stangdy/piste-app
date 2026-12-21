@@ -1,0 +1,228 @@
+import { ago, friendsHash, newCode, readCode, showCode, type Friend } from '../core/friends.ts'
+import { distance, insideBox } from '../core/geo.ts'
+import { tidyName } from '../core/pin-link.ts'
+import type { ResortPack } from '../core/resort.ts'
+import type { Fix, LatLon } from '../core/types.ts'
+import { byId } from './dom.ts'
+import type { Platform } from './platform/types.ts'
+import { load } from './saved.ts'
+import type { Switcher } from './views/switcher.ts'
+import { metres } from './words.ts'
+
+/** How often to send and fetch while the app is open. Milliseconds. */
+const EVERY = 30_000
+/** Older than this, a friend is drawn faded. Milliseconds. */
+const OLD = 10 * 60_000
+
+interface Membership {
+  code: string
+  name: string
+  /** Only this phone knows it, so only this phone can move or remove its place. */
+  secret: string
+  id: string
+  sharing: boolean
+  /** When the group ends, null for never, or undefined until the relay has said. */
+  until?: number | null
+}
+const isMembership = (value: unknown): value is Membership | null =>
+  value === null ||
+  (typeof value === 'object' && ['code', 'name', 'secret', 'id'].every((key) => typeof (value as Record<string, unknown>)[key] === 'string'))
+
+const DAY = 24 * 60 * 60 * 1000
+/** A day and time in words, such as “Sun 28 Dec at 14:30”. */
+const when = (time: number) => {
+  const date = new Date(time)
+  return `${date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} at ${date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`
+}
+
+const hex = (bytes: number) => Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (byte) => byte.toString(16).padStart(2, '0')).join('')
+const random = () => crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32
+
+interface Surroundings {
+  platform: Platform
+  pack: ResortPack
+  views: Switcher
+  /** Where they really are, whatever a preview shows. */
+  real: () => Fix | null
+  /** Shows a friend's place, with the way there. */
+  show: (friend: { name: string; at: LatLon }) => void
+  say: (text: string) => void
+}
+
+/**
+ * Friends: a group shares where each of them is, through a small relay that keeps
+ * no accounts and wipes everything after a day. Only while the app is open.
+ */
+export async function setUpFriends({ platform, pack, views, real, show, say }: Surroundings) {
+  const saved = await load<Membership | null>(platform, 'friends', null, isMembership)
+  const dialog = byId('friends') as HTMLDialogElement
+  const nameBox = byId('friends-name') as HTMLInputElement
+  const codeBox = byId('friends-code') as HTMLInputElement
+  const sharing = byId('friends-sharing') as HTMLInputElement
+  const note = byId('friends-note')
+  let online = false
+  let friends: Friend[] = []
+  /** The relay's clock less this phone's. */
+  let skew = 0
+  let trouble = ''
+
+  const address = (code: string) => `${import.meta.env.BASE_URL}api/friends/${code}`
+  const send = async (method: 'GET' | 'POST' | 'DELETE', body?: unknown) => {
+    const me = saved.get()
+    if (!me) return
+    try {
+      const response = await fetch(address(me.code), { method, body: body === undefined ? undefined : JSON.stringify(body), headers: body !== undefined ? { 'content-type': 'application/json' } : {}, cache: 'no-store' })
+      if (response.status === 409) return void (trouble = 'That group is full.')
+      if (response.status === 410) {
+        friends = []
+        await saved.set(null)
+        return void (trouble = `Group ${showCode(me.code)} has ended.`)
+      }
+      if (!response.ok) return void (trouble = 'Couldn’t reach your friends just now.')
+      const answer = (await response.json()) as { now: number; until?: number | null; friends: Friend[] }
+      skew = answer.now - Date.now()
+      if (answer.until !== undefined && saved.get() === me && me.until !== answer.until) await saved.set({ ...me, until: answer.until })
+      friends = answer.friends.filter(({ id }) => id !== me.id)
+      trouble = ''
+    } catch {
+      trouble = 'Couldn’t reach your friends just now.'
+    }
+  }
+
+  const draw = () => {
+    const me = saved.get()
+    const now = Date.now() + skew
+    views.showFriends(me ? friends.filter(({ at }) => insideBox(at, pack.bbox)).map(({ id, name, at, time }) => ({ id, name, at, old: now - time > OLD })) : [])
+    byId('friends-out').hidden = me !== null
+    byId('friends-in').hidden = me === null
+    if (!me) return void (note.textContent = trouble)
+    byId('friends-ends').textContent =
+      me.until === null ? 'No end date. Leave the group when you’re done.' : me.until === undefined ? '' : `Ends ${when(me.until - skew)}. Everything in it is then wiped.`
+    byId('friends-group').textContent = showCode(me.code)
+    sharing.checked = me.sharing
+    const fix = real()
+    byId('friends-list').replaceChildren(
+      ...friends.map((friend) => {
+        const item = document.createElement('li')
+        const button = document.createElement('button')
+        button.type = 'button'
+        const dot = document.createElement('i')
+        dot.textContent = [...friend.name][0]!.toUpperCase()
+        const words = document.createElement('span')
+        const name = document.createElement('b')
+        name.textContent = friend.name
+        const detail = document.createElement('small')
+        const far = fix ? ` · ${metres(distance(fix, friend.at))} away` : ''
+        detail.textContent = `${ago(now - friend.time)}${insideBox(friend.at, pack.bbox) ? far : ' · not at the resort'}`
+        words.append(name, detail)
+        button.append(dot, words)
+        button.addEventListener('click', () => go(friend))
+        item.append(button)
+        return item
+      }),
+    )
+    note.textContent = !online
+      ? 'You’re offline: showing where friends were.'
+      : trouble || (friends.length === 0 ? 'No one else yet. Invite friends with the button above.' : me.sharing ? 'They see you while this app is open.' : 'You’re hidden. They can’t see you.')
+  }
+
+  /** Sends where they are, if they share it, and fetches everyone else. */
+  let busy = false
+  const update = async () => {
+    const me = saved.get()
+    if (!me || !online || busy || document.visibilityState !== 'visible') return draw()
+    busy = true
+    const fix = real()
+    await (me.sharing && fix ? send('POST', { secret: me.secret, id: me.id, name: me.name, at: { lat: fix.lat, lon: fix.lon } }) : send('GET'))
+    busy = false
+    draw()
+  }
+  setInterval(() => void update(), EVERY)
+  document.addEventListener('visibilitychange', () => void update())
+  platform.connectivity.watch((now) => {
+    online = now
+    void update()
+  })
+
+  const go = (friend: Friend) => {
+    if (!insideBox(friend.at, pack.bbox)) return say(`${friend.name} isn’t at the resort.`)
+    dialog.close()
+    show({ name: friend.name, at: friend.at })
+  }
+  // Their dots on the map are buttons too.
+  document.addEventListener('click', (event) => {
+    const id = (event.target as Element | null)?.closest<HTMLElement>('.friend')?.dataset['friend']
+    const friend = friends.find((each) => each.id === id)
+    if (friend) go(friend)
+  })
+
+  const enter = async (code: string, until?: number | null) => {
+    const name = tidyName(nameBox.value)
+    if (!name) {
+      note.textContent = 'Add your name first, so friends know who you are.'
+      return nameBox.focus()
+    }
+    friends = []
+    trouble = ''
+    await saved.set({ code, name, secret: hex(16), id: hex(6), sharing: true, until })
+    // Starting it says how long it lasts, even before this phone knows where it is.
+    if (until !== undefined && online) await send('POST', { start: true, until })
+    draw()
+    await update()
+  }
+  byId('friends-start').addEventListener('click', () => {
+    const last = (document.querySelector('input[name="friends-last"]:checked') as HTMLInputElement | null)?.value ?? '7'
+    void enter(newCode(random), last === 'none' ? null : Date.now() + Number(last) * DAY)
+  })
+  byId('friends-join').addEventListener('click', () => {
+    const code = readCode(codeBox.value)
+    if (!code) return void (note.textContent = 'That code isn’t right. It has eight letters and numbers.')
+    void enter(code)
+  })
+  sharing.addEventListener('change', async () => {
+    const me = saved.get()
+    if (!me) return
+    await saved.set({ ...me, sharing: sharing.checked })
+    // Hiding takes them off everyone's map at once, rather than leaving them where they were.
+    if (!sharing.checked && online) await send('DELETE', { secret: me.secret })
+    await update()
+  })
+  byId('friends-invite').addEventListener('click', async () => {
+    const me = saved.get()
+    if (!me) return
+    const link = new URL(location.pathname + friendsHash(me.code), location.origin).href
+    const shared = await platform.share.url('Join my group on Piste Map', link)
+    if (shared.ok) return
+    note.textContent = (await platform.share.copy(link)).ok ? 'Link copied. Paste it into a message.' : `Send them the code ${showCode(me.code)}.`
+  })
+  byId('friends-leave').addEventListener('click', async () => {
+    const me = saved.get()
+    if (!me) return
+    if (online) await send('DELETE', { secret: me.secret })
+    friends = []
+    trouble = ''
+    await saved.set(null)
+    draw()
+  })
+
+  const open = () => {
+    ;(byId('about') as HTMLDialogElement).close()
+    nameBox.value ||= saved.get()?.name ?? ''
+    draw()
+    dialog.showModal()
+    void update()
+  }
+  byId('open-friends').addEventListener('click', open)
+  draw()
+
+  return {
+    /** Opens the panel from a link with a group code in it, ready to join. */
+    openLink(text: string) {
+      const code = readCode(text)
+      if (!code) return say('That group link isn’t right.')
+      if (saved.get()?.code !== code) codeBox.value = showCode(code)
+      open()
+      if (saved.get() && saved.get()!.code !== code) note.textContent = `To join ${showCode(code)}, leave this group first.`
+    },
+  }
+}

@@ -10,7 +10,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "typecheck": "tsc -p core && tsc -p app && tsc -p tsconfig.json",
+    "typecheck": "tsc -p core && tsc -p app && tsc -p server && tsc -p tsconfig.json",
     "test": "vitest run",
     "test:e2e": "BASE_PATH=/piste-app/ vite build --outDir ../dist-e2e && playwright test",
     "check": "npm run typecheck && npm test && npm run build && npm run test:e2e",
