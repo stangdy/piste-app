@@ -1,11 +1,13 @@
 import type { Difficulty } from '../core/graph.ts'
+import { en, language, savedLanguage, setLanguage, t, translatePage } from './i18n.ts'
+import { languageButtons } from './languages.ts'
 import { LEVELS, levelButtons, savedHardest } from './difficulty.ts'
 import { byId } from './dom.ts'
 import { resortTiles, savedMapsWanted } from './download.ts'
 import type { Platform, Result } from './platform/types.ts'
 import { catalog, loadResort } from './resorts.ts'
 import { surroundings } from './views/map-view.ts'
-import { COLOUR_NAMES } from './words.ts'
+import { colourName } from './words.ts'
 
 /** What they chose while setting up. */
 export interface Answers {
@@ -21,7 +23,7 @@ export interface Answers {
 interface Step {
   title: string
   note: string
-  build(answers: Answers, platform: Platform): HTMLElement | Promise<HTMLElement>
+  build(answers: Answers, platform: Platform, redraw: () => void): HTMLElement | Promise<HTMLElement>
 }
 
 const choiceCard = (title: string, words: string, chosen: boolean, picture?: string | null) => {
@@ -37,11 +39,11 @@ const choiceCard = (title: string, words: string, chosen: boolean, picture?: str
   }
   const text = document.createElement('span')
   const bold = document.createElement('b')
-  bold.textContent = title
+  bold.textContent = t(title)
   text.append(bold)
   if (words) {
     const small = document.createElement('small')
-    small.textContent = words
+    small.textContent = t(words)
     text.append(small)
   }
   card.append(text)
@@ -54,16 +56,34 @@ const pickOne = (cards: HTMLElement[], chosen: HTMLElement) => {
 }
 
 const LEVEL_WORDS: Record<Difficulty, string> = {
-  novice: 'Gentle runs only',
-  easy: 'Easy, wide runs',
-  intermediate: 'Most of the mountain',
-  advanced: 'Everything, steep and narrow too',
+  novice: en('Gentle runs only'),
+  easy: en('Easy, wide runs'),
+  intermediate: en('Most of the mountain'),
+  advanced: en('Everything, steep and narrow too'),
 }
 
 const STEPS: Step[] = [
   {
-    title: 'Choose your resort',
-    note: 'More resorts are on the way.',
+    title: en('Language'),
+    note: en('You can change it later in the menu.'),
+    build(_, platform, redraw) {
+      const list = document.createElement('div')
+      list.className = 'setup-list'
+      // Shown in the new language straight away, so they can see it's right.
+      list.append(
+        ...languageButtons(language(), async (chosen) => {
+          setLanguage(chosen)
+          translatePage()
+          await (await savedLanguage(platform)).set(chosen)
+          redraw()
+        }),
+      )
+      return list
+    },
+  },
+  {
+    title: en('Choose your resort'),
+    note: en('More resorts are on the way.'),
     build(answers) {
       const list = document.createElement('div')
       list.className = 'setup-list'
@@ -80,20 +100,19 @@ const STEPS: Step[] = [
     },
   },
   {
-    title: 'How hard do you ski?',
-    note: 'Routes keep to runs up to this colour. You can change it any time.',
+    title: en('How hard do you ski?'),
+    note: en('Routes keep to runs up to this colour. You can change it any time.'),
     build(answers) {
       const row = document.createElement('div')
       row.className = 'setup-levels'
       const words = document.createElement('div')
       words.className = 'setup-level-words'
       const say = (level: Difficulty) => {
-        const name = COLOUR_NAMES[level]
         words.innerHTML = ''
         const bold = document.createElement('b')
-        bold.textContent = `Up to ${name}`
+        bold.textContent = t('Up to {colour}', { colour: colourName(level) })
         const small = document.createElement('small')
-        small.textContent = LEVEL_WORDS[level]
+        small.textContent = t(LEVEL_WORDS[level])
         words.append(bold, small)
       }
       row.append(
@@ -108,8 +127,8 @@ const STEPS: Step[] = [
     },
   },
   {
-    title: 'Allow location and compass',
-    note: 'So the map is ready the moment you’re on the slopes. Your position stays on your phone.',
+    title: en('Allow location and compass'),
+    note: en('So the map is ready the moment you’re on the slopes. Your position stays on your phone.'),
     build(_answers, platform) {
       const list = document.createElement('div')
       list.className = 'setup-list'
@@ -118,43 +137,43 @@ const STEPS: Step[] = [
         card.className = 'setup-card setup-ask'
         const text = document.createElement('span')
         const bold = document.createElement('b')
-        bold.textContent = name
+        bold.textContent = t(name)
         const small = document.createElement('small')
-        small.textContent = words
+        small.textContent = t(words)
         text.append(bold, small)
         const allow = document.createElement('button')
         allow.type = 'button'
         allow.className = 'allow'
-        allow.textContent = 'Allow'
-        allow.setAttribute('aria-label', `Allow ${name.toLowerCase()}`)
+        allow.textContent = t('Allow')
+        allow.setAttribute('aria-label', t(name === 'Location' ? 'Allow location' : 'Allow compass'))
         allow.addEventListener('click', async () => {
           allow.disabled = true
           allow.textContent = '…'
           const result = await ask()
           allow.classList.toggle('done', result.ok)
-          allow.textContent = result.ok ? 'Allowed' : result.reason === 'unsupported' ? 'Not on this phone' : 'Not allowed'
-          if (!result.ok && result.reason !== 'unsupported') small.textContent = 'You can turn it on later in your phone’s settings.'
+          allow.textContent = t(result.ok ? 'Allowed' : result.reason === 'unsupported' ? 'Not on this phone' : 'Not allowed')
+          if (!result.ok && result.reason !== 'unsupported') small.textContent = t('You can turn it on later in your phone’s settings.')
         })
         card.append(text, allow)
         return card
       }
       list.append(
-        row('Location', 'Shows where you are on the map.', () => platform.location.requestPermission()),
-        row('Compass', 'Turns the map the way you’re facing.', () => platform.compass.requestPermission()),
+        row(en('Location'), en('Shows where you are on the map.'), () => platform.location.requestPermission()),
+        row(en('Compass'), en('Turns the map the way you’re facing.'), () => platform.compass.requestPermission()),
       )
       return list
     },
   },
   {
-    title: 'Save maps for offline use?',
-    note: 'There’s often no signal on the mountain. Best done on Wi-Fi.',
+    title: en('Save maps for offline use?'),
+    note: en('There’s often no signal on the mountain. Best done on Wi-Fi.'),
     async build(answers) {
       const list = document.createElement('div')
       list.className = 'setup-list'
       const { pack, heights } = await loadResort(answers.resort)
       const megabytes = Math.round([...resortTiles(pack, surroundings(pack), heights).values()].reduce((sum, size) => sum + size, 0))
-      const now = choiceCard('Save them now', `About ${megabytes} MB. They save while you use the app.`, answers.saveMaps)
-      const later = choiceCard('Later', 'You can save them from the bottom panel.', !answers.saveMaps)
+      const now = choiceCard(en('Save them now'), t('About {size} MB. They save while you use the app.', { size: megabytes }), answers.saveMaps)
+      const later = choiceCard(en('Later'), en('You can save them from the bottom panel.'), !answers.saveMaps)
       now.addEventListener('click', () => {
         answers.saveMaps = true
         pickOne([now, later], now)
@@ -189,13 +208,13 @@ export async function setUp(platform: Platform, resort: string | null): Promise<
     content.className = `setup-step ${forwards ? 'forwards' : 'backwards'}`
     const heading = document.createElement('h1')
     heading.id = 'setup-title'
-    heading.textContent = title
+    heading.textContent = t(title)
     const line = document.createElement('p')
-    line.textContent = note
-    content.append(heading, line, await build(answers, platform))
+    line.textContent = t(note)
+    content.append(heading, line, await build(answers, platform, () => void show(step, true)))
     body.replaceChildren(content)
     back.hidden = step === 0
-    next.textContent = step === STEPS.length - 1 ? 'Done' : 'Next'
+    next.textContent = t(step === STEPS.length - 1 ? 'Done' : 'Next')
     ;[...dots.children].forEach((dot, i) => dot.classList.toggle('on', i <= step))
   }
 

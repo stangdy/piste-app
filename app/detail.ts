@@ -1,4 +1,5 @@
 import { createPaceCheck } from '../core/pace.ts'
+import { t } from './i18n.ts'
 import { byId } from './dom.ts'
 import type { Platform } from './platform/types.ts'
 import { load } from './saved.ts'
@@ -7,9 +8,9 @@ const CHOICES = ['auto', 'on', 'off'] as const
 type Choice = (typeof CHOICES)[number]
 
 const NOTES: Record<Choice, (rich: boolean) => string> = {
-  auto: (rich) => (rich ? 'On, as this phone is quick enough.' : 'Off, to keep the map quick on this phone.'),
-  on: () => 'Trees, chalets and moving lifts. The map opens in 3D.',
-  off: () => 'A simpler map that opens flat. Uses the least battery.',
+  auto: (rich) => t(rich ? 'On, as this phone is quick enough.' : 'Off, to keep the map quick on this phone.'),
+  on: () => t('Trees, chalets and moving lifts. The map opens in 3D.'),
+  off: () => t('A simpler map that opens flat. Uses the least battery.'),
 }
 
 export type Detail = Awaited<ReturnType<typeof setUpDetail>>

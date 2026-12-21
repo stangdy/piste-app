@@ -1,3 +1,4 @@
+import type { Phrase } from './phrase.ts'
 import { tidyName } from './pin-link.ts'
 import type { LatLon } from './types.ts'
 
@@ -96,10 +97,10 @@ export const visible = (members: Member[], now: number): Friend[] =>
     .sort((a, b) => b.time - a.time)
 
 /** How long ago, in words. Milliseconds. */
-export function ago(milliseconds: number): string {
+export function ago(milliseconds: number): Phrase {
   const minutes = Math.floor(Math.max(0, milliseconds) / 60_000)
-  if (minutes < 1) return 'just now'
-  if (minutes < 60) return `${minutes} min ago`
+  if (minutes < 1) return { text: 'just now' }
+  if (minutes < 60) return { text: '{minutes} min ago', vars: { minutes } }
   const hours = Math.floor(minutes / 60)
-  return minutes % 60 && hours < 3 ? `${hours} h ${minutes % 60} min ago` : `${hours} h ago`
+  return minutes % 60 && hours < 3 ? { text: '{hours} h {minutes} min ago', vars: { hours, minutes: minutes % 60 } } : { text: '{hours} h ago', vars: { hours } }
 }

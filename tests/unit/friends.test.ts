@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { english } from '../../core/phrase'
 import { ago, current, friendsHash, KEEP, MOST, newCode, readCode, readReport, showCode, take, visible, type Member } from '../../core/friends'
 
 const secret = (n: number) => n.toString(16).padStart(32, '0')
@@ -49,9 +50,11 @@ it('turns people away from a full group, but still lets those in it move', () =>
 })
 
 it('says how long ago', () => {
-  expect(ago(20_000)).toBe('just now')
-  expect(ago(-5000)).toBe('just now')
-  expect(ago(12 * 60_000)).toBe('12 min ago')
-  expect(ago(80 * 60_000)).toBe('1 h 20 min ago')
-  expect(ago(5 * 3600_000 + 60_000)).toBe('5 h ago')
+  const say = (milliseconds: number) => english(ago(milliseconds))
+  expect(say(20_000)).toBe('just now')
+  expect(say(-5000)).toBe('just now')
+  expect(say(12 * 60_000)).toBe('12 min ago')
+  expect(say(80 * 60_000)).toBe('1 h 20 min ago')
+  expect(say(5 * 3600_000 + 60_000)).toBe('5 h ago')
+  expect(ago(12 * 60_000)).toEqual({ text: '{minutes} min ago', vars: { minutes: 12 } })
 })

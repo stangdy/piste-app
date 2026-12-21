@@ -19,6 +19,11 @@ const SNOW: Colour = [0.97, 0.98, 1]
 const GLASS_PANE: Colour = [0.2, 0.26, 0.34]
 const FRAME: Colour = [0.93, 0.91, 0.86]
 const WOOD: Colour[] = [[0.47, 0.31, 0.2], [0.55, 0.38, 0.25], [0.4, 0.27, 0.19], [0.62, 0.47, 0.34]]
+/** The Savoie look: a stone ground floor, dark old wood under the roof, painted shutters. */
+const STONE: Colour[] = [[0.74, 0.72, 0.68], [0.66, 0.64, 0.6], [0.8, 0.77, 0.71]]
+const MORTAR: Colour = [0.86, 0.85, 0.81]
+const OLD_WOOD: Colour = [0.3, 0.2, 0.14]
+const SHUTTERS: Colour[] = [[0.36, 0.22, 0.14], [0.2, 0.36, 0.28], [0.62, 0.18, 0.16]]
 
 /** Collects triangles. */
 class Shape {
@@ -74,10 +79,13 @@ export function tree(): ArrayBuffer {
   return shape.finish()
 }
 
-/** Wooden walls under a gabled roof with snow on it. `size` is that of the whole box, in metres. */
+/**
+ * Chalets: a stone ground floor, wooden walls with shuttered windows, balconies on the gable
+ * ends, and a low, wide roof with snow on it. `size` is that of the whole box, in metres.
+ */
 export function chalets({ houses }: Scenery, size: Flat): ArrayBuffer {
   const shape = new Shape()
-  const OVERHANG = 0.9
+  const [EAVES, GABLES, EDGE] = [1.2, 1.6, 0.35]
   for (let i = 0; i < houses.x.length; i++) {
     const [cx, cy] = [(houses.x[i]! / FULL) * size[0], (houses.y[i]! / FULL) * size[1]]
     const turn = (houses.turn[i]! / FULL) * Math.PI
@@ -85,26 +93,80 @@ export function chalets({ houses }: Scenery, size: Flat): ArrayBuffer {
     const [low, high] = [houses.low[i]! / EIGHTH, houses.high[i]! / EIGHTH]
     const [u, v, height] = [houses.long[i]! / 20, houses.wide[i]! / 20, houses.height[i]! / 10]
     const at = (along: number, across: number, ground: number, above: number): Spot => [cx + along * cos - across * sin, cy + along * sin + across * cos, ground, above]
-    const rise = Math.min(height * 0.45, v * 0.56)
+    const pick = <T>(from: T[]) => from[(houses.x[i]! + houses.y[i]!) % from.length]!
+    // A gentle slope, as on the old farms, so the snow stays on as a blanket.
+    const rise = Math.min(height * 0.35, v * 0.45)
     const eave = Math.max(2, height - rise)
     const ridge = eave + rise
     const wood = WOOD[houses.x[i]! % WOOD.length]!
+    const stone = pick(STONE)
+    const base = eave > 4.5 ? Math.min(2.6, eave * 0.4) : 0
     const walls: [Flat, Flat][] = [[[-u, -v], [u, -v]], [[u, -v], [u, v]], [[u, v], [-u, v]], [[-u, v], [-u, -v]]]
     for (const [a, b] of walls) {
-      shape.square(at(...a, low, -2), at(...b, low, -2), at(...b, high, eave), at(...a, high, eave), wood)
-      windows(shape, a, b, eave, (along, across, above) => at(along, across, high, above))
+      if (base) {
+        shape.square(at(...a, low, -2), at(...b, low, -2), at(...b, high, base), at(...a, high, base), MORTAR)
+        stonework(shape, a, b, base, stone, houses.x[i]! + houses.y[i]!, (along, across, above) => at(along, across, high, above))
+      }
+      shape.square(at(...a, base ? high : low, base || -2), at(...b, base ? high : low, base || -2), at(...b, high, eave), at(...a, high, eave), wood)
+      windows(shape, a, b, eave, pick(SHUTTERS), (along, across, above) => at(along, across, high, above))
     }
-    for (const end of [-1, 1]) shape.triangle([at(end * u, end * v, high, eave), at(end * u, -end * v, high, eave), at(end * u, 0, high, ridge)], wood)
-    const [long, wide] = [u + OVERHANG, v + OVERHANG]
+    for (const end of [-1, 1]) {
+      shape.triangle([at(end * u, end * v, high, eave), at(end * u, -end * v, high, eave), at(end * u, 0, high, ridge)], OLD_WOOD)
+      // A balcony across the gable end, on the first floor.
+      const floor = base + 2.8
+      if (floor + 1.5 < eave) {
+        const [wall, front, side] = [end * u, end * (u + 1.2), v - 0.3]
+        shape.square(at(wall, -side, high, floor), at(front, -side, high, floor), at(front, side, high, floor), at(wall, side, high, floor), OLD_WOOD)
+        shape.square(at(front, -side, high, floor - 0.2), at(front, side, high, floor - 0.2), at(front, side, high, floor + 1), at(front, -side, high, floor + 1), OLD_WOOD)
+        for (const across of [-side, side]) shape.square(at(wall, across, high, floor - 0.2), at(front, across, high, floor - 0.2), at(front, across, high, floor + 1), at(wall, across, high, floor + 1), OLD_WOOD)
+      }
+    }
+    const [long, wide] = [u + GABLES, v + EAVES]
+    // How high the roof is at the edge, given how far it sticks out past the walls.
+    const edge = eave - (rise * EAVES) / v
     for (const side of [-1, 1]) {
-      shape.square(at(side * long, side * wide, high, eave), at(-side * long, side * wide, high, eave), at(-side * long, 0, high, ridge), at(side * long, 0, high, ridge), SNOW)
+      const [eaveA, eaveB, ridgeB, ridgeA]: [Spot, Spot, Spot, Spot] = [at(side * long, side * wide, high, edge), at(-side * long, side * wide, high, edge), at(-side * long, 0, high, ridge), at(side * long, 0, high, ridge)]
+      shape.square(eaveA, eaveB, ridgeB, ridgeA, SNOW)
+      // The roof's thickness, dark wood, along the eaves and up each gable.
+      const down = (spot: Spot): Spot => [spot[0], spot[1], spot[2], spot[3] - EDGE]
+      shape.square(eaveA, eaveB, down(eaveB), down(eaveA), OLD_WOOD)
+      shape.square(down(eaveA), down(eaveB), down(ridgeB), down(ridgeA), OLD_WOOD)
+      for (const [e, r] of [[eaveA, ridgeA], [eaveB, ridgeB]] as [Spot, Spot][]) shape.square(e, r, down(r), down(e), OLD_WOOD)
     }
   }
   return shape.finish()
 }
 
+/**
+ * Rough stones in courses, from the ground to the top of the stone floor, standing just proud of
+ * the mortar from a to b: each a different length and shade, the joints staggered course to course.
+ */
+function stonework(shape: Shape, a: Flat, b: Flat, top: number, stone: Colour, seed: number, at: (along: number, across: number, above: number) => Spot): void {
+  const [COURSE, JOINT] = [0.5, 0.06]
+  const long = Math.hypot(b[0] - a[0], b[1] - a[1])
+  const middle: Flat = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+  const out = Math.hypot(...middle) || 1
+  const [ox, oy] = [middle[0] / out, middle[1] / out]
+  const [dx, dy] = [(b[0] - a[0]) / long, (b[1] - a[1]) / long]
+  const spot = (along: number, up: number) => at(a[0] + dx * along + ox * 0.04, a[1] + dy * along + oy * 0.04, up)
+  // A fixed jumble, the same every time the map opens.
+  let state = seed * 2654435761 >>> 0
+  const random = () => ((state = (state * 1664525 + 1013904223) >>> 0) / 2 ** 32)
+  // From below the ground, so that on a slope the lowest course sits in it.
+  for (let bottom = -2, row = 0; bottom < top - 0.1; bottom += COURSE, row++) {
+    const height = Math.min(COURSE, top - bottom) - JOINT
+    let along = JOINT + (row % 2 ? 0.35 : 0)
+    while (along < long - 0.2) {
+      const length = Math.min(0.55 + random() * 0.6, long - JOINT - along)
+      const shade = 0.88 + random() * 0.2
+      shape.square(spot(along, bottom), spot(along + length, bottom), spot(along + length, bottom + height), spot(along, bottom + height), stone.map((v) => v * shade) as Colour)
+      along += length + JOINT
+    }
+  }
+}
+
 /** Windows in a white frame, a row to each floor, standing just proud of the wall from a to b. */
-function windows(shape: Shape, a: Flat, b: Flat, eave: number, at: (along: number, across: number, above: number) => Spot): void {
+function windows(shape: Shape, a: Flat, b: Flat, eave: number, shutter: Colour, at: (along: number, across: number, above: number) => Spot): void {
   const [FLOOR, APART, WIDE, TALL, SILL] = [2.8, 3.2, 1.1, 1.3, 1]
   const long = Math.hypot(b[0] - a[0], b[1] - a[1])
   const count = Math.floor((long - 1) / APART)
@@ -114,9 +176,9 @@ function windows(shape: Shape, a: Flat, b: Flat, eave: number, at: (along: numbe
   const out = Math.hypot(...middle) || 1
   const [ox, oy] = [middle[0] / out, middle[1] / out]
   const [dx, dy] = [(b[0] - a[0]) / long, (b[1] - a[1]) / long]
-  const pane = (along: number, bottom: number, grow: number, proud: number, colour: Colour) => {
+  const pane = (along: number, bottom: number, grow: number, proud: number, colour: Colour, wide = WIDE) => {
     const spot = (side: number, up: number) => at(a[0] + dx * (along + side) + ox * proud, a[1] + dy * (along + side) + oy * proud, up)
-    const [left, right] = [-WIDE / 2 - grow, WIDE / 2 + grow]
+    const [left, right] = [-wide / 2 - grow, wide / 2 + grow]
     const [low, top] = [bottom - grow, bottom + TALL + grow]
     shape.square(spot(left, low), spot(right, low), spot(right, top), spot(left, top), colour)
   }
@@ -125,6 +187,7 @@ function windows(shape: Shape, a: Flat, b: Flat, eave: number, at: (along: numbe
       const along = (long - (count - 1) * APART) / 2 + i * APART
       pane(along, bottom, 0.12, 0.04, FRAME)
       pane(along, bottom, 0, 0.07, GLASS_PANE)
+      for (const side of [-1, 1]) pane(along + side * (WIDE / 2 + 0.42), bottom, 0, 0.05, shutter, 0.55)
     }
   }
 }

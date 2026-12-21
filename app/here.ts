@@ -1,4 +1,5 @@
 import { distance } from '../core/geo.ts'
+import { t } from './i18n.ts'
 import { locate, wholeLine, type Spot } from '../core/locate.ts'
 import type { ResortPack } from '../core/resort.ts'
 import { mainLifts, nextLift } from '../core/route.ts'
@@ -25,12 +26,12 @@ export function setUpHere(pack: ResortPack, views: Switcher) {
     const onLift = spot && graph.edges[spot.edge]!.kind === 'lift'
     const next = spot && nextLift(graph, spot)
     if (next) {
-      if (!onLift && next.metres < AT_THE_LIFT) return `You’re at the ${next.lift.name} lift`
-      return `${onLift ? 'Next' : 'Nearest'} lift: ${next.lift.name}, ${metres(next.metres)}${onLift ? ' from the top' : ''}`
+      if (!onLift && next.metres < AT_THE_LIFT) return t('You’re at the {lift} lift', { lift: next.lift.name ?? '' })
+      return t(onLift ? 'Next lift: {lift}, {distance} from the top' : 'Nearest lift: {lift}, {distance}', { lift: next.lift.name ?? '', distance: metres(next.metres) })
     }
     const lifts = mainLifts(graph).map((lift) => ({ lift, away: distance(fix, lift.path[0]!) }))
     const nearest = lifts.reduce((a, b) => (b.away < a.away ? b : a))
-    return `Nearest lift: ${nearest.lift.name}, ${metres(nearest.away)} in a straight line`
+    return t('Nearest lift: {lift}, {distance} in a straight line', { lift: nearest.lift.name ?? '', distance: metres(nearest.away) })
   }
 
   const draw = () => {
@@ -39,7 +40,7 @@ export function setUpHere(pack: ResortPack, views: Switcher) {
     if (yielding) return
     const edge = spot && graph.edges[spot.edge]!
     if (fix) {
-      byId('here-name').replaceChildren(...(edge ? [sign(edge), describeLine(edge)] : ['Not on a run or lift']))
+      byId('here-name').replaceChildren(...(edge ? [sign(edge), describeLine(edge)] : [t('Not on a run or lift')]))
       byId('here-lift').textContent = liftText(fix)
     }
     const key = edge && `${edge.kind}:${edge.name ?? edge.line}`

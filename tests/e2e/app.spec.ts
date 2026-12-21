@@ -7,11 +7,11 @@ const ON_LIFT = { latitude: 45.57915, longitude: 6.9102, accuracy: 30 }
 const ON_RUN = { latitude: 45.578098, longitude: 6.897545, accuracy: 8 }
 const LONDON = { latitude: 51.5, longitude: -0.12, accuracy: 30 }
 
-/** The first time, the app sets up over a few screens: this resort, red runs, no questions, maps later. */
+/** The first time, the app sets up over a few screens: the phone's language, this resort, red runs, no questions, maps later. */
 async function chooseResort(page: Page) {
   const setup = page.locator('#setup')
   await expect(setup).toBeVisible({ timeout: 20_000 })
-  for (let screen = 0; screen < 3; screen++) await setup.getByRole('button', { name: 'Next' }).click()
+  for (let screen = 0; screen < 4; screen++) await setup.getByRole('button', { name: 'Next' }).click()
   await setup.getByRole('button', { name: /^Later/ }).click()
   await setup.getByRole('button', { name: 'Done' }).click()
   await expect(setup).toBeHidden()
@@ -635,6 +635,18 @@ test.describe('pins', () => {
 
     await page.reload()
     await mapReady(page)
+    // The Pin button opens their pins, and Drop a pin.
+    const pinButton = page.locator('#drop')
+    if (!(await pinButton.isVisible())) await page.getByRole('button', { name: 'Shortcuts' }).click()
+    await pinButton.click()
+    const pins = page.locator('#pins-pop')
+    await expect(pins.getByRole('button', { name: 'Drop a pin' })).toBeVisible()
+    await page.waitForTimeout(400)
+    await page.screenshot({ path: testInfo.outputPath('pins-pop.png') })
+    await pins.getByRole('button', { name: 'Lunch' }).click()
+    await expect(pins).toBeHidden()
+    await expect(card(page)).toContainText('Lunch')
+    await page.getByRole('button', { name: 'Remove pin' }).click()
     await page.getByRole('button', { name: 'Where to?' }).click()
     await page.screenshot({ path: testInfo.outputPath('saved-pins.png') })
     await page.getByRole('button', { name: 'Lunch', exact: true }).click()
@@ -804,6 +816,7 @@ test.describe('glove mode', () => {
     await page.screenshot({ path: testInfo.outputPath('gloves.png') })
 
     await page.locator('#drop').click()
+    await page.locator('#drop-pin').click()
     await big()
     await drag(page, -60, 60)
     await page.getByRole('button', { name: 'Set pin' }).click()
@@ -1522,6 +1535,11 @@ test('sets up the first time only, over a few screens, and can switch resort fro
   test.setTimeout(90_000)
   await page.goto(app.url)
   const setup = page.locator('#setup')
+  await expect(setup.getByRole('heading', { name: 'Language' })).toBeVisible()
+  await expect(setup.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true')
+  await page.waitForTimeout(400)
+  await page.screenshot({ path: testInfo.outputPath('setup-0-language.png') })
+  await setup.getByRole('button', { name: 'Next' }).click()
   await expect(setup.getByRole('heading', { name: 'Choose your resort' })).toBeVisible()
   // A back gesture may close it: it comes straight back.
   await setup.evaluate((dialog: HTMLDialogElement) => dialog.close())
@@ -1573,11 +1591,58 @@ test('sets up the first time only, over a few screens, and can switch resort fro
   await expect(page.locator('#resorts')).toBeHidden()
 })
 
+test.describe('in French and German', () => {
+  test.use({ locale: 'fr-FR' })
+
+  test('speaks the phone’s language, and can change it while setting up and from the menu', async ({ page, app }, testInfo) => {
+    test.setTimeout(90_000)
+    await page.goto(app.url)
+    const setup = page.locator('#setup')
+    await expect(setup.getByRole('heading', { name: 'Langue' })).toBeVisible()
+    await expect(setup.getByRole('button', { name: 'Français' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.locator('html')).toHaveAttribute('lang', 'fr')
+    await setup.getByRole('button', { name: 'Deutsch' }).click()
+    await expect(setup.getByRole('heading', { name: 'Sprache' })).toBeVisible()
+    await setup.getByRole('button', { name: 'Weiter' }).click()
+    await expect(setup.getByRole('heading', { name: 'Wähle dein Skigebiet' })).toBeVisible()
+    await setup.getByRole('button', { name: 'Zurück' }).click()
+    await setup.getByRole('button', { name: 'Français' }).click()
+    for (let screen = 0; screen < 2; screen++) await setup.getByRole('button', { name: 'Suivant' }).click()
+    await expect(setup.getByText('Jusqu’à rouge')).toBeVisible()
+    await page.screenshot({ path: testInfo.outputPath('fr-setup-difficulty.png') })
+    for (let screen = 0; screen < 2; screen++) await setup.getByRole('button', { name: 'Suivant' }).click()
+    await setup.getByRole('button', { name: /^Plus tard/ }).click()
+    await setup.getByRole('button', { name: 'Terminé' }).click()
+    await expect(setup).toBeHidden()
+    await expect(page.locator('#veil')).toHaveCount(0, { timeout: 10_000 })
+    await expect(page.locator('#piste-map')).toHaveAttribute('data-ready', '', { timeout: 20_000 })
+    await expect(page.getByRole('button', { name: 'Où aller ?' }).first()).toBeVisible()
+    await page.waitForTimeout(800)
+    await page.screenshot({ path: testInfo.outputPath('fr-map.png') })
+
+    // A run's card, in French.
+    await page.getByRole('button', { name: 'Où aller ?' }).first().click()
+    await page.screenshot({ path: testInfo.outputPath('fr-where-to.png') })
+    await page.keyboard.press('Escape')
+
+    await page.getByRole('button', { name: 'Menu et SOS' }).filter({ visible: true }).click()
+    await page.screenshot({ path: testInfo.outputPath('fr-menu.png') })
+    await page.getByRole('button', { name: /^Langue · Français/ }).click()
+    await page.getByRole('button', { name: 'Deutsch' }).click()
+    await expect(page.locator('html')).toHaveAttribute('lang', 'de')
+    await expect(page.locator('#veil')).toHaveCount(0, { timeout: 10_000 })
+    await expect(setup).toBeHidden()
+    await page.getByRole('button', { name: 'Menü und SOS' }).filter({ visible: true }).click()
+    await page.waitForTimeout(400)
+    await page.screenshot({ path: testInfo.outputPath('de-menu.png') })
+  })
+})
+
 test('saves the maps straight away if asked to while setting up', async ({ page, app, browserName }) => {
   test.skip(browserName !== 'chromium', 'Saving maps needs the service worker')
   await page.goto(app.url)
   const setup = page.locator('#setup')
-  for (let screen = 0; screen < 3; screen++) await setup.getByRole('button', { name: 'Next' }).click()
+  for (let screen = 0; screen < 4; screen++) await setup.getByRole('button', { name: 'Next' }).click()
   await setup.getByRole('button', { name: 'Done' }).click()
   await expect(page.locator('#download')).toHaveText(/^Saving maps/, { timeout: 20_000 })
 })
@@ -1594,6 +1659,7 @@ test('shows the hardest run in its colour, changes it from the bar, and keeps it
   await button.click()
   const pop = page.locator('#difficulty-pop')
   await expect(pop).toBeVisible()
+  await expect(pop.getByRole('button', { name: 'Black' })).toContainText('Everything')
   // Red and easier are lit; black is greyed.
   await expect(pop.getByRole('button', { name: 'Black' })).toHaveClass(/off/)
   await expect(pop.getByRole('button', { name: 'Green' })).not.toHaveClass(/off/)

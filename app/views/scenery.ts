@@ -154,6 +154,14 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
   let drawn = 0
   let touched = performance.now()
   let next: ReturnType<typeof setTimeout> | undefined
+  /**
+   * The road's own height, or the 3D ground as drawn where that is higher. The drawn ground is
+   * smoother than the road, so where a road is cut into a slope it would bury the cars.
+   */
+  const onTheGround = (x: number, y: number, stored: number) => {
+    const ground = map.queryTerrainElevation(new MercatorCoordinate(corner.x + x * metre, corner.y + y * metre).toLngLat())
+    return ground === null ? stored : Math.max(stored, ground)
+  }
   const wake = () => {
     touched = performance.now()
     map.triggerRepaint()
@@ -301,7 +309,8 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
         const out: number[][] = vehicles.map(() => [])
         for (const { loop: road, speed, drivers } of traffic) {
           for (const { start, shape } of drivers) {
-            const [x, y, z, east, south] = placeOn(road, start + driven * speed)
+            const [x, y, stored, east, south] = placeOn(road, start + driven * speed)
+            const z = lifted && scaleAt([x, y, stored], 20) > 0 ? onTheGround(x, y, stored) : stored
             out[shape]!.push(x, y, z, TYRES_UP, east, south)
             if (!seen && scaleAt([x, y, z], 20) > VISIBLE) seen = true
           }

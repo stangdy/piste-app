@@ -1,4 +1,5 @@
 import type { Box, ResortPack } from '../core/resort.ts'
+import { t } from './i18n.ts'
 import { tilesCovering, tileUrl } from '../core/tiles.ts'
 import { byId } from './dom.ts'
 import type { Heights } from './resorts.ts'
@@ -61,7 +62,7 @@ export async function setUpDownload(platform: Platform, sizes: Map<string, numbe
   let problem = ''
   const found = await offlineMaps.missing(tiles)
   if (!found.ok) {
-    status.textContent = 'Maps can’t be saved on this device'
+    status.textContent = t('Maps can’t be saved on this device')
     return
   }
   let missing = found.value
@@ -79,10 +80,10 @@ export async function setUpDownload(platform: Platform, sizes: Map<string, numbe
     const size = Math.max(1, Math.round(missing.reduce((sum, url) => sum + sizes.get(url)!, 0)))
     const done = missing.length === 0
     button.hidden = done || (!online && !running)
-    button.textContent = running ? `Saving maps ${percent}%: tap to pause` : `Save maps offline (${size} MB)`
+    button.textContent = running ? t('Saving maps {percent}%: tap to pause', { percent }) : t('Save maps offline ({size} MB)', { size })
     status.textContent = done
-      ? 'Satellite and topo maps saved'
-      : problem || (percent > 0 ? `Maps ${percent}% saved` : 'Satellite and topo maps not saved yet')
+      ? t('Satellite and topo maps saved')
+      : problem || (percent > 0 ? t('Maps {percent}% saved', { percent }) : t('Satellite and topo maps not saved yet'))
     byId('download-problem').hidden = !problem
     byId('download-problem').textContent = problem
   }
@@ -118,8 +119,8 @@ export async function setUpDownload(platform: Platform, sizes: Map<string, numbe
           if (!result.ok) {
             problem =
               result.reason === 'full'
-                ? 'Not enough space on this phone to save the maps.'
-                : 'Saving maps stopped. Check your signal, then tap to carry on.'
+                ? t('Not enough space on this phone to save the maps.')
+                : t('Saving maps stopped. Check your signal, then tap to carry on.')
             control.abort()
             return
           }

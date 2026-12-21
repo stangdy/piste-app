@@ -1,4 +1,5 @@
 import { readPin } from '../core/pin-link.ts'
+import { t } from './i18n.ts'
 import { byId } from './dom.ts'
 import type { Platform } from './platform/types.ts'
 import { catalog } from './resorts.ts'
@@ -29,7 +30,7 @@ function fill(current: string | null, onChoose: (id: string) => void) {
       words.append(title)
       if (id === current) {
         const note = document.createElement('small')
-        note.textContent = 'You’re here'
+        note.textContent = t('You’re here')
         words.append(note)
       }
       button.append(words)

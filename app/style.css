@@ -108,7 +108,7 @@ button svg { display: block; width: 24px; height: 24px; fill: none; stroke: curr
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .glass:not(.gloves), .glass:not(.gloves) :is(#sheet, dialog) { --panel: #fff; --dark: rgb(16 36 63); }
 }
-button:not(.plain, .chip, .soft, .tinted, .x, .grab, .tile, .choice, .setup-card, .levels *, #difficulty-pop *, #go, #grabber, #inset, #side *, #shortcuts *), .disc, .call { box-shadow: var(--gleam); }
+button:not(.plain, .chip, .soft, .tinted, .x, .grab, .tile, .choice, .setup-card, .levels *, #difficulty-pop *, #pins-pop *, #go, #grabber, #inset, #side *, #shortcuts *), .disc, .call { box-shadow: var(--gleam); }
 
 /* Along the top */
 #top {
@@ -538,7 +538,7 @@ dialog .choice { min-height: 50px; margin-bottom: 8px; padding: 8px 14px; border
 #friends .join button { flex: none; width: auto; padding-inline: 24px; }
 
 /* Choosing a resort */
-#resort-list { display: grid; gap: 12px; }
+#resort-list, #language-list { display: grid; gap: 12px; }
 #resort-list .resort { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 84px; padding: 10px; border-radius: 18px; background: var(--fill); color: var(--ink); text-align: left; }
 #resort-list .resort img { width: 64px; height: 64px; flex: none; border-radius: 12px; object-fit: cover; }
 #resort-list .resort span { display: grid; gap: 2px; }
@@ -550,12 +550,27 @@ dialog .choice { min-height: 50px; margin-bottom: 8px; padding: 8px 14px; border
 
 
 /* Difficulty: the colours they'll ski are lit, the harder ones greyed */
-#difficulty-pop { position: fixed; inset: auto; margin: 0; padding: 10px; border: none; border-radius: 40px; background: rgba(255,255,255,0.82); backdrop-filter: blur(20px) saturate(1.8); -webkit-backdrop-filter: blur(20px) saturate(1.8); box-shadow: 0 10px 30px rgba(0,0,0,0.22);
-  opacity: 0; translate: 0 12px; transition: opacity 0.22s, translate 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2), display 0.28s allow-discrete, overlay 0.28s allow-discrete; }
-#difficulty-pop:popover-open { display: grid; gap: 10px; opacity: 1; translate: 0 0; @starting-style { opacity: 0; translate: 0 12px; } }
-#difficulty-pop button, .levels button { width: 56px; height: 56px; min-height: 0; padding: 0; border-radius: 50%; background: var(--run); box-shadow: none; transition: filter 0.2s, opacity 0.2s, scale 0.2s; }
+:is(#difficulty-pop, #pins-pop) { position: fixed; inset: auto; margin: 0; padding: 10px; border: none; border-radius: 40px; background: rgba(255,255,255,0.82); backdrop-filter: blur(20px) saturate(1.8); -webkit-backdrop-filter: blur(20px) saturate(1.8); box-shadow: 0 10px 30px rgba(0,0,0,0.22);
+  opacity: 0; translate: 0 12px; transition: opacity 0.22s, translate 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2), scale 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2), display 0.28s allow-discrete, overlay 0.28s allow-discrete; }
+:is(#difficulty-pop, #pins-pop):popover-open { display: grid; gap: 10px; opacity: 1; translate: 0 0; @starting-style { opacity: 0; translate: 0 12px; scale: 0.6; } }
+:is(#difficulty-pop, #pins-pop) { transform-origin: 50% 100%; }
+:is(#difficulty-pop, #pins-pop).leaving { opacity: 0; scale: 0.35; translate: 0 26px; transition: opacity 0.3s ease-in, scale 0.32s cubic-bezier(0.4, 0, 0.2, 1), translate 0.32s cubic-bezier(0.4, 0, 0.2, 1); }
+#pins-pop { border-radius: 30px; max-width: calc(100vw - 16px); }
+#pins-list { display: grid; gap: 6px; max-height: 50vh; overflow: hidden auto; }
+#pins-list:empty { display: none; }
+#pins-pop button { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 18px 6px 6px; border-radius: 28px; background: transparent; color: var(--ink); font-size: 17px; font-weight: 600; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background 0.2s; }
+#pins-pop button:active, #pins-pop button[aria-pressed='true'] { background: rgba(0,0,0,0.07); }
+#pins-pop .mark { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 50%; background: #c9005f; }
+#pins-pop .mark svg { width: 22px; height: 22px; fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+#pins-list:not(:empty) + #drop-pin { margin-top: 4px; box-shadow: 0 -1px 0 var(--line); border-radius: 0 0 28px 28px; }
+#drop-pin .mark { background: var(--accent); }
+.levels button { width: 56px; height: 56px; min-height: 0; padding: 0; border-radius: 50%; background: var(--run); box-shadow: none; transition: filter 0.2s, opacity 0.2s, scale 0.2s; }
 :is(#difficulty-pop, .levels) button.off { filter: grayscale(1); opacity: 0.3; }
-:is(#difficulty-pop, .levels) button[aria-pressed='true'] { scale: 1.12; box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--run); }
+/* In the pop-out, a few words beside each colour say how hard it is. */
+#difficulty-pop { gap: 4px; padding: 8px; border-radius: 34px; }
+#difficulty-pop button { display: flex; align-items: center; gap: 12px; min-height: 0; padding: 4px 18px 4px 4px; border-radius: 30px; background: transparent; color: var(--ink); font-size: 17px; font-weight: 600; white-space: nowrap; box-shadow: none; transition: filter 0.2s, opacity 0.2s; }
+#difficulty-pop .dot { width: 52px; height: 52px; flex: none; border-radius: 50%; background: var(--run); transition: scale 0.2s, box-shadow 0.2s; }
+.levels button[aria-pressed='true'], #difficulty-pop button[aria-pressed='true'] .dot { scale: 1.12; box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--run); }
 
 /* First-time set-up: a full page, a step at a time */
 #setup { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: max(14px, env(safe-area-inset-top)) 22px max(22px, env(safe-area-inset-bottom)); border: none; border-radius: 0; background: linear-gradient(#eef3fa, #fff 45%); color: var(--ink);

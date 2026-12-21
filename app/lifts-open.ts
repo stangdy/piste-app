@@ -1,4 +1,5 @@
 import { clockOf, hoursOn, liftNow, type LiftNow, type LiveState } from '../core/lift-hours.ts'
+import { t } from './i18n.ts'
 import { clockIn, dateIn, minuteOfDay } from '../core/clock.ts'
 import type { LiftFeed, ResortPack } from '../core/resort.ts'
 import type { Platform } from './platform/types.ts'
@@ -62,10 +63,10 @@ export function setUpLiftsOpen(platform: Platform, pack: ResortPack, onChange: (
     describe(name: string): string | null {
       const now = states.get(name)
       if (!now || now.state === 'unknown') return null
-      const word = now.live && live ? ` (resort, ${clockIn(pack.timeZone, live.time)})` : ''
-      if (now.state === 'hold') return `Stopped for now${word}.`
-      if (now.state === 'open') return now.closes ? `Open until ${clockOf(now.closes)}${word}.` : `Open${word}.`
-      return now.opens !== null ? `Closed now. Opens at ${clockOf(now.opens)}${word}.` : `Closed for today${word}.`
+      const word = now.live && live ? ` (${t('resort, {time}', { time: clockIn(pack.timeZone, live.time) })})` : ''
+      if (now.state === 'hold') return `${t('Stopped for now')}${word}.`
+      if (now.state === 'open') return now.closes ? `${t('Open until {time}', { time: clockOf(now.closes) })}${word}.` : `${t('Open')}${word}.`
+      return now.opens !== null ? `${t('Closed now. Opens at {time}', { time: clockOf(now.opens) })}${word}.` : `${t('Closed for today')}${word}.`
     },
   }
 }

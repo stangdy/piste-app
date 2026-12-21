@@ -1,4 +1,5 @@
 import { Map, Marker, setWorkerUrl, type Coordinates, type GeoJSONSource, type ImageSource, type MapMouseEvent, type MapTouchEvent, type PaddingOptions, type StyleSpecification } from 'maplibre-gl'
+import { t } from '../i18n.ts'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { frameInView, hiddenShare, type Room, type Spot } from '../../core/frame.ts'
@@ -297,7 +298,7 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
   const you = document.createElement('div')
   you.className = 'you'
   you.setAttribute('role', 'img')
-  you.setAttribute('aria-label', 'Your position')
+  you.setAttribute('aria-label', t('Your position'))
   const beam = document.createElement('div')
   beam.className = 'beam'
   const dot = document.createElement('div')
@@ -325,7 +326,7 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
   const pinElement = document.createElement('div')
   pinElement.className = 'pin'
   pinElement.setAttribute('role', 'img')
-  pinElement.setAttribute('aria-label', 'Your pin')
+  pinElement.setAttribute('aria-label', t('Your pin'))
   pinElement.innerHTML = '<svg viewBox="0 0 24 32" aria-hidden="true"><path d="M12 1a11 11 0 0 0-11 11c0 8 11 19 11 19s11-11 11-19A11 11 0 0 0 12 1z"/><circle cx="12" cy="12" r="4"/></svg>'
   const pin = new Marker({ element: pinElement, anchor: 'bottom', draggable: true, opacityWhenCovered: '1' })
   let pinned = false
@@ -599,7 +600,7 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
         element.firstElementChild!.textContent = [...name][0]!.toUpperCase()
         element.lastElementChild!.textContent = name
         element.classList.toggle('old', old)
-        element.setAttribute('aria-label', `${name}: show the way there`)
+        element.setAttribute('aria-label', t('{name}: show the way there', { name }))
         marker.setLngLat(position(projection.pin(at)))
       }
     },

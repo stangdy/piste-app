@@ -12,7 +12,8 @@ import { mode, onMode, setMode } from './mode.ts'
 import type { RouteGuide } from './route.ts'
 import { COLOURS, LIFT_COLOUR, UNGRADED } from './views/layers.ts'
 import type { Switcher } from './views/switcher.ts'
-import { COLOUR_NAMES, describeLine, metres, sign } from './words.ts'
+import { en, number, phrase, t } from './i18n.ts'
+import { colourName, describeLine, metres, runName, sign } from './words.ts'
 
 /** Places this close to a run are on the way. Metres. */
 const BESIDE = 60
@@ -26,12 +27,12 @@ const HEIGHT = 76
 const EDGE = 6
 /** How much taller than life every chart draws heights: a run averaging about 25% fills it. */
 const SAME_SCALE = 0.8
-const COMPASS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west']
+const COMPASS = [en('north'), en('north-east'), en('east'), en('south-east'), en('south'), en('south-west'), en('west'), en('north-west')]
 
-const LIFT_NAMES: Record<LiftStyle['type'], string> = { chair: 'chairlift', cabin: 'gondola', drag: 'drag lift', carpet: 'moving carpet' }
+const LIFT_NAMES: Record<LiftStyle['type'], string> = { chair: en('chairlift'), cabin: en('gondola'), drag: en('drag lift'), carpet: en('moving carpet') }
 
 const percent = (slope: number) => `${Math.round(slope * 100)}%`
-const height = (ele: number) => `${Math.round(ele).toLocaleString('en-GB')}\u00a0m`
+const height = (ele: number) => `${number(Math.round(ele))}\u00a0m`
 
 interface Surroundings {
   pack: ResortPack
@@ -63,25 +64,25 @@ export function setUpLines({ pack, views, here, route, sun, liftsOpen, follow }:
     const { edge, parts, length, steepest, facing, branches } = details
     const out: (string | (string | Node)[])[] = []
     const away = progress(graph, details, here.spot())
-    if (away !== null) out.push(`You’re on it, with ${metres(length - away)} to go.`)
+    if (away !== null) out.push(t('You’re on it, with {distance} to go.', { distance: metres(length - away) }))
     if (edge.kind === 'lift') {
       const open = edge.name ? liftsOpen.describe(edge.name) : null
       if (open) out.push(open)
       // Each run with its colour's dot, as everywhere else.
       const runs = runsFrom(graph, edge)
       if (runs.length) {
-        out.push(['Runs from the top: ', ...runs.flatMap((run, i) => [i ? ', ' : '', named(run)]), '.'])
+        out.push([t('Runs from the top:') + ' ', ...runs.flatMap((run, i) => [i ? ', ' : '', named(run)]), '.'])
       }
     } else {
       const [before, after] = [liftTo(graph, details), liftAfter(graph, details)]
-      if (before && before.metres < NEAR) out.push(before.metres < BESIDE ? `Starts at the top of the ${before.lift.name} lift.` : `Starts ${metres(before.metres)} from the top of the ${before.lift.name} lift.`)
-      if (after) out.push(after.metres < BESIDE ? `Ends at the ${after.lift.name} lift.` : `Then it’s ${metres(after.metres)} to the ${after.lift.name} lift.`)
+      if (before && before.metres < NEAR) out.push(before.metres < BESIDE ? t('Starts at the top of the {lift} lift.', { lift: before.lift.name ?? '' }) : t('Starts {distance} from the top of the {lift} lift.', { distance: metres(before.metres), lift: before.lift.name ?? '' }))
+      if (after) out.push(after.metres < BESIDE ? t('Ends at the {lift} lift.', { lift: after.lift.name ?? '' }) : t('Then it’s {distance} to the {lift} lift.', { distance: metres(after.metres), lift: after.lift.name ?? '' }))
       // A graded run's summary already says so, where it matters.
-      if (steepest.slope > FLAT && !edge.difficulty) out.push(`Faces ${COMPASS[Math.round(facing / 45) % 8]}.`)
+      if (steepest.slope > FLAT && !edge.difficulty) out.push(t('Faces {way}.', { way: t(COMPASS[Math.round(facing / 45) % 8]!) }))
     }
     const beside = pack.places.filter(({ kind, at }) => (kind === 'restaurant' || kind === 'toilets') && parts.some((part) => nearestOnPath(at, part.path)!.distance < BESIDE))
-    if (beside.length) out.push(`On the way: ${[...new Set(beside.map((place) => place.name))].join(', ')}.`)
-    if (branches) out.push('It splits, so these figures are for its longest way down.')
+    if (beside.length) out.push(t('On the way: {places}.', { places: [...new Set(beside.map((place) => place.name))].join(', ') }))
+    if (branches) out.push(t('It splits, so these figures are for its longest way down.'))
     return out
   }
 
@@ -90,7 +91,7 @@ export function setUpLines({ pack, views, here, route, sun, liftsOpen, follow }:
     const name = document.createElement('span')
     name.className = 'named'
     name.append(sign({ ...run, kind: run.kind }), run.name ?? describeLine(run))
-    name.setAttribute('aria-label', `${run.name ?? describeLine(run)}, ${run.difficulty ? COLOUR_NAMES[run.difficulty] : 'ungraded'}`)
+    name.setAttribute('aria-label', `${run.name ?? describeLine(run)}, ${run.difficulty ? colourName(run.difficulty) : t('ungraded')}`)
     return name
   }
 
@@ -99,16 +100,16 @@ export function setUpLines({ pack, views, here, route, sun, liftsOpen, follow }:
     const { edge, length, rise, seconds, steepest, samples } = open
     const lift = edge.kind === 'lift'
     const style = edge.name ? pack.liftStyles[edge.name] : undefined
-    const kind = !lift ? (edge.difficulty ? `${COLOUR_NAMES[edge.difficulty]} run` : 'connecting path') : style ? LIFT_NAMES[style.type] : 'lift'
-    byId('line-title').textContent = edge.name ?? `Unnamed ${kind}`
+    const kind = !lift ? (edge.difficulty ? runName(edge.difficulty) : t('connecting path')) : t(style ? LIFT_NAMES[style.type] : 'lift')
+    byId('line-title').textContent = edge.name ?? t('Unnamed {run}', { run: kind })
     byId('line-kind').replaceChildren(sign({ ...edge, kind: edge.kind }), kind[0]!.toUpperCase() + kind.slice(1))
     byId('line-figures').replaceChildren(
       ...[
-        ['Length', metres(length)],
-        [rise > 0 ? 'Climb' : 'Drop', `${Math.round(Math.abs(rise))}\u00a0m`],
+        [t('Length'), metres(length)],
+        [t(rise > 0 ? 'Climb' : 'Drop'), `${number(Math.round(Math.abs(rise)))}\u00a0m`],
         // A lift's cable says nothing about how steep the skiing is.
-        ...(lift ? [] : [['Steepest', percent(steepest.slope)]]),
-        [lift ? 'Ride' : 'Time', `${Math.max(1, Math.round(seconds / 60))}\u00a0min`],
+        ...(lift ? [] : [[t('Steepest'), percent(steepest.slope)]]),
+        [t(lift ? 'Ride' : 'Time'), `${Math.max(1, Math.round(seconds / 60))}\u00a0min`],
       ].map(([name, value]) => {
         const item = document.createElement('div')
         const [term, figure] = [document.createElement('dt'), document.createElement('dd')]
@@ -120,7 +121,7 @@ export function setUpLines({ pack, views, here, route, sun, liftsOpen, follow }:
     )
     const summary = byId('line-summary')
     summary.hidden = lift || !edge.difficulty
-    summary.textContent = summary.hidden ? '' : summariseRun(open).join(' ')
+    summary.textContent = summary.hidden ? '' : summariseRun(open).map(phrase).join(' ')
     byId('line-facts').replaceChildren(
       ...facts(open).map((text) => {
         const line = document.createElement('li')
@@ -165,8 +166,8 @@ export function setUpLines({ pack, views, here, route, sun, liftsOpen, follow }:
     byId('line-start').textContent = height(samples[0]!.ele)
     byId('line-end').textContent = height(samples.at(-1)!.ele)
     byId('line-read').textContent = picked
-      ? `${height(picked.ele)}${lift ? '' : `, ${percent(slopeAt(samples, chosen!).slope)} steep`}`
-      : 'Slide along the chart'
+      ? lift ? height(picked.ele) : t('{height}, {percent} steep', { height: height(picked.ele), percent: percent(slopeAt(samples, chosen!).slope) })
+      : t('Slide along the chart')
     chart.setAttribute('aria-valuemax', String(samples.length - 1))
     chart.setAttribute('aria-valuenow', String(chosen ?? 0))
     chart.setAttribute('aria-valuetext', byId('line-read').textContent!)
