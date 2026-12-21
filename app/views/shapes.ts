@@ -343,12 +343,12 @@ export function vehicle(kind: 'car' | 'bus', paint: Colour = COACH): ArrayBuffer
     // Proportions from the side: wheelbase 3 m, sills 0.3 m up, the window line 1.2 m,
     // the roof 1.77 m, a long flat bonnet and a raked windscreen.
     solid(shape, [
-      [-2.4, 0.36, 0.97], [2.34, 0.36, 0.97], [2.47, 0.56, 0.97], [2.48, 0.9, 0.97], [2.4, 1.02, 0.97],
-      [2.2, 1.08, 0.97], [0.78, 1.2, 0.97], [-2.3, 1.22, 0.97], [-2.46, 1.1, 0.97], [-2.5, 0.56, 0.97],
+      [-2.4, 0.36, 0.97], [2.19, 0.36, 0.97], [2.32, 0.56, 0.97], [2.33, 0.9, 0.97], [2.25, 1.02, 0.97],
+      [2.05, 1.08, 0.97], [0.78, 1.2, 0.97], [-2.3, 1.22, 0.97], [-2.46, 1.1, 0.97], [-2.5, 0.56, 0.97],
     ], paint)
     // A thin black sill between the wheels, dark lower grilles, and black arches over the wheels.
     extrude(shape, [[-0.92, 0.3], [1.02, 0.3], [1.02, 0.4], [-0.92, 0.4]], -0.99, 0.99, TRIM)
-    shape.box([2.44, -0.7], [2.49, 0.7], 0, 0.4, 0.52, TRIM)
+    shape.box([2.29, -0.7], [2.34, 0.7], 0, 0.4, 0.52, TRIM)
     shape.box([-2.51, -0.6], [-2.47, 0.6], 0, 0.38, 0.46, TRIM)
     for (const y of [-1, 1]) {
       for (const x of WHEELS) {
@@ -363,7 +363,7 @@ export function vehicle(kind: 'car' | 'bus', paint: Colour = COACH): ArrayBuffer
     // Black pillars between the side windows.
     for (const y of [-1, 1]) for (const x of [-0.4, -1.5]) shape.box([x, y * 0.75], [x + 0.1, y * 0.935], 0, 1.21, 1.7, TRIM)
     // The bonnet: a raised middle, and a black line where it meets the windscreen.
-    solid(shape, [[2.15, 1.08, 0.55], [0.86, 1.2, 0.6], [0.86, 1.23, 0.52], [2.1, 1.11, 0.48]], paint)
+    solid(shape, [[2, 1.08, 0.55], [0.86, 1.2, 0.6], [0.86, 1.23, 0.52], [1.95, 1.11, 0.48]], paint)
     shape.box([0.7, -0.92], [0.86, 0.92], 0, 1.19, 1.23, TRIM)
     for (const y of [-1, 1]) {
       const at = (x: number, half: number, z: number): Spot => [x, y * (half + 0.006), 0, z]
@@ -374,17 +374,17 @@ export function vehicle(kind: 'car' | 'bus', paint: Colour = COACH): ArrayBuffer
     solid(shape, [[-2.0, 1.75, 0.7], [-0.05, 1.77, 0.7], [-0.1, 1.82, 0.64], [-1.95, 1.8, 0.64]], SNOW)
     // Slim headlights wrapping round the nose, a dark grille, and a light bar across the tailgate.
     for (const y of [-1, 1]) {
-      shape.box([2.38, y * 0.42], [2.49, y * 0.9], 0, 0.9, 0.96, HEADLIGHT)
-      shape.box([2.2, y * 0.88], [2.42, y * 0.93], 0, 0.91, 0.95, HEADLIGHT)
+      shape.box([2.23, y * 0.42], [2.34, y * 0.9], 0, 0.9, 0.96, HEADLIGHT)
+      shape.box([2.05, y * 0.88], [2.27, y * 0.93], 0, 0.91, 0.95, HEADLIGHT)
       shape.box([-2.48, y * 0.62], [-2.3, y * 0.97], 0, 1.04, 1.1, TAIL_LIGHT)
       // The vent on each front wing, a black mirror and the door seams.
-      shape.box([1.75, y * 0.98], [2.05, y * 0.99], 0, 0.95, 0.99, TRIM)
+      shape.box([1.6, y * 0.98], [1.9, y * 0.99], 0, 0.95, 0.99, TRIM)
       shape.box([0.6, y * 0.97], [0.85, y * 1.16], 0, 1.2, 1.34, TRIM)
       for (const x of [0.75, -0.35]) shape.box([x, y * 0.975], [x + 0.02, y * 0.99], 0, 0.5, 1.2, TRIM)
       for (const x of WHEELS) wheel(shape, x, y * 0.76, y * 1.0)
     }
     shape.box([-2.5, -0.62], [-2.46, 0.62], 0, 1.05, 1.09, TAIL_LIGHT)
-    shape.box([2.46, -0.42], [2.5, 0.42], 0, 0.55, 0.8, TRIM)
+    shape.box([2.31, -0.42], [2.35, 0.42], 0, 0.55, 0.8, TRIM)
   } else {
     shape.box([-4.6, -1.2], [4.6, 1.2], 0, 0.35, 1.3, COACH_STRIPE)
     shape.box([-4.6, -1.2], [4.6, 1.2], 0, 1.3, 2.45, GLASS_PANE)
