@@ -147,3 +147,4 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - **Lift cards** show the runs from the top with their colour's dot, as elsewhere, instead of a colour in brackets.
 - **Height chart easier to slide**: the whole box around it takes the finger, scrolls nothing, and selects no text on a long press, which on iPhones can take the finger away.
 - **Chairs go round the wheels** (`hang` in `core/cable.ts`): the cable is one loop with a half turn round the wheel at each end, and chairs are spaced to fit it evenly, so none vanish at the ends.
+- **Tap a restaurant or toilets** on the app's map to get its route card, as choosing it from "Where to?" would (`placeAt` in `app/lines.ts`). Only while their dots are showing, and not on the real map, which doesn't draw them.

@@ -1335,3 +1335,31 @@ test.describe('sun, lifts and webcams', () => {
     await page.screenshot({ path: testInfo.outputPath('webcams.png') })
   })
 })
+
+test.describe('places on the map', () => {
+  // Standing at Les Brevettes, which is under the middle of the map while it follows them.
+  test.use({ permissions: ['geolocation'], geolocation: { latitude: 45.579371, longitude: 6.903527, accuracy: 8 } })
+
+  test('can be tapped to find the way there', async ({ page, app }, testInfo) => {
+    await page.goto(app.url)
+    await mapReady(page)
+    await expect(page.locator('#here')).toBeVisible()
+    await page.waitForTimeout(800)
+    const { width, height } = page.viewportSize()!
+    await page.mouse.click(width / 2, height / 2)
+    await expect(page.locator('#preview-title')).toHaveText('To Les Brevettes')
+    await page.waitForTimeout(600)
+    await page.screenshot({ path: testInfo.outputPath('place-tapped.png') })
+    await page.getByRole('button', { name: 'Close route' }).click()
+    await expect(page.locator('#preview')).toBeHidden()
+
+    // With the dots hidden, there is nothing there to tap.
+    await page.getByRole('button', { name: 'Choose a map' }).click()
+    await page.getByRole('switch', { name: 'Food and toilets' }).click()
+    await page.locator('#maps').getByRole('button', { name: 'Close' }).click()
+    await expect(page.locator('#maps')).toBeHidden()
+    await page.mouse.click(width / 2, height / 2)
+    await page.waitForTimeout(800)
+    await expect(page.locator('#preview')).toBeHidden()
+  })
+})

@@ -1,9 +1,9 @@
-import { nearestOnPath } from '../core/geo.ts'
+import { distance, nearestOnPath } from '../core/geo.ts'
 import type { LatLon } from '../core/types.ts'
 import type { Edge } from '../core/graph.ts'
 import type { Spot } from '../core/locate.ts'
 import { lineAt, lineDetails, liftAfter, liftTo, progress, runsFrom, slopeAt, type LineDetails } from '../core/line-details.ts'
-import type { Destination } from '../core/places.ts'
+import { destinations, type Destination } from '../core/places.ts'
 import type { LiftStyle, ResortPack } from '../core/resort.ts'
 import { summariseRun } from '../core/run-summary.ts'
 import { byId, freeSpace } from './dom.ts'
@@ -216,8 +216,27 @@ export function setUpLines({ pack, views, here, route, sun, liftsOpen, follow }:
     if (next !== 'preview') views.showRoute()
   })
 
+  const goingTo = destinations(pack)
+  /** A restaurant or toilets the finger landed on, if their dots are showing. */
+  const placeAt = (at: LatLon, reach: number) => {
+    // Only the app's own map draws them.
+    if (views.main.container.id !== 'piste-map' || !(byId('places-switch') as HTMLInputElement).checked) return null
+    const near = pack.places
+      .filter(({ kind }) => kind === 'restaurant' || kind === 'toilets')
+      .map((place) => ({ place, metres: distance(place.at, at) }))
+      .filter(({ metres }) => metres <= reach * 1.2)
+      .sort((a, b) => a.metres - b.metres)[0]
+    return near ? (goingTo.find(({ kind, name }) => kind === near.place.kind && name === near.place.name) ?? null) : null
+  }
+
   views.onTap(({ at, reach }) => {
     if (mode() !== 'browse' && mode() !== 'line') return
+    // A tap on a restaurant or toilets offers the way there, as choosing it from the list would.
+    const place = placeAt(at, reach)
+    if (place) {
+      if (open) close()
+      if (!route.preview(place, route.estimate(place).harder)) return
+    }
     const edge = lineAt(graph, at, reach)
     if (edge) show(edge)
     else if (mode() === 'line') close()
