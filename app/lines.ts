@@ -24,8 +24,8 @@ const FLAT = 0.1
 const HEIGHT = 76
 /** Room in the chart for the line's own thickness. */
 const EDGE = 6
-/** The chart never makes less than this look like a mountain. Metres. */
-const LEAST_RISE = 60
+/** How much taller than life every chart draws heights: a run averaging about 25% fills it. */
+const SAME_SCALE = 0.8
 const COMPASS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west']
 
 const LIFT_NAMES: Record<LiftStyle['type'], string> = { chair: 'chairlift', cabin: 'gondola', drag: 'drag lift', carpet: 'moving carpet' }
@@ -139,9 +139,12 @@ export function setUpLines({ pack, views, here, route, sun, liftsOpen, follow }:
     const width = Math.max(200, chart.clientWidth)
     const heights = samples.map((each) => each.ele)
     const [low, high] = [Math.min(...heights), Math.max(...heights)]
-    const spare = Math.max(0, LEAST_RISE - (high - low)) / 2
-    const x = (along: number) => EDGE + (along / length) * (width - 2 * EDGE)
-    const y = (ele: number) => tall - EDGE - ((ele - low + spare) / (high - low + 2 * spare)) * (tall - 2 * EDGE)
+    // The same scale for every run, so that a steep one looks steep and a gentle one looks gentle.
+    // Only the steepest are squeezed to fit.
+    const across = (width - 2 * EDGE) / length
+    const up = Math.min(across * SAME_SCALE, (tall - 2 * EDGE) / Math.max(1, high - low))
+    const x = (along: number) => EDGE + along * across
+    const y = (ele: number) => tall - EDGE - (ele - low) * up
     const line = (from: number, to: number) =>
       samples.filter(({ along }) => along >= from && along <= to).map(({ along, ele }, i) => `${i ? 'L' : 'M'}${x(along).toFixed(1)} ${y(ele).toFixed(1)}`).join('')
     const colour = lift ? LIFT_COLOUR : edge.difficulty ? COLOURS[edge.difficulty] : UNGRADED
