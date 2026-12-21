@@ -21,10 +21,19 @@ interface Membership {
   secret: string
   id: string
   sharing: boolean
+  /** When the group ends, null for never, or undefined until the relay has said. */
+  until?: number | null
 }
 const isMembership = (value: unknown): value is Membership | null =>
   value === null ||
   (typeof value === 'object' && ['code', 'name', 'secret', 'id'].every((key) => typeof (value as Record<string, unknown>)[key] === 'string'))
+
+const DAY = 24 * 60 * 60 * 1000
+/** A day and time in words, such as “Sun 28 Dec at 14:30”. */
+const when = (time: number) => {
+  const date = new Date(time)
+  return `${date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} at ${date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`
+}
 
 const hex = (bytes: number) => Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (byte) => byte.toString(16).padStart(2, '0')).join('')
 const random = () => crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32
@@ -64,9 +73,15 @@ export async function setUpFriends({ platform, pack, views, real, show, say }: S
     try {
       const response = await fetch(address(me.code), { method, body: body === undefined ? undefined : JSON.stringify(body), headers: body !== undefined ? { 'content-type': 'application/json' } : {}, cache: 'no-store' })
       if (response.status === 409) return void (trouble = 'That group is full.')
+      if (response.status === 410) {
+        friends = []
+        await saved.set(null)
+        return void (trouble = `Group ${showCode(me.code)} has ended.`)
+      }
       if (!response.ok) return void (trouble = 'Couldn’t reach your friends just now.')
-      const answer = (await response.json()) as { now: number; friends: Friend[] }
+      const answer = (await response.json()) as { now: number; until?: number | null; friends: Friend[] }
       skew = answer.now - Date.now()
+      if (answer.until !== undefined && saved.get() === me && me.until !== answer.until) await saved.set({ ...me, until: answer.until })
       friends = answer.friends.filter(({ id }) => id !== me.id)
       trouble = ''
     } catch {
@@ -80,7 +95,9 @@ export async function setUpFriends({ platform, pack, views, real, show, say }: S
     views.showFriends(me ? friends.filter(({ at }) => insideBox(at, pack.bbox)).map(({ id, name, at, time }) => ({ id, name, at, old: now - time > OLD })) : [])
     byId('friends-out').hidden = me !== null
     byId('friends-in').hidden = me === null
-    if (!me) return
+    if (!me) return void (note.textContent = trouble)
+    byId('friends-ends').textContent =
+      me.until === null ? 'No end date. Leave the group when you’re done.' : me.until === undefined ? '' : `Ends ${when(me.until - skew)}. Everything in it is then wiped.`
     byId('friends-group').textContent = showCode(me.code)
     sharing.checked = me.sharing
     const fix = real()
@@ -139,18 +156,24 @@ export async function setUpFriends({ platform, pack, views, real, show, say }: S
     if (friend) go(friend)
   })
 
-  const enter = async (code: string) => {
+  const enter = async (code: string, until?: number | null) => {
     const name = tidyName(nameBox.value)
     if (!name) {
       note.textContent = 'Add your name first, so friends know who you are.'
       return nameBox.focus()
     }
     friends = []
-    await saved.set({ code, name, secret: hex(16), id: hex(6), sharing: true })
+    trouble = ''
+    await saved.set({ code, name, secret: hex(16), id: hex(6), sharing: true, until })
+    // Starting it says how long it lasts, even before this phone knows where it is.
+    if (until !== undefined && online) await send('POST', { start: true, until })
     draw()
     await update()
   }
-  byId('friends-start').addEventListener('click', () => void enter(newCode(random)))
+  byId('friends-start').addEventListener('click', () => {
+    const last = (document.querySelector('input[name="friends-last"]:checked') as HTMLInputElement | null)?.value ?? '7'
+    void enter(newCode(random), last === 'none' ? null : Date.now() + Number(last) * DAY)
+  })
   byId('friends-join').addEventListener('click', () => {
     const code = readCode(codeBox.value)
     if (!code) return void (note.textContent = 'That code isn’t right. It has eight letters and numbers.')

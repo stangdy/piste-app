@@ -6,6 +6,21 @@ const LETTERS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'
 const CODE_LENGTH = 8
 /** Positions are wiped this long after they were sent. Milliseconds. */
 export const KEEP = 24 * 60 * 60 * 1000
+/** The longest a group may be set up for, short of having no end. Milliseconds. */
+const LONGEST_GROUP = 366 * 24 * 60 * 60 * 1000
+/** How long a group lasts if whoever started it doesn't say. Days. */
+export const USUAL_DAYS = 7
+
+/**
+ * When a new group ends, from what its first phone asked for: a time up to a year ahead, or null for no end.
+ * Undefined if what it asked for makes no sense.
+ */
+export function readUntil(value: unknown, now: number): number | null | undefined {
+  if (value === null) return null
+  if (value === undefined) return now + USUAL_DAYS * 24 * 60 * 60 * 1000
+  return typeof value === 'number' && value > now && value <= now + LONGEST_GROUP ? Math.round(value) : undefined
+}
+
 /** A group holds no more than this many people. */
 export const MOST = 30
 /** A secret is this many hex digits. */

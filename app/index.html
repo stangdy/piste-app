@@ -221,6 +221,15 @@
       <div id="friends-out">
         <p class="status">See each other on the map. Where you are is sent only while this app is open, and wiped after a day. No account needed.</p>
         <input id="friends-name" type="text" maxlength="30" autocomplete="nickname" aria-label="Your name" placeholder="Your name" />
+        <div class="setting" role="radiogroup" aria-labelledby="friends-last-title">
+          <p id="friends-last-title">A new group lasts</p>
+          <div class="segments">
+            <label><input type="radio" name="friends-last" value="1" />1 day</label>
+            <label><input type="radio" name="friends-last" value="7" checked />1 week</label>
+            <label><input type="radio" name="friends-last" value="14" />2 weeks</label>
+            <label><input type="radio" name="friends-last" value="none" />No end</label>
+          </div>
+        </div>
         <button id="friends-start" type="button">Start a group</button>
         <div class="join">
           <input id="friends-code" type="text" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Group code" placeholder="Group code" />
@@ -229,6 +238,7 @@
       </div>
       <div id="friends-in" hidden>
         <p class="code-line">Group <b id="friends-group"></b></p>
+        <p id="friends-ends" class="status"></p>
         <button id="friends-invite" type="button">Invite friends</button>
         <label class="toggle">Share where I am<input id="friends-sharing" class="switch" type="checkbox" role="switch" /></label>
         <ul id="friends-list"></ul>

@@ -1376,7 +1376,8 @@ test.describe('friends', () => {
       sent.push({ method: request.method(), url: request.url(), body: request.postDataJSON?.() ?? null })
       now += 1000
       const alex = { id: 'a1a1a1a1a1a1', name: 'Alex', at: { lat: 45.5801, lon: 6.9028 }, time: now - 4 * 60_000 }
-      await route.fulfill({ json: { now, friends: request.method() === 'DELETE' ? [] : [alex] } })
+      const start = sent.find(({ body }) => (body as { start?: boolean } | null)?.start)
+      await route.fulfill({ json: { now, until: (start?.body as { until?: number } | undefined)?.until, friends: request.method() === 'DELETE' ? [] : [alex] } })
     })
     await page.goto(app.url)
     await mapReady(page)
@@ -1388,12 +1389,17 @@ test.describe('friends', () => {
     await page.getByRole('button', { name: 'Start a group' }).click()
     await expect(page.locator('#friends-note')).toContainText('Add your name')
     await page.getByLabel('Your name').fill('Sam')
+    await page.getByText('2 weeks').click()
     await page.getByRole('button', { name: 'Start a group' }).click()
     await expect(page.locator('#friends-group')).toHaveText(/^[2-9A-Z]{4}-[2-9A-Z]{4}$/)
     await expect(page.locator('#friends-list')).toContainText('Alex')
     await expect(page.locator('#friends-list')).toContainText('4 min ago')
+    // Starting it told the relay how long it lasts.
+    const until = (sent.find(({ body }) => (body as { start?: boolean } | null)?.start)!.body as { until: number }).until
+    expect(until - Date.now()).toBeGreaterThan(13.9 * 24 * 3600_000)
+    await expect(page.locator('#friends-ends')).toContainText(/^Ends \w{3} \d+ \w{3} at \d\d:\d\d\./)
     // It sent where Sam is, with a secret that only this phone knows.
-    const posted = sent.find(({ method }) => method === 'POST')!
+    const posted = sent.find(({ method, body }) => method === 'POST' && (body as { at?: unknown }).at)!
     expect(posted.body).toMatchObject({ name: 'Sam' })
     expect((posted.body as { at: { lat: number } }).at.lat).toBeCloseTo(45.57937, 4)
     expect((posted.body as { secret: string }).secret).toMatch(/^[0-9a-f]{32}$/)
@@ -1421,6 +1427,28 @@ test.describe('friends', () => {
     await page.getByRole('button', { name: 'Leave group' }).click()
     await expect(page.getByRole('button', { name: 'Start a group' })).toBeVisible()
     await expect(page.locator('#piste-map .friend')).toHaveCount(0)
+  })
+
+  test('says when a group has ended, and lets them start another', async ({ page, app }, testInfo) => {
+    let ended = false
+    await page.route('**/api/friends/*', (route) =>
+      ended ? route.fulfill({ status: 410, json: { error: 'ended' } }) : route.fulfill({ json: { now: Date.now(), until: null, friends: [] } }),
+    )
+    await page.goto(app.url)
+    await mapReady(page)
+    await page.getByRole('button', { name: 'Menu and SOS' }).filter({ visible: true }).click()
+    await page.getByRole('button', { name: 'Friends' }).click()
+    await page.getByLabel('Your name').fill('Sam')
+    await page.getByText('No end').click()
+    await page.screenshot({ path: testInfo.outputPath('friends-start.png') })
+    await page.getByRole('button', { name: 'Start a group' }).click()
+    await expect(page.locator('#friends-ends')).toHaveText('No end date. Leave the group when you’re done.')
+    ended = true
+    await page.locator('#friends .grab').click()
+    await page.getByRole('button', { name: 'Menu and SOS' }).filter({ visible: true }).click()
+    await page.getByRole('button', { name: 'Friends' }).click()
+    await expect(page.locator('#friends-note')).toContainText('has ended')
+    await expect(page.getByRole('button', { name: 'Start a group' })).toBeVisible()
   })
 
   test('opens ready to join from an invitation link', async ({ page, app }) => {
