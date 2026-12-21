@@ -1361,6 +1361,11 @@ test.describe('places on the map', () => {
     await page.goto(app.url)
     await mapReady(page)
     await expect(page.locator('#here')).toBeVisible()
+    // Slow machines are still gliding to where they are: wait until the map has arrived.
+    await expect.poll(async () => {
+      const { x, y } = await dotFromCentre(page, '#piste-map')
+      return Math.hypot(x, y)
+    }, { timeout: 20_000 }).toBeLessThan(40)
     await page.waitForTimeout(800)
     const { width, height } = page.viewportSize()!
     await page.mouse.click(width / 2, height / 2)
