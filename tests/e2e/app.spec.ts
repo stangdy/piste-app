@@ -7,12 +7,11 @@ const ON_LIFT = { latitude: 45.57915, longitude: 6.9102, accuracy: 30 }
 const ON_RUN = { latitude: 45.578098, longitude: 6.897545, accuracy: 8 }
 const LONDON = { latitude: 51.5, longitude: -0.12, accuracy: 30 }
 
-/** The first time, the app sets up over a few screens: this resort, red runs, maps later. */
+/** The first time, the app sets up over a few screens: this resort, red runs, no questions, maps later. */
 async function chooseResort(page: Page) {
   const setup = page.locator('#setup')
   await expect(setup).toBeVisible({ timeout: 20_000 })
-  await setup.getByRole('button', { name: 'Next' }).click()
-  await setup.getByRole('button', { name: 'Next' }).click()
+  for (let screen = 0; screen < 3; screen++) await setup.getByRole('button', { name: 'Next' }).click()
   await setup.getByRole('button', { name: /^Later/ }).click()
   await setup.getByRole('button', { name: 'Done' }).click()
   await expect(setup).toBeHidden()
@@ -20,6 +19,8 @@ async function chooseResort(page: Page) {
 async function mapReady(page: Page) {
   await page.locator('#setup[open], #piste-map[data-ready]').first().waitFor({ timeout: 20_000 })
   if (await page.locator('#setup[open]').count()) await chooseResort(page)
+  // The start-up cover fades once the map has settled.
+  await expect(page.locator('#veil')).toHaveCount(0, { timeout: 10_000 })
   for (const id of ['#piste-map', '#real-map']) {
     await expect(page.locator(id)).toHaveAttribute('data-ready', '', { timeout: 20_000 })
   }
@@ -1536,10 +1537,20 @@ test('sets up the first time only, over a few screens, and can switch resort fro
   await setup.getByRole('button', { name: 'Next' }).click()
   await setup.getByRole('button', { name: 'Next' }).click()
 
+  await expect(setup.getByRole('heading', { name: 'Allow location and compass' })).toBeVisible()
+  // As if they tap Allow in the phone's own question.
+  await page.context().grantPermissions(['geolocation'])
+  await setup.getByRole('button', { name: 'Allow location' }).click()
+  await expect(setup.getByRole('button', { name: 'Allow location' })).toHaveText('Allowed')
+  await setup.getByRole('button', { name: 'Allow compass' }).click()
+  await expect(setup.getByRole('button', { name: 'Allow compass' })).not.toHaveText('…')
+  await page.screenshot({ path: testInfo.outputPath('setup-3-permissions.png') })
+  await setup.getByRole('button', { name: 'Next' }).click()
+
   await expect(setup.getByRole('heading', { name: 'Save maps for offline use?' })).toBeVisible()
   await expect(setup.getByRole('button', { name: /^Save them now/ })).toContainText(/About \d+ MB/)
   await page.waitForTimeout(400)
-  await page.screenshot({ path: testInfo.outputPath('setup-3-maps.png') })
+  await page.screenshot({ path: testInfo.outputPath('setup-4-maps.png') })
   await setup.getByRole('button', { name: /^Later/ }).click()
   await setup.getByRole('button', { name: 'Done' }).click()
   await expect(setup).toBeHidden()
@@ -1561,8 +1572,7 @@ test('saves the maps straight away if asked to while setting up', async ({ page,
   test.skip(browserName !== 'chromium', 'Saving maps needs the service worker')
   await page.goto(app.url)
   const setup = page.locator('#setup')
-  await setup.getByRole('button', { name: 'Next' }).click()
-  await setup.getByRole('button', { name: 'Next' }).click()
+  for (let screen = 0; screen < 3; screen++) await setup.getByRole('button', { name: 'Next' }).click()
   await setup.getByRole('button', { name: 'Done' }).click()
   await expect(page.locator('#download')).toHaveText(/^Saving maps/, { timeout: 20_000 })
 })

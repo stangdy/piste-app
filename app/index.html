@@ -10,6 +10,8 @@
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body data-mode="browse">
+    <!-- Covers the map while it finds its place, then fades, so it opens in one calm move. -->
+    <div id="veil" aria-hidden="true"><img src="/icon.svg" alt="" width="88" height="88" /></div>
     <div id="real-map" class="map" role="region" aria-label="Real map"></div>
     <div id="piste-map" class="map" role="region" aria-label="Piste map"></div>
     <div id="official-map" class="map" role="region" aria-label="Resort piste map" hidden></div>

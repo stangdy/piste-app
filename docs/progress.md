@@ -177,3 +177,8 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - Focus rings now show only for keyboard use, never after a tap.
 - Sun mode hides the white glow round runs and piste areas, and lays the shade over them, so runs no longer look lit up.
 - Connections: OSM has runs at Villaroger and Aiguille Rouge (Les Arcs) 2.4 km+ from Sainte Foy's nearest run, with no lift or run linking them. So no connection signposts for Sainte Foy; the idea waits for a resort that does connect.
+
+## Permissions in set-up, smooth start (21 Dec 2026)
+
+- Set-up has a screen "Allow location and compass", between difficulty and maps. `platform.location.requestPermission()` is new: it takes one reading, and counts a yes as soon as the browser's Permissions API says granted, without waiting for a fix.
+- Start-up cover (`#veil`, `app/veil.ts`): the map used to jump from the whole resort to their position and then lean back as the 3D loaded. The cover now holds until both maps are ready and the first position has arrived (or 2.5 s), waits 0.7 s more, then fades. Never longer than 6 s; a CSS fallback removes it after 9 s if the app fails to start.

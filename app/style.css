@@ -589,3 +589,18 @@ dialog .choice { min-height: 50px; margin-bottom: 8px; padding: 8px 14px; border
 .setup-level-words b { font-size: 26px; }
 .setup-level-words small { color: var(--soft-ink); font-size: var(--text); }
 #setup-next { width: 100%; min-height: 56px; margin-top: 16px; border-radius: 28px; background: var(--accent); color: #fff; font-size: 19px; font-weight: 600; }
+.setup-ask { justify-content: space-between; }
+.setup-ask .allow { flex: none; min-width: 96px; min-height: 48px; padding: 0 16px; border-radius: 24px; background: var(--accent); color: #fff; font-size: var(--text); font-weight: 600; box-shadow: none; }
+.setup-ask .allow:disabled { background: var(--fill); color: var(--soft-ink); }
+.setup-ask .allow.done { background: #e3f5e8; color: #1a7a35; }
+.setup-ask .allow.done::before { content: '✓ '; }
+
+/* Start-up cover */
+#veil { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: linear-gradient(#eef3fa, #fff 45%); pointer-events: none; transition: opacity 0.6s ease-out; }
+#veil img { width: 88px; height: 88px; border-radius: 20px; box-shadow: var(--shadow); transition: scale 0.6s ease-out, opacity 0.4s; }
+#veil.gone { opacity: 0; }
+#veil.gone img { scale: 1.15; opacity: 0; }
+@media (prefers-reduced-motion: reduce) { #veil, #veil img { transition-duration: 0.2s; } }
+/* If the app fails to start, the cover still goes, so any message shows. */
+#veil { animation: veil-safety 0.6s 9s forwards; }
+@keyframes veil-safety { to { opacity: 0; visibility: hidden; } }

@@ -17,6 +17,7 @@ import { setUpPicker } from './picker.ts'
 import { setUpPins } from './pins.ts'
 import { createWebPlatform } from './platform/web.ts'
 import { setUpPosition } from './position.ts'
+import { liftVeil } from './veil.ts'
 import { setUpRoute } from './route.ts'
 import { catalog, loadResort } from './resorts.ts'
 import { setUpSun } from './sun.ts'
@@ -69,11 +70,14 @@ const sun = setUpSun(pack, heights, views, () => !detail.rich())
 setUpWebcams(platform, pack)
 const liftsOpen = setUpLiftsOpen(platform, pack, () => lines.redraw())
 const lines = setUpLines({ pack, views, here, route, sun, liftsOpen, follow: () => position.follow() })
+let found: () => void = () => {}
+const firstFix = new Promise<void>((resolve) => (found = resolve))
 const position = setUpPosition(
   platform,
   pack,
   views,
   (fix, atResort) => {
+    found()
     heading.onFix(fix)
     here.onFix(atResort ? fix : null)
     route.onFix(atResort ? fix : null)
@@ -85,6 +89,12 @@ const position = setUpPosition(
   route.onFollow,
 )
 setUpSos(platform, pack, position.real)
+const ready = (map: HTMLElement) =>
+  new Promise<void>((resolve) => {
+    const check = () => ('ready' in map.dataset ? resolve() : requestAnimationFrame(check))
+    check()
+  })
+liftVeil(Promise.all([ready(byId('piste-map')), ready(byId('real-map'))]).then(() => {}), firstFix)
 const friends = await setUpFriends({ platform, pack, views, real: position.real, show: pins.show, say })
 
 void setUpDownload(platform, resortTiles(pack, surroundings(pack), heights), pack.id, catalog.map(({ id }) => id).filter((id) => id !== pack.id))

@@ -2,7 +2,7 @@ import type { Difficulty } from '../core/graph.ts'
 import { LEVELS, levelButtons, savedHardest } from './difficulty.ts'
 import { byId } from './dom.ts'
 import { resortTiles, savedMapsWanted } from './download.ts'
-import type { Platform } from './platform/types.ts'
+import type { Platform, Result } from './platform/types.ts'
 import { catalog, loadResort } from './resorts.ts'
 import { surroundings } from './views/map-view.ts'
 import { COLOUR_NAMES } from './words.ts'
@@ -21,7 +21,7 @@ export interface Answers {
 interface Step {
   title: string
   note: string
-  build(answers: Answers): HTMLElement | Promise<HTMLElement>
+  build(answers: Answers, platform: Platform): HTMLElement | Promise<HTMLElement>
 }
 
 const choiceCard = (title: string, words: string, chosen: boolean, picture?: string | null) => {
@@ -108,6 +108,44 @@ const STEPS: Step[] = [
     },
   },
   {
+    title: 'Allow location and compass',
+    note: 'So the map is ready the moment you’re on the slopes. Your position stays on your phone.',
+    build(_answers, platform) {
+      const list = document.createElement('div')
+      list.className = 'setup-list'
+      const row = (name: string, words: string, ask: () => Promise<Result>) => {
+        const card = document.createElement('div')
+        card.className = 'setup-card setup-ask'
+        const text = document.createElement('span')
+        const bold = document.createElement('b')
+        bold.textContent = name
+        const small = document.createElement('small')
+        small.textContent = words
+        text.append(bold, small)
+        const allow = document.createElement('button')
+        allow.type = 'button'
+        allow.className = 'allow'
+        allow.textContent = 'Allow'
+        allow.setAttribute('aria-label', `Allow ${name.toLowerCase()}`)
+        allow.addEventListener('click', async () => {
+          allow.disabled = true
+          allow.textContent = '…'
+          const result = await ask()
+          allow.classList.toggle('done', result.ok)
+          allow.textContent = result.ok ? 'Allowed' : result.reason === 'unsupported' ? 'Not on this phone' : 'Not allowed'
+          if (!result.ok && result.reason !== 'unsupported') small.textContent = 'You can turn it on later in your phone’s settings.'
+        })
+        card.append(text, allow)
+        return card
+      }
+      list.append(
+        row('Location', 'Shows where you are on the map.', () => platform.location.requestPermission()),
+        row('Compass', 'Turns the map the way you’re facing.', () => platform.compass.requestPermission()),
+      )
+      return list
+    },
+  },
+  {
     title: 'Save maps for offline use?',
     note: 'There’s often no signal on the mountain. Best done on Wi-Fi.',
     async build(answers) {
@@ -154,7 +192,7 @@ export async function setUp(platform: Platform, resort: string | null): Promise<
     heading.textContent = title
     const line = document.createElement('p')
     line.textContent = note
-    content.append(heading, line, await build(answers))
+    content.append(heading, line, await build(answers, platform))
     body.replaceChildren(content)
     back.hidden = step === 0
     next.textContent = step === STEPS.length - 1 ? 'Done' : 'Next'
