@@ -29,6 +29,14 @@ export function setUpSheet(): void {
   const [sheet, grabber] = [byId('sheet'), byId('grabber')]
   // Things that float above it need to know how much of the screen it takes.
   new ResizeObserver(() => document.body.style.setProperty('--sheet', `${innerHeight - sheet.getBoundingClientRect().top}px`)).observe(sheet)
+  // The on-screen keyboard covers the bottom of the page without making it any shorter, so panels are told how tall it is.
+  const viewport = window.visualViewport
+  const keyboard = () => {
+    if (!viewport) return
+    document.body.style.setProperty('--keyboard', `${Math.max(0, Math.round(innerHeight - viewport.height - viewport.offsetTop))}px`)
+  }
+  viewport?.addEventListener('resize', keyboard)
+  viewport?.addEventListener('scroll', keyboard)
 
   /** Changes what the panel holds, growing or shrinking it to suit rather than jumping. */
   const morph = (change: () => void) => {

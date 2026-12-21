@@ -1190,6 +1190,17 @@ test.describe('finding the way', () => {
     await expect(page.locator('#found button')).toHaveText(['Crêt Serru du Haut'])
     await search.fill('nowhere at all')
     await expect(page.locator('#found')).toContainText('Nothing here has that name')
+    // With a keyboard over the bottom of the screen, the box stays above it and doesn't move as the list shrinks.
+    const KEYBOARD = 300
+    await page.evaluate((tall) => document.body.style.setProperty('--keyboard', `${tall}px`), KEYBOARD)
+    await search.focus()
+    await page.waitForTimeout(400)
+    const top = (await search.boundingBox())!.y
+    expect(top + (await search.boundingBox())!.height).toBeLessThan(page.viewportSize()!.height - KEYBOARD)
+    await search.fill('zzzz')
+    await page.waitForTimeout(200)
+    expect(Math.abs((await search.boundingBox())!.y - top)).toBeLessThan(2)
+    await page.evaluate(() => document.body.style.removeProperty('--keyboard'))
     await search.fill('brevettes')
     await page.locator('#found').getByRole('button', { name: 'Les Brevettes' }).click()
     await expect(page.locator('#preview-title')).toHaveText('To Les Brevettes')

@@ -139,3 +139,4 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - Waiting on the resort: lift hours, permission and format for live status, permission to show webcam pictures.
 - **Handles, not ✕** on the panels that slide up ("Where to?", Map, Steps, the menu, SOS, Webcams): a handle at the top to pull them down by, or tap. Taller in glove mode. Cards in the bottom panel keep their ✕, as that panel already has its handle.
 - **what3words on SOS**: with signal and a position, a button opens what3words at that position (no key or account; the position goes to what3words only when tapped). Offline, the coordinates above it still work.
+- **Search above the keyboard**: panels sit above the on-screen keyboard (`--keyboard`, from the visual viewport in `app/sheet.ts`), and "Where to?" goes full height once searching, so the search box stays put as the list shrinks.
