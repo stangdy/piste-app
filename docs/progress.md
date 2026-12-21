@@ -138,3 +138,12 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - **Windows**: chalets have framed windows, a row to each floor (`windows` in `app/views/shapes.ts`).
 - Waiting on the resort: lift hours, permission and format for live status, permission to show webcam pictures.
 - **Handles, not ✕** on the panels that slide up ("Where to?", Map, Steps, the menu, SOS, Webcams): a handle at the top to pull them down by, or tap. Taller in glove mode. Cards in the bottom panel keep their ✕, as that panel already has its handle.
+- **what3words on SOS**: with signal and a position, a button opens what3words at that position (no key or account; the position goes to what3words only when tapped). Offline, the coordinates above it still work.
+- **Search above the keyboard**: panels sit above the on-screen keyboard (`--keyboard`, from the visual viewport in `app/sheet.ts`), and "Where to?" goes full height once searching, so the search box stays put as the list shrinks.
+- **Runs hidden behind a mountain** (`hiddenShare`, `frameInView` in `core/frame.ts`): before framing a run in 3D, the view looks along the line from the camera to each point of the run. If higher ground hides more than 5%, it leans back less, 8 degrees at a time down to 20, never turning, so the map keeps facing the same way. Checked again once the mountain's shape has arrived.
+- **Ending a preview** goes back to how the map was before it started, even if it was moved meanwhile (`remember` in `app/views/switcher.ts`, with `anyway`).
+- **Names stand up in 3D**: run, lift and route names face the screen instead of lying on the slope (`text-pitch-alignment: viewport`).
+- **Run summary** (`core/run-summary.ts`): a few sentences on a run's card from its shape alone: how long and steep, unusually steep or easy for its colour, where the steepest part is, long flat stretches (for snowboarders), and what facing north or south means for the snow.
+- **Lift cards** show the runs from the top with their colour's dot, as elsewhere, instead of a colour in brackets.
+- **Height chart easier to slide**: the whole box around it takes the finger, scrolls nothing, and selects no text on a long press, which on iPhones can take the finger away.
+- **Chairs go round the wheels** (`hang` in `core/cable.ts`): the cable is one loop with a half turn round the wheel at each end, and chairs are spaced to fit it evenly, so none vanish at the ends.

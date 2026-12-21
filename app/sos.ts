@@ -3,6 +3,7 @@ import { locate } from '../core/locate.ts'
 import type { ResortPack } from '../core/resort.ts'
 import type { Fix } from '../core/types.ts'
 import { byId } from './dom.ts'
+import type { Platform } from './platform/types.ts'
 import { describeLine, metres } from './words.ts'
 
 /** Older than this, a position may no longer be where they are. Seconds. */
@@ -14,7 +15,9 @@ const ago = (seconds: number) => (seconds < 90 ? `${Math.round(seconds)} seconds
  * Who to call, and what to tell them. Opening it calls nobody: that takes a tap on a
  * number, and the phone shows it first. `real` must never give a demo's position.
  */
-export function setUpSos(pack: ResortPack, real: () => Fix | null) {
+export function setUpSos(platform: Platform, pack: ResortPack, real: () => Fix | null) {
+  let online = false
+  platform.connectivity.watch((now) => (online = now))
   const sos = byId('sos') as HTMLDialogElement
   let timer: ReturnType<typeof setInterval> | undefined
 
@@ -33,6 +36,10 @@ export function setUpSos(pack: ResortPack, real: () => Fix | null) {
   const draw = () => {
     const fix = real()
     byId('sos-position').hidden = fix === null
+    // what3words shows the three words for a position in its address. It needs signal, and sends the position only when tapped.
+    const words = byId('sos-w3w') as HTMLAnchorElement
+    words.hidden = fix === null || !online
+    if (fix) words.href = `https://what3words.com/${fix.lat.toFixed(6)},${fix.lon.toFixed(6)}`
     if (!fix) {
       byId('sos-where').textContent = 'This phone doesn’t know where you are yet'
       byId('sos-more').textContent = 'Tell them the name of the run or lift, and the number on the nearest piste marker.'

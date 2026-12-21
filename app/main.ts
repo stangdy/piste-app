@@ -80,7 +80,7 @@ const position = setUpPosition(
   () => void heading.ask(),
   route.onFollow,
 )
-setUpSos(pack, position.real)
+setUpSos(platform, pack, position.real)
 
 void setUpDownload(platform, resortTiles(pack, surroundings(pack), heights))
 

@@ -1,7 +1,7 @@
 import { Map, Marker, setWorkerUrl, type Coordinates, type GeoJSONSource, type ImageSource, type MapMouseEvent, type MapTouchEvent, type PaddingOptions, type StyleSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
-import { frameTilted, type Room, type Spot } from '../../core/frame.ts'
+import { frameInView, hiddenShare, type Room, type Spot } from '../../core/frame.ts'
 import { circle } from '../../core/geo.ts'
 import { normalise, turnBetween, turnTowards } from '../../core/heading.ts'
 import type { Box, ResortPack } from '../../core/resort.ts'
@@ -244,12 +244,12 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
   const spotsOf = (points: [number, number][]): Spot[] =>
     points.map(([lon, lat]) => ({ lat, lon, ele: map.queryTerrainElevation([lon, lat]) ?? undefined }))
   const groundAt = ({ lat, lon }: LatLon) => map.queryTerrainElevation([lon, lat]) ?? undefined
-  const tiltedView = () => ({ bearing: upright, pitch, width: container.clientWidth, height: container.clientHeight, padding: space() })
+  const tiltedView = (lean = pitch) => ({ bearing: upright, pitch: lean, width: container.clientWidth, height: container.clientHeight, padding: space() })
   /**
    * Leaning back, how high the ground is also changes where it shows on screen, and that is
    * only known once the map is there. So this looks where these points ended up, and puts it right in one smooth move.
    */
-  const settleLeaning = (points: [number, number][], room: Room, left = CORRECTIONS) => {
+  const settleLeaning = (points: [number, number][], room: Room, lean: number, left = CORRECTIONS) => {
     const mine = moves
     // 'idle' waits for the mountain's shape too, however late it comes.
     map.once('idle', () => {
@@ -262,12 +262,15 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
         (Math.min(...xs) + Math.max(...xs)) / 2 - (room.left + container.clientWidth - room.right) / 2,
         (Math.min(...ys) + Math.max(...ys)) / 2 - (room.top + container.clientHeight - room.bottom) / 2,
       )
-      if (off < 16 && Math.abs(Math.log2(fits)) < 0.15) return
-      const fit = frameTilted(spotsOf(points), tiltedView(), room, Math.min(maxZoom, 16), groundAt)
+      // The mountains between the camera and the run may only be known now that they have arrived.
+      const { lat, lng } = map.getCenter()
+      const hidden = hiddenShare(spotsOf(points), tiltedView(lean), { centre: { lat, lon: lng }, zoom: map.getZoom() }, groundAt)
+      if (off < 16 && Math.abs(Math.log2(fits)) < 0.15 && hidden <= 0.05) return
+      const fit = frameInView(spotsOf(points), tiltedView(lean), room, Math.min(maxZoom, 16), groundAt)
       if (!fit) return
       moves++
-      map.easeTo({ center: [fit.centre.lon, fit.centre.lat], zoom: fit.zoom, duration: 450, easing: (t) => 1 - (1 - t) ** 3 })
-      settleLeaning(points, room, left - 1)
+      map.easeTo({ center: [fit.centre.lon, fit.centre.lat], zoom: fit.zoom, pitch: fit.pitch, duration: fit.pitch === lean ? 450 : 700, easing: (t) => 1 - (1 - t) ** 3 })
+      settleLeaning(points, room, fit.pitch, left - 1)
     })
   }
 
@@ -530,11 +533,12 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
       if (points.length === 0) return
       if (tilted) {
         const room = { top: top + 24, bottom: bottom + 24, left: 40, right: 40 }
-        const fit = frameTilted(spotsOf(points), tiltedView(), room, Math.min(maxZoom, 16), groundAt)
+        // Leaning back less if a mountain in front would hide the run.
+        const fit = frameInView(spotsOf(points), tiltedView(), room, Math.min(maxZoom, 16), groundAt)
         if (!fit) return
-        map.easeTo({ center: [fit.centre.lon, fit.centre.lat], zoom: fit.zoom, bearing: upright, pitch, padding: space(), duration: over })
+        map.easeTo({ center: [fit.centre.lon, fit.centre.lat], zoom: fit.zoom, bearing: upright, pitch: fit.pitch, padding: space(), duration: over })
         moves++
-        settleLeaning(points, room)
+        settleLeaning(points, room, fit.pitch)
         return
       }
       const [lons, lats] = [points.map(([lon]) => lon), points.map(([, lat]) => lat)]

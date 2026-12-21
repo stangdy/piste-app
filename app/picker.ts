@@ -88,6 +88,9 @@ export function setUpPicker(pack: ResortPack, route: RouteGuide, pins: Pins) {
     return button
   }
   const search = byId('search') as HTMLInputElement
+  // Once searching, it stays tall until it closes: shrinking when a result takes the focus would move the result from under the finger.
+  search.addEventListener('focus', () => search.closest('dialog')!.classList.add('searching'))
+  search.closest('dialog')!.addEventListener('close', (event) => (event.currentTarget as HTMLElement).classList.remove('searching'))
   const find = () => {
     const wanted = plain(search.value.trim())
     picker.classList.toggle('searching', wanted !== '')

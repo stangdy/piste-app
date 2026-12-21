@@ -29,6 +29,14 @@ export function setUpSheet(): void {
   const [sheet, grabber] = [byId('sheet'), byId('grabber')]
   // Things that float above it need to know how much of the screen it takes.
   new ResizeObserver(() => document.body.style.setProperty('--sheet', `${innerHeight - sheet.getBoundingClientRect().top}px`)).observe(sheet)
+  // The on-screen keyboard covers the bottom of the page without making it any shorter, so panels are told how tall it is.
+  const viewport = window.visualViewport
+  const keyboard = () => {
+    if (!viewport) return
+    document.body.style.setProperty('--keyboard', `${Math.max(0, Math.round(innerHeight - viewport.height - viewport.offsetTop))}px`)
+  }
+  viewport?.addEventListener('resize', keyboard)
+  viewport?.addEventListener('scroll', keyboard)
 
   /** Changes what the panel holds, growing or shrinking it to suit rather than jumping. */
   const morph = (change: () => void) => {
@@ -88,7 +96,7 @@ export function setUpSheet(): void {
     dragged = false
     const target = event.target as Element
     // The chart takes sliding fingers, and a long card scrolls.
-    if (target.closest('#line-chart, #line-body, input') || !['browse', 'line', 'pin', 'preview'].includes(mode())) return
+    if (target.closest('#line-body, input') || !['browse', 'line', 'pin', 'preview'].includes(mode())) return
     start = { y: event.clientY, height: sheet.getBoundingClientRect().height, time: event.timeStamp, id: event.pointerId }
     last = { y: event.clientY, time: event.timeStamp, speed: 0 }
   })

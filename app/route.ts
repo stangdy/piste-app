@@ -230,6 +230,9 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     return null
   }
 
+  /** Where the map was before a preview began, to go back to when it ends. */
+  let beforePreview: ((anyway?: boolean) => boolean) | null = null
+
   const close = (how: 'back' | 'ended') => {
     const { onClose } = trip!
     const wasDemo = demo !== null
@@ -252,6 +255,9 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     }
     // Nobody has been anywhere after a demo, so it ends back where it was chosen.
     onClose(wasDemo ? 'back' : how)
+    // However far the preview went, and wherever the map was moved meanwhile.
+    beforePreview?.(true)
+    beforePreview = null
   }
 
   const recentre = () => {
@@ -301,6 +307,7 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     const real = fix !== null && !preview
     // They may have moved since the route was planned. If that leaves no way, the old one will do.
     if (real) plan(trip.to, trip.preferred, trip.hardest, trip.onClose)
+    if (!real) beforePreview = views.remember()
     setMode('navigate')
     if (!real) startDemo(trip.route)
     views.lower(true)

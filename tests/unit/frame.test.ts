@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { frameTilted, type Spot, type View } from '../../core/frame.ts'
+import { frameInView, frameTilted, hiddenShare, type Spot, type View } from '../../core/frame.ts'
 
 const room = { top: 60, bottom: 400, left: 40, right: 40 }
 const flat: View = { bearing: 0, pitch: 0, width: 400, height: 860, padding: { top: 0, bottom: 0, left: 0, right: 0 } }
@@ -73,5 +73,39 @@ describe('frameTilted', () => {
     expect(frameTilted([run[0]!], flat, room, 16)!.zoom).toBe(16)
     expect(frameTilted([], flat, room)).toBeNull()
     expect(frameTilted(run, flat, { ...room, top: 500 })).toBeNull()
+  })
+})
+
+describe('frameInView', () => {
+  // A level run 1 km long, east to west, at 1,000 m, seen from the south.
+  const level: Spot[] = Array.from({ length: 11 }, (_, i) => ({ lat: 45.58, lon: 6.894 + i * 0.00128, ele: 1000 }))
+  const leaning: View = { ...flat, pitch: 66 }
+  const metresNorth = (lat: number) => (lat - 45.58) * 111_320
+  const plain = () => 1000
+  // A ridge 400 m high, 500 m south of the run: between it and a camera low in the south.
+  const ridged = ({ lat }: { lat: number }) => (Math.abs(metresNorth(lat) + 500) < 100 ? 1400 : 1000)
+
+  it('sees all of a run on open ground, and keeps the lean asked for', () => {
+    const fit = frameInView(level, leaning, room, 16, plain)!
+    expect(fit.pitch).toBe(66)
+    expect(hiddenShare(level, leaning, fit, plain)).toBe(0)
+  })
+
+  it('finds the run hidden behind a ridge when leaning far back', () => {
+    const fit = frameTilted(level, leaning, room, 16, ridged)!
+    expect(hiddenShare(level, leaning, fit, ridged)).toBe(1)
+  })
+
+  it('leans back less, until the ridge no longer hides it', () => {
+    const fit = frameInView(level, leaning, room, 16, ridged)!
+    expect(fit.pitch).toBeLessThan(66)
+    expect(fit.pitch).toBeGreaterThanOrEqual(20)
+    expect(hiddenShare(level, { ...leaning, pitch: fit.pitch }, fit, ridged)).toBeLessThanOrEqual(0.05)
+  })
+
+  it('takes the clearest look it can when nothing is clear', () => {
+    const wall = ({ lat }: { lat: number }) => (Math.abs(metresNorth(lat) + 300) < 100 ? 9000 : 1000)
+    const fit = frameInView(level, leaning, room, 16, wall)!
+    expect(fit.pitch).toBe(66)
   })
 })

@@ -117,3 +117,63 @@ export function frameTilted(
   }
   return { centre: toLatLon(cx, cy), zoom }
 }
+
+/** How far short of a point a ridge may stand without hiding it, and by how much it must rise above the line. Metres. */
+const NEAR_END = 60
+const CLEARANCE = 15
+/** Looks this close to clear are clear enough. */
+const MOSTLY_SEEN = 0.05
+
+/**
+ * The share of the points hidden behind higher ground, seen from where the camera sits for this fit.
+ * Points and ground whose height isn't known are taken as seen.
+ */
+export function hiddenShare(spots: readonly Spot[], view: View, fit: { centre: LatLon; zoom: number }, groundAt: (at: LatLon) => number | undefined): number {
+  const known = spots.filter((spot) => spot.ele !== undefined)
+  if (known.length === 0) return 0
+  const { lat, lon } = fit.centre
+  const [across, along] = [Math.cos(lat * RAD) * (EARTH / 360), EARTH / 360]
+  const scale = (WORLD * 2 ** fit.zoom) / EARTH / Math.cos(lat * RAD)
+  const away = (0.5 / Math.tan(((view.fov ?? FOV) * RAD) / 2)) * view.height / scale
+  const [t, b] = [view.pitch * RAD, view.bearing * RAD]
+  const aim = groundAt(fit.centre) ?? known.reduce((sum, spot) => sum + spot.ele!, 0) / known.length
+  // Behind the centre, against the way the top of the screen points, and above it.
+  const camera = { east: -away * Math.sin(t) * Math.sin(b), north: -away * Math.sin(t) * Math.cos(b), up: aim + away * Math.cos(t) }
+  const hidden = known.filter((spot) => {
+    const [east, north] = [(spot.lon - lon) * across, (spot.lat - lat) * along]
+    const length = Math.hypot(east - camera.east, north - camera.north)
+    const steps = Math.max(8, Math.ceil(length / 40))
+    for (let i = 1; i < steps; i++) {
+      const share = i / steps
+      if (length * (1 - share) < NEAR_END) break
+      const [e, n] = [camera.east + (east - camera.east) * share, camera.north + (north - camera.north) * share]
+      const ground = groundAt({ lat: lat + n / along, lon: lon + e / across })
+      if (ground !== undefined && ground > camera.up + (spot.ele! - camera.up) * share + CLEARANCE) return true
+    }
+    return false
+  })
+  return hidden.length / known.length
+}
+
+/**
+ * Fits the points as `frameTilted` does, leaning back less where a mountain in front would hide
+ * them: never further round, so the map keeps facing the way it did.
+ */
+export function frameInView(
+  spots: readonly Spot[],
+  view: View,
+  room: Room,
+  maxZoom = 22,
+  groundAt: (at: LatLon) => number | undefined = () => undefined,
+  leastPitch = 20,
+): { centre: LatLon; zoom: number; pitch: number } | null {
+  let best: { centre: LatLon; zoom: number; pitch: number; hidden: number } | null = null
+  for (let pitch = view.pitch; pitch >= Math.min(leastPitch, view.pitch); pitch -= 8) {
+    const fit = frameTilted(spots, { ...view, pitch }, room, maxZoom, groundAt)
+    if (!fit) continue
+    const hidden = hiddenShare(spots, { ...view, pitch }, fit, groundAt)
+    if (!best || hidden < best.hidden - 0.02) best = { ...fit, pitch, hidden }
+    if (hidden <= MOSTLY_SEEN) break
+  }
+  return best && { centre: best.centre, zoom: best.zoom, pitch: best.pitch }
+}

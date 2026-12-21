@@ -70,7 +70,7 @@ function realStyle(pack: ResortPack, heightTiles: Heights): StyleSpecification {
       ACCURACY_LAYER,
       {
         id: 'run-names', type: 'symbol', source: 'runs', minzoom: 13.5,
-        layout: {
+        layout: { 'text-pitch-alignment': 'viewport',
           'symbol-placement': 'line', 'symbol-spacing': 400,
           'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': 14,
         },
@@ -78,7 +78,7 @@ function realStyle(pack: ResortPack, heightTiles: Heights): StyleSpecification {
       },
       {
         id: 'lift-names', type: 'symbol', source: 'lifts',
-        layout: { 'symbol-placement': 'line-center', 'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': 16 },
+        layout: { 'text-pitch-alignment': 'viewport', 'symbol-placement': 'line-center', 'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': 16 },
         paint: { 'text-color': LIFT_COLOUR, 'text-halo-color': '#fff', 'text-halo-width': 2.5 },
       },
       ROUTE_NAMES(14, 17),

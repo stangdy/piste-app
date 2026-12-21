@@ -46,9 +46,9 @@ export interface Switcher {
   frame(paths: LatLon[][], space: { top: number; bottom: number }): void
   /**
    * Remembers what is on screen. Call the result to go back there, unless the user has moved
-   * the map since. It says whether the map was following them, for that to start again.
+   * the map since (or `anyway`). It says whether the map was following them, for that to start again.
    */
-  remember(): () => boolean
+  remember(): (anyway?: boolean) => boolean
   /** Moves the map just enough to bring a place out from under the controls. */
   reveal(at: LatLon, space: { top: number; bottom: number }): void
   /** Shows a pin on every view, or takes it away. */
@@ -263,8 +263,8 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
     },
     remember() {
       const [before, camera, followed, faced] = [byHand, main.camera(), following, facing]
-      return () => {
-        if (byHand !== before) return false
+      return (anyway = false) => {
+        if (byHand !== before && !anyway) return false
         bearing = camera.bearing
         facing = faced
         main.look(camera, GLIDE)
