@@ -67,4 +67,45 @@ export function nearestRuns(graph: Graph, place: LatLon, limit: number): Spot[] 
 }
 
 /** Everything that counts as the same run or lift as this edge. */
-export const wholeLine = (graph: Graph, edge: Edge): Edge[] => graph.edges.filter((other) => sameLine(edge, other))
+export const wholeLine = (graph: Graph, edge: Edge): Edge[] => {
+  const parts = graph.edges.filter((other) => sameLine(edge, other))
+  return edge.kind === 'run' ? [...parts, ...bridges(graph, parts)] : parts
+}
+
+/** Runs that share a stretch with another run are mapped as two pieces. Stretches up to this long join them. Metres. */
+const SHARED = 400
+
+/**
+ * Where one piece of a run ends and, a short way down another run, the next piece starts, the
+ * stretch between them: so the run is shown, and measured, whole.
+ */
+function bridges(graph: Graph, parts: Edge[]): Edge[] {
+  const ins = new Set(parts.map((part) => part.to))
+  const outs = new Set(parts.map((part) => part.from))
+  const ends = [...ins].filter((node) => !outs.has(node))
+  const starts = new Set([...outs].filter((node) => !ins.has(node)))
+  const mine = new Set(parts)
+  const found = new Set<Edge>()
+  for (const end of ends) {
+    // The shortest way down from here to the start of another piece, on other runs.
+    const best = new Map<number, { metres: number; via: Edge[] }>([[end, { metres: 0, via: [] }]])
+    const queue = [end]
+    while (queue.length) {
+      queue.sort((a, b) => best.get(a)!.metres - best.get(b)!.metres)
+      const node = queue.shift()!
+      const { metres, via } = best.get(node)!
+      if (node !== end && starts.has(node)) {
+        for (const edge of via) found.add(edge)
+        break
+      }
+      for (const edge of graph.edges) {
+        if (edge.from !== node || mine.has(edge) || (edge.kind !== 'run' && edge.kind !== 'link')) continue
+        const onwards = metres + edge.length
+        if (onwards > SHARED || onwards >= (best.get(edge.to)?.metres ?? Infinity)) continue
+        best.set(edge.to, { metres: onwards, via: [...via, edge] })
+        queue.push(edge.to)
+      }
+    }
+  }
+  return [...found]
+}

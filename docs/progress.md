@@ -193,3 +193,5 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - Buildings look like Savoie chalets: a stone ground floor laid in courses of separate stones, shutters, gable balconies, a low wide snowy roof with a dark edge.
 - The difficulty pop-up grows out of its button, and glides back into it after a choice.
 - The Pin button opens a pop-out of saved pins with Drop a pin at the bottom (`app/popout.ts` is shared with Difficulty). Difficulty's colours now have a few words beside them.
+- A run mapped in pieces with a short shared stretch of another run between them (La Chapelle, Les Combes) is shown and measured whole (`wholeLine` in `core/locate.ts`).
+- Run and lift lines have softened edges, so in 3D they don't look stepped.

@@ -46,3 +46,22 @@ describe('line details', () => {
     expect(progress(graph, details, null)).toBeNull()
   })
 })
+
+describe('a run that shares a stretch with another', () => {
+  // La Chapelle is mapped in two pieces, with Grand Soliet's name on the stretch between them.
+  const details = lineDetails(graph, named('La Chapelle'))
+
+  it('is shown and measured whole, the shared stretch included', () => {
+    const names = new Set(details.parts.map((part) => part.name))
+    expect(names).toEqual(new Set(['La Chapelle', 'Grand Soliet']))
+    const way = details.chain.map((index) => graph.edges[index]!)
+    // One unbroken way down, from its top to its bottom.
+    way.slice(1).forEach((part, i) => expect(part.from).toBe(way[i]!.to))
+    expect(way.filter((part) => part.name === 'Grand Soliet').reduce((sum, part) => sum + part.length, 0)).toBeLessThan(400)
+    expect(details.length).toBeGreaterThan(2500)
+  })
+
+  it('takes in no more of the other run than the stretch it shares', () => {
+    expect(details.parts.filter((part) => part.name === 'Grand Soliet')).toHaveLength(1)
+  })
+})

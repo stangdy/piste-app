@@ -1,7 +1,7 @@
 import type { ExpressionSpecification } from 'maplibre-gl'
 import type { ResortPack } from '../../core/resort.ts'
 import type { Scenery } from '../../core/scenery.ts'
-import { ACCURACY_LAYER, directions, pathLayers, byZoom, ROUTE_NAMES, routeLayers, stepBack, FONT, LIFT_COLOUR, resortSources, RUN_COLOUR } from './layers.ts'
+import { ACCURACY_LAYER, directions, EDGE, pathLayers, byZoom, ROUTE_NAMES, routeLayers, stepBack, FONT, LIFT_COLOUR, resortSources, RUN_COLOUR } from './layers.ts'
 import type { Heights } from '../resorts.ts'
 import { heightSource, SKY, tiltable } from './heights.ts'
 import { createScaleView, type MapView, type Pose } from './map-view.ts'
@@ -79,9 +79,9 @@ export function createPisteMap(container: HTMLElement, pack: ResortPack, up: num
       { id: 'areas', type: 'fill', source: 'areas', paint: { 'fill-color': '#fff', 'fill-opacity': 0.55 } },
       ...pathLayers(9, 22),
       { id: 'runs-casing', type: 'line', source: 'runs', layout: round, paint: { 'line-color': '#fff', 'line-opacity': 0.85, 'line-width': growing(7.5, 36), 'line-blur': growing(1, 8) } },
-      { id: 'runs', type: 'line', source: 'runs', layout: round, paint: { 'line-color': RUN_COLOUR, 'line-width': growing(4, 12) } },
+      { id: 'runs', type: 'line', source: 'runs', layout: round, paint: { 'line-blur': EDGE, 'line-color': RUN_COLOUR, 'line-width': growing(4, 12) } },
       { id: 'lifts-casing', type: 'line', source: 'lifts', paint: { 'line-color': '#fff', 'line-width': byZoom(3.5, 5) } },
-      { id: 'lifts', type: 'line', source: 'lifts', paint: { 'line-color': CABLE_COLOUR, 'line-width': byZoom(2, 2.5) } },
+      { id: 'lifts', type: 'line', source: 'lifts', paint: { 'line-blur': EDGE / 2, 'line-color': CABLE_COLOUR, 'line-width': byZoom(2, 2.5) } },
       ...routeLayers(5, 14),
       ACCURACY_LAYER,
       // What stands on the mountain goes here: over the lines, and under everything there is to read.
