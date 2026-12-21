@@ -1,53 +1,245 @@
 import { byId } from './dom.ts'
-import { mode } from './mode.ts'
+import { beforeMode, mode } from './mode.ts'
 
-/** How far a finger has to pull it. Pixels. */
-const PULL = 30
+/** A finger has to move this far before the panel moves with it, so that taps stay taps. Pixels. */
+const SLOP = 8
+/** Pulled this far, the panel goes on to the next size when let go. Pixels. */
+const PULL = 40
+/** Pulled up this far with the shortcuts showing, it opens "Where to?". Pixels. */
+const OPEN_FULL = 70
+/** Let go this fast, it goes on whatever the distance. Pixels a millisecond. */
+const FLICK = 0.5
+/** A finger pulling a panel down this far closes it. Pixels. */
+const CLOSE = 100
 /** On screens shorter than this, the map needs the room more than the shortcuts do. Pixels. */
 const SHORT = 700
+/** How long panels take to change. Milliseconds. */
+const MOVE = 320
+/** Starts quickly and settles gently, as Apple's panels do. */
+const EASE = 'cubic-bezier(0.2, 0.9, 0.3, 1)'
 
-/** The panel along the bottom. Its handle hides and shows the shortcuts, and pulling it down closes anything else in it. */
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/**
+ * The panel along the bottom follows a finger. In browse mode, pulled up it shows the shortcuts and
+ * then "Where to?"; pulled down it hides them. A card pulled down closes. Any change of what it
+ * holds grows or shrinks it smoothly, and the bigger panels slide in and out.
+ */
 export function setUpSheet(): void {
   const [sheet, grabber] = [byId('sheet'), byId('grabber')]
-  // Things that float above it need to know how tall it is.
+  // Things that float above it need to know how much of the screen it takes.
   new ResizeObserver(() => document.body.style.setProperty('--sheet', `${innerHeight - sheet.getBoundingClientRect().top}px`)).observe(sheet)
 
-  const open = (on: boolean) => {
-    document.body.classList.toggle('folded', !on)
-    grabber.setAttribute('aria-expanded', String(on))
-  }
-  open(innerHeight >= SHORT)
-
-  let from: number | null = null
-  let pulled = false
-  sheet.addEventListener('pointerdown', (event) => {
-    pulled = false
-    // Elsewhere in the panel, a finger may be scrolling or sliding along the chart.
-    const { top } = sheet.getBoundingClientRect()
-    from = event.clientY - top < 44 ? event.clientY : null
-  })
-  addEventListener('pointerup', (event) => {
-    if (from === null) return
-    const moved = event.clientY - from
-    from = null
-    if (Math.abs(moved) < PULL) return
-    pulled = true
-    if (mode() === 'browse') open(moved < 0)
-    else if (moved > 0) sheet.querySelector<HTMLElement>(`[data-mode-of="${mode()}"] .x`)?.click()
-  })
-  grabber.addEventListener('click', () => {
-    if (!pulled && mode() === 'browse') open(document.body.classList.contains('folded'))
-  })
-
-  for (const dialog of document.querySelectorAll('dialog')) {
-    // What slides under the title would muddle it.
-    dialog.addEventListener('scroll', () => dialog.classList.toggle('scrolled', dialog.scrollTop > 4))
-    // A tap beside a panel closes it. Its own padding counts as the panel.
-    dialog.addEventListener('click', (event) => {
-      if (event.target !== dialog) return
-      const { left, right, top, bottom } = dialog.getBoundingClientRect()
-      const inside = event.clientX >= left && event.clientX <= right && event.clientY >= top && event.clientY <= bottom
-      if (!inside) dialog.close()
+  /** Changes what the panel holds, growing or shrinking it to suit rather than jumping. */
+  const morph = (change: () => void) => {
+    const before = sheet.getBoundingClientRect().height
+    change()
+    // Text often changes just after, in the same moment; measure once it has.
+    queueMicrotask(() => {
+      const after = sheet.getBoundingClientRect().height
+      if (still() || Math.abs(after - before) < 2) return
+      sheet.getAnimations().forEach((animation) => animation.id === 'size' && animation.cancel())
+      sheet.animate([{ height: `${before}px` }, { height: `${after}px` }], { id: 'size', duration: MOVE, easing: EASE })
     })
   }
+  beforeMode(morph)
+
+  const fold = (on: boolean) =>
+    morph(() => {
+      document.body.classList.toggle('folded', on)
+      grabber.setAttribute('aria-expanded', String(!on))
+    })
+  document.body.classList.toggle('folded', innerHeight < SHORT)
+  grabber.setAttribute('aria-expanded', String(innerHeight >= SHORT))
+  grabber.addEventListener('click', () => {
+    if (dragged || mode() !== 'browse') return
+    fold(!document.body.classList.contains('folded'))
+  })
+
+  /** Puts it back where it belongs from wherever a finger left it. */
+  const settle = () => {
+    const [height, moved] = [sheet.style.height, sheet.style.translate]
+    sheet.style.height = sheet.style.translate = ''
+    if (still()) return
+    const frames: Keyframe[] = [{}, {}]
+    if (height) [frames[0]!.height, frames[1]!.height] = [height, `${sheet.getBoundingClientRect().height}px`]
+    if (moved) [frames[0]!.translate, frames[1]!.translate] = [moved, '0 0']
+    sheet.animate(frames, { duration: MOVE, easing: EASE })
+  }
+
+  /** Opens "Where to?" so that it seems to grow out of the panel. */
+  const openFull = () => {
+    const from = sheet.getBoundingClientRect().top
+    // As if "Where to?" were pressed, which the pull would otherwise not count as a press.
+    dragged = false
+    byId('go').click()
+    const picker = byId('picker')
+    picker.getAnimations().forEach((animation) => animation.cancel())
+    if (!still()) picker.animate([{ translate: `0 ${Math.max(0, from - picker.getBoundingClientRect().top)}px` }, { translate: '0 0' }], { duration: MOVE, easing: EASE })
+    // Hidden behind it now, so it can go straight back.
+    sheet.style.height = sheet.style.translate = ''
+  }
+
+  let start: { y: number; height: number; time: number; id: number } | null = null
+  let dragging = false
+  let dragged = false
+  let last = { y: 0, time: 0, speed: 0 }
+  sheet.addEventListener('pointerdown', (event) => {
+    dragged = false
+    const target = event.target as Element
+    // The chart takes sliding fingers, and a long card scrolls.
+    if (target.closest('#line-chart, #line-body, input') || !['browse', 'line', 'pin', 'preview'].includes(mode())) return
+    start = { y: event.clientY, height: sheet.getBoundingClientRect().height, time: event.timeStamp, id: event.pointerId }
+    last = { y: event.clientY, time: event.timeStamp, speed: 0 }
+  })
+  // Followed anywhere on screen: a quick finger is off the panel before it starts to move.
+  addEventListener('pointermove', (event) => {
+    if (!start || event.pointerId !== start.id) return
+    const pulled = event.clientY - start.y
+    if (!dragging && Math.abs(pulled) < SLOP) return
+    if (!dragging) {
+      dragging = true
+      sheet.setPointerCapture(event.pointerId)
+      sheet.getAnimations().forEach((animation) => animation.cancel())
+    }
+    const gap = Math.max(1, event.timeStamp - last.time)
+    last = { y: event.clientY, time: event.timeStamp, speed: (event.clientY - last.y) / gap }
+    const folded = document.body.classList.contains('folded')
+    const browse = mode() === 'browse'
+    if (pulled < 0) {
+      // Up: it grows, freely while there is somewhere to go, and grudgingly when there isn't.
+      sheet.style.translate = ''
+      sheet.style.height = `${start.height - (browse ? pulled : pulled * 0.25)}px`
+    } else {
+      sheet.style.height = ''
+      sheet.style.translate = `0 ${browse && folded ? pulled * 0.25 : pulled}px`
+    }
+  })
+  const end = (event: PointerEvent) => {
+    if (!start || event.pointerId !== start.id) return
+    const pulled = event.clientY - start.y
+    start = null
+    if (!dragging) return
+    dragging = false
+    dragged = true
+    const speed = last.speed
+    const folded = document.body.classList.contains('folded')
+    if (event.type === 'pointercancel') return settle()
+    if (mode() === 'browse') {
+      const up = -pulled > PULL || speed < -FLICK
+      const down = pulled > PULL || speed > FLICK
+      if (up && (!folded ? -pulled > OPEN_FULL || speed < -FLICK : -pulled > 3 * OPEN_FULL)) return openFull()
+      if (up && folded) {
+        sheet.style.height = ''
+        return fold(false)
+      }
+      if (down && !folded) {
+        sheet.style.translate = ''
+        return fold(true)
+      }
+      return settle()
+    }
+    if (pulled > CLOSE || (pulled > PULL && speed > FLICK)) sheet.querySelector<HTMLElement>(`[data-mode-of="${mode()}"] .x`)?.click()
+    settle()
+  }
+  addEventListener('pointerup', end)
+  addEventListener('pointercancel', end)
+  // A pull that ends over a button is not a press of it.
+  sheet.addEventListener(
+    'click',
+    (event) => {
+      if (!dragged) return
+      dragged = false
+      event.stopPropagation()
+      event.preventDefault()
+    },
+    { capture: true },
+  )
+
+  for (const dialog of document.querySelectorAll('dialog')) slideable(dialog)
+}
+
+/** Bigger panels slide up to open, slide down to close, and follow a finger pulling them down by the top. */
+function slideable(dialog: HTMLDialogElement) {
+  const close = dialog.close.bind(dialog)
+  const showModal = dialog.showModal.bind(dialog)
+  let leaving: Animation | null = null
+  const out = (from = '0 0', value?: string) => {
+    if (!dialog.open || leaving) return
+    if (still()) return close(value)
+    dialog.getAnimations().forEach((animation) => animation.cancel())
+    leaving = dialog.animate([{ translate: from }, { translate: '0 100%' }], { duration: 220, easing: 'cubic-bezier(0.4, 0, 1, 1)' })
+    try {
+      dialog.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, pseudoElement: '::backdrop' })
+    } catch {
+      // Older browsers can't fade the shade behind; it goes at the end instead.
+    }
+    leaving.onfinish = () => {
+      leaving = null
+      close(value)
+    }
+  }
+  dialog.close = (value?: string) => out(undefined, value)
+  dialog.showModal = () => {
+    // Asked back while it was leaving: it stays.
+    if (leaving) {
+      leaving.cancel()
+      leaving = null
+      dialog.getAnimations().forEach((animation) => animation.cancel())
+    }
+    if (!dialog.open) showModal()
+  }
+  // Escape, and the ✕ buttons that close it without code.
+  dialog.addEventListener('cancel', (event) => {
+    event.preventDefault()
+    dialog.close()
+  })
+  for (const form of dialog.querySelectorAll<HTMLFormElement>('form[method="dialog"]')) {
+    form.addEventListener('submit', (event) => {
+      event.preventDefault()
+      dialog.close()
+    })
+  }
+
+  // A tap beside a panel closes it. Its own padding counts as the panel.
+  dialog.addEventListener('click', (event) => {
+    if (event.target !== dialog) return
+    const { left, right, top, bottom } = dialog.getBoundingClientRect()
+    if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) dialog.close()
+  })
+
+  let start: { y: number; id: number } | null = null
+  let dragging = false
+  let last = { y: 0, time: 0, speed: 0 }
+  dialog.addEventListener('pointerdown', (event) => {
+    const target = event.target as Element
+    // Only by the top: further down, a finger is scrolling the list.
+    if (event.clientY - dialog.getBoundingClientRect().top > 64 || target.closest('input, .x')) return
+    start = { y: event.clientY, id: event.pointerId }
+    last = { y: event.clientY, time: event.timeStamp, speed: 0 }
+  })
+  addEventListener('pointermove', (event) => {
+    if (!start || event.pointerId !== start.id) return
+    const pulled = event.clientY - start.y
+    if (!dragging && pulled < SLOP) return
+    if (!dragging) {
+      dragging = true
+      dialog.setPointerCapture(event.pointerId)
+    }
+    last = { y: event.clientY, time: event.timeStamp, speed: (event.clientY - last.y) / Math.max(1, event.timeStamp - last.time) }
+    dialog.style.translate = `0 ${Math.max(0, pulled)}px`
+  })
+  const end = (event: PointerEvent) => {
+    if (!start || event.pointerId !== start.id) return
+    const pulled = event.clientY - start.y
+    start = null
+    if (!dragging) return
+    dragging = false
+    const moved = dialog.style.translate
+    dialog.style.translate = ''
+    if (event.type !== 'pointercancel' && (pulled > CLOSE || (pulled > PULL && last.speed > FLICK))) return out(moved)
+    if (!still()) dialog.animate([{ translate: moved }, { translate: '0 0' }], { duration: MOVE, easing: EASE })
+  }
+  addEventListener('pointerup', end)
+  addEventListener('pointercancel', end)
 }

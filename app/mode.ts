@@ -16,7 +16,10 @@ export type Mode =
 export const mode = () => document.body.dataset['mode'] as Mode
 const listeners: ((next: Mode) => void)[] = []
 export const onMode = (listener: (next: Mode) => void) => void listeners.push(listener)
+/** Called with each change, to make it, so that it can be eased in. */
+let wrap = (change: () => void) => change()
+export const beforeMode = (wrapper: (change: () => void) => void) => void (wrap = wrapper)
 export function setMode(next: Mode) {
-  document.body.dataset['mode'] = next
+  if (mode() !== next) wrap(() => void (document.body.dataset['mode'] = next))
   for (const listener of listeners) listener(next)
 }

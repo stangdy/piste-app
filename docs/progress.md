@@ -69,7 +69,7 @@ Needed for Phase 2:
 - The prototype, `sainte-foy-piste-overlay.html`.
 
 
-Top bar on iPhone (2026-12-20): iOS draws the bar behind the clock itself, over any installed web app (WebKit bugs 317153 and 301994), so the map can't fill it. `black-translucent` is deprecated and can blur the top of fresh installs; don't bring it back. The bar appears to copy the page background, so `body` is the app's dark blue.
+Top bar on iPhone (2026-12-20): iOS draws the bar behind the clock itself, over any installed web app (WebKit bugs 317153 and 301994), so the map can't fill it. `black-translucent` is deprecated and can blur the top of fresh installs; don't bring it back. The bar appears to copy the page background, so `body` was the app's dark blue. Since 2026-12-21 it is light grey (#f2f2f7), to suit the glass look; iOS then draws a dark clock.
 
 Compass, current run, rotation and routes (2026-12-20, published the same day):
 - **Facing beam** (`app/heading.ts`, `core/heading.ts`): compass when still, GPS direction above 2 m/s. iPhones and newer Android Chrome ask permission, after a tap. Directions are magnetic, about 3 degrees off true in the Alps.
@@ -121,3 +121,10 @@ Scenery, new look and moving lifts (2026-12-20, branch `scenery`, waiting for An
 - **Glass** (Andy asked for the latest iOS look): panels, buttons and the side controls are see-through and blurred, with light along their edges; switch and slider thumbs swell into clear glass while held. Off with glove mode, with 3D detail off, and when the phone asks for less transparency or more contrast. Every label measured at 4.6:1 or better over the satellite map.
 - Browser tests run as a phone with little memory, so without scenery, except the "3D detail" test.
 - Not checked: speed, heat and battery with scenery on a real iPhone. It runs at 60 frames a second on Andy's Mac.
+
+Smoother panels and 3D framing (2026-12-21, branch `smooth-panel`):
+- **Tapping a run in 3D** (`core/frame.ts`): the map library fits as if looking straight down, and aims at the ground under its centre, which can be hundreds of metres below the run. `frameTilted` allows for both, so the run fills the space above the card in one move. Up to three small corrections follow once the mountain's shape has arrived (`settleLeaning`).
+- **Panel follows the finger** (`app/sheet.ts`): pull down to hide the shortcuts or close a card; pull up to show them, and further to open "Where to?", which grows out of the panel. Bigger panels slide in, slide out, and can be pulled down by their top to close. The panel grows and shrinks smoothly whenever what it holds changes (`beforeMode` in `app/mode.ts`).
+- Notes, banner and buttons that come and go fade and slide rather than pop.
+- The bar behind the iPhone clock is light grey again (#f2f2f7), to suit the glass look.
+- Browser tests wait for panels to finish sliding away before touching the map.
