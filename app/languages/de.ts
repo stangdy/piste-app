@@ -316,6 +316,7 @@ export default {
   "drag lift": "Schlepplift",
   "east": "Osten",
   "gentle": "sanfte",
+  "funicular": "Standseilbahn",
   "gondola": "Gondelbahn",
   "green": "Grün",
   "green run": "grüne Piste",

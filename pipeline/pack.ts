@@ -9,6 +9,9 @@ const LIFT_TYPES = new Map<string, LiftStyle['type']>([
   ['cable_car', 'cabin'], ['gondola', 'cabin'], ['mixed_lift', 'chair'], ['chair_lift', 'chair'],
   ['drag_lift', 'drag'], ['t-bar', 'drag'], ['j-bar', 'drag'], ['platter', 'drag'], ['rope_tow', 'drag'], ['magic_carpet', 'carpet'],
 ])
+/** Funiculars are railways, not aerialways, on the map; a lift all the same, mostly in a tunnel. */
+const liftType = (tags: Record<string, string>): LiftStyle['type'] | undefined =>
+  tags['railway'] === 'funicular' ? 'train' : LIFT_TYPES.get(tags['aerialway'] ?? '')
 /** Metres between chairs where the map doesn't say how many people the lift carries, and the limits of belief. */
 const USUALLY_APART = 40
 const [CLOSEST, FURTHEST] = [8, 400]
@@ -37,7 +40,8 @@ export function buildPack(config: ResortConfig, source: Source, terrain: Box, of
     return { lat: p.lat, lon: p.lon, ele }
   }
 
-  const belongs = resortLines(source.elements, boundary)
+  const belongs = resortLines(source.elements, boundary, config.bbox)
+  for (const id of config.leaveOut ?? []) belongs.delete(id)
   const lines: Line[] = []
   const areas: Area[] = []
   for (const e of source.elements) {
@@ -45,7 +49,7 @@ export function buildPack(config: ResortConfig, source: Source, terrain: Box, of
     if (e.type !== 'way' || !e.geometry || !e.nodes) continue
     if (!belongs.has(e.id)) continue
 
-    const isLift = LIFT_TYPES.has(tags['aerialway'] ?? '')
+    const isLift = liftType(tags) !== undefined
     const pisteType = tags['piste:type']
     if (!isLift && pisteType !== 'downhill' && pisteType !== 'connection') continue
 
@@ -68,8 +72,18 @@ export function buildPack(config: ResortConfig, source: Source, terrain: Box, of
     })
   }
 
+  // Connections the map misses, from the resort's settings: short paths both ways between two map nodes.
+  const nodeAt = new Map<number, LatLon>()
+  for (const e of source.elements) e.nodes?.forEach((node, i) => e.geometry?.[i] && nodeAt.set(node, e.geometry[i]!))
+  const linkProblems: string[] = []
+  ;(config.links ?? []).forEach(({ nodes }, i) => {
+    const ends = nodes.map((node) => nodeAt.get(node))
+    if (ends.some((end) => !end)) return linkProblems.push(`link ${i + 1} names a map node that is not in the data`)
+    lines.push({ id: -(i + 1), kind: 'run', name: null, difficulty: null, bothWays: true, duration: null, points: ends.map((end) => withHeight(end!)), nodeIds: [...nodes] })
+  })
+
   const { graph, warnings } = buildGraph(lines, config.joinDistance)
-  const problems = check(config, lines, graph)
+  const problems = [...linkProblems, ...check(config, lines, graph)]
 
   const places = source.elements.flatMap((e): Place[] => {
     const kind = placeKind(e)
@@ -141,9 +155,12 @@ export function buildPack(config: ResortConfig, source: Source, terrain: Box, of
  * Lifts and runs of this resort. Runs may stray over the boundary, so one that
  * lies outside still counts if it continues a run of the same name from inside.
  */
-function resortLines(elements: OsmElement[], boundary: LatLon[]): Set<number> {
-  const ways = elements.filter((e) => e.type === 'way' && e.geometry && e.nodes && (e.tags?.['piste:type'] || e.tags?.['aerialway']))
-  const inside = ways.filter((e) => insidePolygon(e.geometry![e.geometry!.length >> 1]!, boundary))
+function resortLines(elements: OsmElement[], boundary: LatLon[], [south, west, north, east]: Box): Set<number> {
+  const ways = elements.filter((e) => e.type === 'way' && e.geometry && e.nodes && (e.tags?.['piste:type'] || e.tags?.['aerialway'] || e.tags?.['railway'] === 'funicular'))
+  // A ski area mapped together with its neighbour is cut down to the resort's box.
+  const inBox = ({ lat, lon }: LatLon) => lat >= south && lat <= north && lon >= west && lon <= east
+  const middle = (e: OsmElement) => e.geometry![e.geometry!.length >> 1]!
+  const inside = ways.filter((e) => insidePolygon(middle(e), boundary) && inBox(middle(e)))
   const belongs = new Set(inside.map((e) => e.id))
   const queue = [...inside]
   for (const known of queue) {
@@ -151,7 +168,7 @@ function resortLines(elements: OsmElement[], boundary: LatLon[]): Set<number> {
     if (!name) continue
     const nodes = new Set(known.nodes)
     for (const e of ways) {
-      if (belongs.has(e.id) || nameOf(e) !== name || !e.nodes!.some((node) => nodes.has(node))) continue
+      if (belongs.has(e.id) || nameOf(e) !== name || !inBox(middle(e)) || !e.nodes!.some((node) => nodes.has(node))) continue
       belongs.add(e.id)
       queue.push(e)
     }
@@ -166,7 +183,7 @@ function liftStyles(elements: OsmElement[], graph: ResortPack['graph']): Record<
       const [people, seats] = [Number(tags['aerialway:capacity']), Number(tags['aerialway:occupancy'])]
       const apart = people > 0 && seats > 0 ? ((edge.length / edge.time) * 3600 * seats) / people : USUALLY_APART
       return [edge.name!, {
-        type: LIFT_TYPES.get(tags['aerialway'] ?? '') ?? 'chair',
+        type: liftType(tags) ?? 'chair',
         bubble: tags['aerialway:bubble'] === 'yes',
         apart: Math.round(Math.max(CLOSEST, Math.min(FURTHEST, apart))),
       }]
@@ -182,8 +199,11 @@ function check(config: ResortConfig, lines: Line[], graph: ResortPack['graph']):
   for (const name of Object.keys(config.lifts)) if (!found.includes(name)) problems.push(`lift "${name}" is not on the map`)
   for (const name of found) if (!name || !(name in config.lifts)) problems.push(`lift "${name}" is not in resort.json`)
 
-  // Nobody should be stranded: every lift must be reachable from the top of every other.
-  const lifts = graph.edges.filter((edge) => edge.kind === 'lift')
+  // Nobody should be stranded: every lift must be reachable from the top of every other,
+  // except those in a beginners' area of their own.
+  const alone = new Set(config.standalone ?? [])
+  for (const name of alone) if (!found.includes(name)) problems.push(`"${name}" is listed as standalone, but is not a lift`)
+  const lifts = graph.edges.filter((edge) => edge.kind === 'lift' && !alone.has(edge.name ?? ''))
   for (const from of lifts) {
     const nodes = reachable(graph, from.to)
     for (const to of lifts) {

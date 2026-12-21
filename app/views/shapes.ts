@@ -196,6 +196,8 @@ function windows(shape: Shape, a: Flat, b: Flat, eave: number, shutter: Colour, 
 export function liftWorks(lifts: { line: Spot[]; style: LiftStyle }[]): { shape: ArrayBuffer; cables: Cable[][] } {
   const shape = new Shape()
   const cables = lifts.map(({ line, style }) => {
+    // A funicular runs in a tunnel: nothing to see above ground.
+    if (style.type === 'train') return []
     if (style.type === 'carpet') {
       for (let i = 1; i < line.length; i++) belt(shape, line[i - 1]!, line[i]!)
       return []

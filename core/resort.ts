@@ -54,6 +54,15 @@ export interface ResortConfig {
   /** The resort's webcams, where they stand on its piste map. */
   webcams: Webcam<WebcamPlace>[]
   baseMaps: BaseMap[]
+  /** OSM ways to ignore: mapping mistakes, or lifts that are not for skiing. */
+  leaveOut?: number[]
+  /**
+   * Places where skiers can pass but the map misses it: pairs of OSM node ids, joined by a short
+   * path that can be taken both ways. Each is checked on the satellite map; see `note`.
+   */
+  links?: { nodes: [number, number]; note: string }[]
+  /** Lifts in a beginners' area of their own, which need not connect to the rest. */
+  standalone?: string[]
 }
 
 /** One season's lift hours. */
@@ -104,7 +113,8 @@ export interface Place {
 
 /** What a lift looks like, to draw it. */
 export interface LiftStyle {
-  type: 'chair' | 'cabin' | 'drag' | 'carpet'
+  /** A train is a funicular: it runs on rails, mostly in a tunnel. */
+  type: 'chair' | 'cabin' | 'drag' | 'carpet' | 'train'
   /** Chairs with a windshield that closes over them. */
   bubble: boolean
   /** Metres between one chair or cabin and the next. */
