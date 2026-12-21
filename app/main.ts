@@ -1,5 +1,6 @@
 import { createDrawnMap } from '../core/drawn-map.ts'
 import { normalise } from '../core/heading.ts'
+import { chooseResort } from './choose-resort.ts'
 import { setUpCompass } from './compass.ts'
 import { byId } from './dom.ts'
 import { resortTiles, setUpDownload } from './download.ts'
@@ -17,7 +18,7 @@ import { setUpPins } from './pins.ts'
 import { createWebPlatform } from './platform/web.ts'
 import { setUpPosition } from './position.ts'
 import { setUpRoute } from './route.ts'
-import { loadResort } from './resorts.ts'
+import { catalog, loadResort } from './resorts.ts'
 import { setUpSun } from './sun.ts'
 import { setUpLiftsOpen } from './lifts-open.ts'
 import { setUpWebcams } from './webcams.ts'
@@ -45,7 +46,9 @@ setUpSheet()
 
 let noticeTimer: ReturnType<typeof setTimeout> | undefined
 
-const { pack, terrainUrl, heights, scenery, pictures } = await loadResort()
+const resort = await chooseResort(platform)
+byId('switch-resort').addEventListener('click', resort.change)
+const { pack, terrainUrl, heights, scenery, pictures } = await loadResort(resort.id)
 const detail = await setUpDetail(platform)
 // Blurring what is behind the controls is work too, so phones that can't keep up get nearly solid ones.
 detail.onScenery((rich) => document.body.classList.toggle('glass', rich))
@@ -61,7 +64,7 @@ const here = setUpHere(pack, views)
 const say = (text: string) => notice(text, true)
 const route = setUpRoute({ platform, pack, views, here, heading, follow: () => position.follow(), pretend: (fix) => position.pretend(fix), glide: (fix, seconds) => position.glide(fix, seconds), say })
 const pins = await setUpPins({ platform, pack, views, here, route, release: () => position.onUserMove(), say })
-setUpPicker(pack, route, pins)
+await setUpPicker(platform, pack, route, pins)
 const sun = setUpSun(pack, heights, views, () => !detail.rich())
 setUpWebcams(platform, pack)
 const liftsOpen = setUpLiftsOpen(platform, pack, () => lines.redraw())
@@ -84,7 +87,7 @@ const position = setUpPosition(
 setUpSos(platform, pack, position.real)
 const friends = await setUpFriends({ platform, pack, views, real: position.real, show: pins.show, say })
 
-void setUpDownload(platform, resortTiles(pack, surroundings(pack), heights))
+void setUpDownload(platform, resortTiles(pack, surroundings(pack), heights), pack.id, catalog.map(({ id }) => id).filter((id) => id !== pack.id))
 
 /** Shows a message until the next one, or only for a few seconds. */
 function notice(text: string, fleeting = false) {

@@ -84,7 +84,9 @@ button {
 }
 button:active { filter: brightness(0.9); }
 button:disabled { opacity: 0.5; }
-:is(button, .call, .toggle input, input, summary):focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+:focus-visible { outline: none; }
+/* A ring shows where they are only when they move about with a keyboard, never after a tap. */
+.keys :is(button, .call, .toggle input, input, summary):focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 button svg { display: block; width: 24px; height: 24px; fill: none; stroke: currentcolor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .plain, .chip, .soft { background: var(--fill); color: var(--blue-ink); }
 .tinted { background: rgb(0 113 227 / 12%); color: var(--blue-ink); }
@@ -218,7 +220,7 @@ body:not(.demo) #demo-badge { display: none; }
 #home { --disc: #0071e3; }
 #food { --disc: #c2410c; }
 #toilets { --disc: #0f766e; }
-#lifts { --disc: #6b3fa0; }
+#max-run { --disc: var(--run, #e0202b); }
 #drop { --disc: #c9005f; }
 #download { width: 100%; margin-top: 12px; font-variant-numeric: tabular-nums; }
 /* Glove mode has no handle to bring them back with. */
@@ -244,7 +246,7 @@ dialog[open] { animation: none !important; } }
 #line-chart { height: 76px; cursor: crosshair; }
 /* The chart's box is all one slider: no scrolling, and no text selection on a long press, which on iPhones takes the finger away. */
 #line-body .group:has(#line-chart) { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-#line-chart:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.keys #line-chart:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 #line-chart svg { display: block; width: 100%; height: 100%; }
 #line-chart .ground { fill: var(--run); opacity: 0.16; }
 #line-chart .slope { fill: none; stroke: var(--run); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
@@ -422,7 +424,7 @@ fieldset label:has([value='novice']) { --run: #15803d; }
 fieldset label:has([value='easy']) { --run: #1667e0; }
 fieldset label:has([value='intermediate']) { --run: #d81f29; }
 fieldset label:has([value='advanced']) { --run: #111111; }
-:is(fieldset, .segments) label:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+.keys :is(fieldset, .segments) label:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
 summary { padding: 14px 4px; border-top: 1px solid var(--line); font-size: 19px; font-weight: 600; touch-action: manipulation; }
 dialog .choice { min-height: 50px; margin-bottom: 8px; padding: 8px 14px; border-radius: 18px; background: var(--fill); color: var(--ink); font-weight: 500; text-align: left; }
 .problem { margin-bottom: 12px; padding: 12px 15px; border-radius: var(--corner); background: var(--ink); color: #fff; font-weight: 600; }
@@ -451,7 +453,7 @@ dialog .choice { min-height: 50px; margin-bottom: 8px; padding: 8px 14px; border
 
 /* Glove mode: fewer buttons, and nothing small. */
 .gloves { --corner: 37px; --button: 72px; --main: 74px; --text: 21px; --title: 25px; --small: 17px; }
-.gloves :is(#compass, #tilt, #grabber, #lifts, #pin-save, #pin-share, #preview-steps, #preview-way) { display: none; }
+.gloves :is(#compass, #tilt, #grabber, #pin-save, #pin-share, #preview-steps, #preview-way) { display: none; }
 .gloves #side svg { width: 34px; height: 34px; }
 .gloves :is(#go, dialog .choice) { font-size: 21px; }
 .gloves #shortcuts button { font-size: 16px; }
@@ -533,3 +535,19 @@ dialog .choice { min-height: 50px; margin-bottom: 8px; padding: 8px 14px; border
 .inset .friend b { display: none; }
 .inset .friend span { width: 14px; height: 14px; border-width: 2px; font-size: 0; }
 #friends .join button { flex: none; width: auto; padding-inline: 24px; }
+
+/* Choosing a resort */
+#resort-list { display: grid; gap: 12px; }
+#resort-list .resort { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 84px; padding: 10px; border-radius: 18px; background: var(--fill); color: var(--ink); text-align: left; }
+#resort-list .resort img { width: 64px; height: 64px; flex: none; border-radius: 12px; object-fit: cover; }
+#resort-list .resort span { display: grid; gap: 2px; }
+#resort-list .resort b { font-size: 19px; }
+#resort-list .resort small { color: var(--blue-ink); font-size: 15px; font-weight: 600; }
+#resort-list .resort[aria-current='true'] { box-shadow: inset 0 0 0 3px var(--accent); }
+
+/* The hardest run they'll ski, in its colour */
+
+#max-run-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#max-run-choices button { display: flex; align-items: center; justify-content: flex-start; gap: 12px; min-height: 64px; padding: 0 16px; border-radius: 16px; background: var(--fill); color: var(--ink); font-size: 18px; font-weight: 600; }
+#max-run-choices .run-dot { width: 26px; height: 26px; flex: none; border-radius: 50%; background: var(--run); }
+#max-run-choices button[aria-pressed='true'] { background: #fff; box-shadow: var(--gleam); }

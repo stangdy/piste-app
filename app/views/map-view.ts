@@ -496,6 +496,8 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
       if (projection !== TRUE_TO_LIFE) return
       void loaded.then(() => {
         const source = map.getSource<ImageSource>('sunlight')
+        // The white glow round runs would shine through the shade, so it goes while the sun is shown.
+        for (const glow of ['areas', 'runs-casing']) if (map.getLayer(glow)) map.setLayoutProperty(glow, 'visibility', shade ? 'none' : 'visible')
         if (!shade) {
           if (map.getLayer('sunlight')) map.setLayoutProperty('sunlight', 'visibility', 'none')
           return
@@ -505,7 +507,7 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
         if (source) void source.updateImage({ url: shade.url, coordinates })
         else map.addSource('sunlight', { type: 'image', url: shade.url, coordinates })
         if (!map.getLayer('sunlight')) {
-          map.addLayer({ id: 'sunlight', type: 'raster', source: 'sunlight', paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' } }, map.getLayer('areas') ? 'areas' : undefined)
+          map.addLayer({ id: 'sunlight', type: 'raster', source: 'sunlight', paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' } }, map.getLayer('runs') ? 'runs' : undefined)
         }
         map.setLayoutProperty('sunlight', 'visibility', 'visible')
       })

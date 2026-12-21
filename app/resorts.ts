@@ -12,6 +12,19 @@ const heightFiles = import.meta.glob<string>('../resorts/*/heights/*/*/*.png', {
 /** Small pictures for choosing a map, named after the map they show. */
 const pictureFiles = import.meta.glob<string>('../resorts/*/pictures/*.webp', { query: '?url&no-inline', import: 'default', eager: true })
 
+/** Each resort's name, from its settings, for choosing between them before any is loaded. */
+const names = import.meta.glob<string>('../resorts/*/resort.json', { import: 'name', eager: true })
+
+const idOf = (file: string) => file.split('/')[2]!
+
+/** Every resort in this build, by name, with a small picture of its map. */
+export const catalog: { id: string; name: string; picture: string | null }[] = Object.keys(packs)
+  .map((file) => {
+    const id = idOf(file)
+    return { id, name: names[`../resorts/${id}/resort.json`] ?? id, picture: pictureFiles[`../resorts/${id}/pictures/piste.webp`] ?? null }
+  })
+  .sort((a, b) => a.name.localeCompare(b.name))
+
 /** The height tiles for the 3D view: 'level/column/row' and the address of each. */
 export type Heights = Map<string, string>
 
@@ -23,9 +36,10 @@ interface Resort {
   pictures: ReadonlyMap<string, string>
 }
 
-/** Loads the only resort for now. A picker comes with the second one. */
-export async function loadResort(): Promise<Resort> {
-  const [file, url] = Object.entries(packs)[0] ?? []
+/** Loads one resort's map data. */
+export async function loadResort(id: string): Promise<Resort> {
+  const file = `../resorts/${id}/pack.json`
+  const url = packs[file]
   const terrain = file && terrains[file.replace('pack.json', 'terrain.webp')]
   if (!url || !terrain) throw new Error('No resort in this build')
   const response = await fetch(url)

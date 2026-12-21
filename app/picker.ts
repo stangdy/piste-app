@@ -3,6 +3,9 @@ import type { Difficulty } from '../core/graph.ts'
 import type { Place, ResortPack } from '../core/resort.ts'
 import { byId, makeButton } from './dom.ts'
 import type { Pins } from './pins.ts'
+import type { Platform } from './platform/types.ts'
+import { load } from './saved.ts'
+import { COLOURS } from './views/layers.ts'
 import type { RouteGuide } from './route.ts'
 import { COLOUR_NAMES, sign } from './words.ts'
 
@@ -23,7 +26,7 @@ const GROUPS: [title: string, kinds: Destination['kind'][]][] = [
 const NEAREST: [id: string, kind: Place['kind']][] = [['nearest-toilets', 'toilets'], ['nearest-restaurant', 'restaurant']]
 
 /** "Where to?": everywhere the app can guide people to. */
-export function setUpPicker(pack: ResortPack, route: RouteGuide, pins: Pins) {
+export async function setUpPicker(platform: Platform, pack: ResortPack, route: RouteGuide, pins: Pins) {
   const picker = byId('picker') as HTMLDialogElement
   const problem = byId('picker-problem')
   const pasted = byId('pasted') as HTMLInputElement
@@ -134,7 +137,38 @@ export function setUpPicker(pack: ResortPack, route: RouteGuide, pins: Pins) {
   }
   byId('go').addEventListener('click', () => open())
   byId('food').addEventListener('click', () => open('restaurant'))
-  byId('lifts').addEventListener('click', () => open('lift'))
+
+  // The hardest run they'll ski: a shortcut shows it in its colour, and it is kept for next time.
+  const limits = [...picker.querySelectorAll<HTMLInputElement>('input[name="hardest"]')]
+  const levels = limits.map((input) => input.value as Difficulty)
+  const kept = await load<Difficulty>(platform, 'hardest', 'intermediate', (value): value is Difficulty => levels.includes(value as Difficulty))
+  const chooser = byId('max-runs') as HTMLDialogElement
+  const showLimit = () => {
+    const level = limits.find((input) => input.checked)!.value as Difficulty
+    const button = byId('max-run')
+    button.style.setProperty('--run', COLOURS[level])
+    byId('max-run-word').textContent = `Up to ${COLOUR_NAMES[level]}`
+    button.setAttribute('aria-label', `Hardest run: ${COLOUR_NAMES[level]}. Change it`)
+    for (const choice of chooser.querySelectorAll<HTMLElement>('[data-hardest]')) choice.setAttribute('aria-pressed', String(choice.dataset['hardest'] === level))
+  }
+  for (const input of limits) {
+    input.checked = input.value === kept.get()
+    input.addEventListener('change', () => {
+      void kept.set(input.value as Difficulty)
+      showLimit()
+    })
+  }
+  for (const choice of chooser.querySelectorAll<HTMLElement>('[data-hardest]')) {
+    choice.style.setProperty('--run', COLOURS[choice.dataset['hardest'] as Difficulty])
+    choice.addEventListener('click', () => {
+      const input = limits.find(({ value }) => value === choice.dataset['hardest'])!
+      input.checked = true
+      input.dispatchEvent(new Event('change'))
+      chooser.close()
+    })
+  }
+  byId('max-run').addEventListener('click', () => chooser.showModal())
+  showLimit()
   byId('picker-home').addEventListener('click', () => {
     picker.close()
     if (pins.home()) pins.goHome()

@@ -74,7 +74,7 @@
             <button id="home" type="button"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8M6 9v11h12V9M10 20v-6h4v6" /></svg></span>Home</button>
             <button id="food" type="button"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21v-7M17 14c-3 0-3-11 0-11z" /></svg></span>Food</button>
             <button id="toilets" type="button"><span class="disc" aria-hidden="true">WC</span>Toilets</button>
-            <button id="lifts" type="button"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7 21 3M12 5v5M7 10h10v3H7zM8 13v4h9" /></svg></span>Lifts</button>
+            <button id="max-run" type="button" aria-haspopup="dialog"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 19 6-10 4 6 3-4 5 8z" /></svg></span><span id="max-run-word">Up to red</span></button>
             <button id="drop" type="button"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-7.5 7-13a7 7 0 0 0-14 0c0 5.5 7 13 7 13z" /><circle cx="12" cy="9" r="2.3" /></svg></span>Pin</button>
           </div>
           <button id="download" class="tinted" type="button" hidden></button>
@@ -152,6 +152,17 @@
       </div>
     </dialog>
 
+    <dialog id="max-runs" aria-labelledby="max-runs-title">
+      <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><h1 id="max-runs-title">Hardest run you’ll ski</h1></form>
+      <p class="status">Routes keep to runs up to this colour, and ask before using a harder one.</p>
+      <div id="max-run-choices">
+        <button type="button" data-hardest="novice"><span class="run-dot"></span>Green</button>
+        <button type="button" data-hardest="easy"><span class="run-dot"></span>Blue</button>
+        <button type="button" data-hardest="intermediate"><span class="run-dot"></span>Red</button>
+        <button type="button" data-hardest="advanced"><span class="run-dot"></span>Black</button>
+      </div>
+    </dialog>
+
     <dialog id="picker" aria-labelledby="picker-title">
       <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><h1 id="picker-title">Where to?</h1></form>
       <input id="search" type="search" autocomplete="off" aria-label="Search for a place" placeholder="Run, lift, restaurant…" />
@@ -216,6 +227,12 @@
       <p id="webcam-note" class="status"></p>
     </dialog>
 
+    <dialog id="resorts" aria-labelledby="resorts-title">
+      <form class="heading" method="dialog"><button id="resorts-close" class="grab" type="submit" aria-label="Close"></button><h1 id="resorts-title">Choose your resort</h1></form>
+      <div id="resort-list"></div>
+      <p class="status">More resorts are on the way.</p>
+    </dialog>
+
     <dialog id="friends" aria-labelledby="friends-title">
       <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><h1 id="friends-title">Friends</h1></form>
       <div id="friends-out">
@@ -262,6 +279,7 @@
       <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><h1>Piste Map</h1></form>
       <button id="open-sos" type="button">SOS: get help</button>
       <button id="open-friends" class="plain" type="button">Friends</button>
+      <button id="switch-resort" class="plain" type="button">Switch resort</button>
       <button id="open-webcams" class="plain" type="button" hidden>Webcams</button>
       <div class="group">
         <label class="toggle">Glove mode<input class="glove switch" type="checkbox" role="switch" /></label>
