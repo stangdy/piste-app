@@ -1,4 +1,4 @@
-import { insidePolygon } from '../core/geo.ts'
+import { distance, insidePolygon } from '../core/geo.ts'
 import { buildGraph, reachable, type Difficulty, type Line, type Point } from '../core/graph.ts'
 import type { Area, Box, LiftStyle, Place, ResortConfig, ResortPack } from '../core/resort.ts'
 import type { LatLon } from '../core/types.ts'
@@ -77,6 +77,13 @@ export function buildPack(config: ResortConfig, source: Source, terrain: Box, of
     if (!kind || !at || !insidePolygon(at, boundary)) return []
     return [{ kind, name: e.tags!['name'] ?? UNNAMED_TOILETS, at: withHeight(at) }]
   })
+
+  // The same place is often mapped twice, as a point and as its building: keep the first.
+  const SAME_PLACE = 100
+  for (let i = places.length - 1; i > 0; i--) {
+    const { kind, name, at } = places[i]!
+    if (places.slice(0, i).some((other) => other.kind === kind && other.name === name && distance(other.at, at) < SAME_PLACE)) places.splice(i, 1)
+  }
 
   for (const name of config.toiletsAtLifts) {
     const lift = graph.edges.find((edge) => edge.kind === 'lift' && edge.name === name)
