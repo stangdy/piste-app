@@ -1,9 +1,10 @@
 name: CI
 
+# Pull requests only: main gets exactly what a pull request tested, so testing it again would only use up minutes.
+# Can also be started by hand from the Actions tab.
 on:
   pull_request:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -27,12 +28,13 @@ jobs:
       - run: npm test
       - run: npm run build
 
-  # One job per phone, side by side, as all three in a row take over a quarter of an hour.
+  # Only the iPhone here: the Android profiles are run on the Mac before every push, which
+  # keeps within the free minutes. Add a phone back to the list to run it here as well.
   browser:
     strategy:
       fail-fast: false
       matrix:
-        phone: [iphone, pixel, small-android]
+        phone: [iphone]
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:

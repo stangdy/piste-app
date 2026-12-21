@@ -35,6 +35,7 @@ Read `docs/brief.md` (local only, not in git) and `docs/progress.md` at the star
 - MapLibre GL JS for both views. Its worker is bundled through `setWorkerUrl`; without that the map never loads.
 - No ESLint for now: typescript-eslint 8.76 does not support TypeScript 7.
 - Playwright supports service workers only in Chromium, so offline use on iPhone is checked on a real device.
+- GitHub runs only the quick checks and the iPhone profile, on pull requests only, to stay within the free minutes. Run the Pixel and small-Android profiles locally before every push.
 
 ## Phases
 
