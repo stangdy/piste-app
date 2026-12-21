@@ -196,3 +196,15 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - A run mapped in pieces with a short shared stretch of another run between them (La Chapelle, Les Combes) is shown and measured whole (`wholeLine` in `core/locate.ts`).
 - Run and lift lines have softened edges, so in 3D they don't look stepped.
 - The map greys back runs harder than the chosen difficulty, and lifts that lead only to them (`liftsBeyond` in `core/reach.ts`, applied through MapLibre global state in `app/views/layers.ts`).
+
+## Plan: iPhone app (agreed 21 Dec 2026)
+
+- Wrap the web app with Capacitor, with a native adapter in `app/platform/`. Same code for web and iPhone.
+- Andy enrols in the Apple Developer Program ($99/yr) and signs in to Xcode; TestFlight first, App Store after the trip.
+- Native features to add, learned from comparing with PistePal (a similar app, $10/yr, 6,000 resorts):
+  - Friends sharing in the background (web can only share while open). Relay unchanged: only each person's latest position, kept 24 h.
+  - Lock-screen info: next turn while navigating, and friends (including above or below you).
+  - Run stats for the day: runs, distance, vertical, time on snow, top speed. Kept on the phone only.
+  - Group meetups: pick a meeting point and guide everyone in the group there.
+- Before going public: check IGN's terms for offline tiles in an app, what3words terms, and the name on the UK and EU trademark registers.
+- Name: still open. Taken or risky: PistePal (a direct competitor), On Piste (Rossignol's app and trademark), En Piste (Hermès trademark), La Piste (generic, hard to find).
