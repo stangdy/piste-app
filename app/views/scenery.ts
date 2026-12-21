@@ -2,7 +2,8 @@ import { MercatorCoordinate, type CustomLayerInterface, type Map } from 'maplibr
 import { hangOn, type Cable, type Spot } from '../../core/cable.ts'
 import type { ResortPack } from '../../core/resort.ts'
 import { EIGHTH, FULL, shareOf, type Scenery } from '../../core/scenery.ts'
-import { chalets, CORNER, hanging, liftWorks, tree } from './shapes.ts'
+import { fleet, loop, placeOn, type Loop, type Place, type Vehicle } from '../../core/traffic.ts'
+import { CAR_PAINT, chalets, CORNER, hanging, liftWorks, tree, vehicle } from './shapes.ts'
 
 /** Something extra to draw on a map, among its own layers. */
 export interface Drawing {
@@ -22,6 +23,8 @@ export function stopLifts(names: Iterable<string>) {
 /** Trees look better a little taller than they are. */
 const STRETCH = 1.25
 const CHAIR_SIZE = 1.25
+/** Cars at their real size are lost among the buildings, so they are drawn a little bigger. */
+const CAR_SIZE = 2.2
 /** The trees are stored a square at a time, this many to a side. */
 const SQUARES = 16
 /** Further off, where a tree is only a few pixels tall, fewer of them look the same. */
@@ -30,6 +33,18 @@ const FEWEST = 0.4
 /** Chairs move only where they can be made out: this many pixels to a metre. */
 const VISIBLE = 0.3
 const FRAME = 33 // milliseconds
+/** Speeds on main roads and on small ones. Metres a second. */
+const MAIN_SPEED = 11
+const SMALL_SPEED = 7
+/** How far apart cars are on main roads and on small ones, round the whole loop. Metres. */
+const MAIN_APART = 220
+const SMALL_APART = 600
+/** Main roads at least this long have a bus going up and down. Metres. */
+const BUS_ROUTE = 2500
+/** Shorter roads have no traffic: they would only be cars turning round. Metres. */
+const SHORTEST_ROAD = 120
+/** Wheels on the road, not in it, where the map's ground differs a little. Metres. */
+const TYRES_UP = 0.3
 /** The lifts rest this long after the last touch, to spare the battery. Milliseconds. */
 const REST = 60_000
 
@@ -55,6 +70,11 @@ const TREES = vertex(
    colour *= .9 + .16 * fract(at.x * 917. + at.y * 613.);
    // From straight above there is less frost to see, and the forest would look black.
    colour = mix(mix(colour, vec3(.5, .64, .58), .4), colour, lifted);`,
+)
+const DRIVING = vertex(
+  'in vec4 at; in vec2 way;',
+  `vec3 part = vec3(corner.xy, corner.w) * ${CAR_SIZE.toFixed(2)};
+   place = vec3(at.xy + vec2(part.x * way.x - part.y * way.y, part.x * way.y + part.y * way.x), at.z * lifted + at.w + part.z);`,
 )
 const HANGING = vertex(
   'in vec4 at; in vec2 way;',
@@ -102,6 +122,31 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
     })
     return [{ name: edge.name!, line, style, speed: edge.length / edge.time }]
   })
+
+  // Each road is a loop that its traffic drives round, the main ones busier and with a bus.
+  const shapes: { kind: Vehicle; paint: number }[] = [{ kind: 'bus', paint: 0 }, ...CAR_PAINT.map((_, paint) => ({ kind: 'car' as const, paint }))]
+  const traffic: { loop: Loop; speed: number; drivers: { start: number; shape: number }[] }[] = []
+  let painted = 0
+  for (const { main, path } of pack.roads) {
+    const road: Place[] = []
+    for (let i = 0; i < path.length; i += 3) {
+      const [x, y] = shareOf({ lat: path[i]!, lon: path[i + 1]! }, pack.terrain)
+      // Only where the 3D ground is.
+      if (x < 0 || y < 0 || x > 1 || y > 1) continue
+      road.push([x * size[0], y * size[1], path[i + 2]!])
+    }
+    if (road.length < 2) continue
+    const driven = loop(road)
+    const total = driven.along.at(-1)!
+    if (total < 2 * SHORTEST_ROAD) continue
+    const drivers = fleet(total, main ? MAIN_APART : SMALL_APART, main && total > 2 * BUS_ROUTE ? 1 : 0).map(({ kind, start }) => ({
+      start,
+      shape: kind === 'bus' ? 0 : 1 + (painted++ % CAR_PAINT.length),
+    }))
+    traffic.push({ loop: driven, speed: main ? MAIN_SPEED : SMALL_SPEED, drivers })
+  }
+  /** Seconds the traffic has been driving. */
+  let driven = 0
 
   let map: Map
   let fading = 0
@@ -158,7 +203,18 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
         return made
       }
 
-      const [standing, forest, moving] = [program(STANDING), program(TREES), program(HANGING)]
+      const [standing, forest, moving, driving] = [program(STANDING), program(TREES), program(HANGING), program(DRIVING)]
+      const vehicles = shapes.map(({ kind, paint }) => {
+        const shape = vehicle(kind, kind === 'car' ? CAR_PAINT[paint] : undefined)
+        const [buffer, spots] = [store(shape), store(null)]
+        return {
+          spots, count: shape.byteLength / CORNER,
+          shape: arrange(() => {
+            attach(driving, buffer, CORNERS)
+            attach(driving, spots, [['at', 4, 'float', 24, 0, 1], ['way', 2, 'float', 24, 16, 1]])
+          }),
+        }
+      })
       const works = liftWorks(lifts)
       const still = [chalets(scenery, size), works.shape].map((shape) => {
         const buffer = store(shape)
@@ -239,6 +295,24 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
           gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(out), gl.DYNAMIC_DRAW)
           gl.drawArraysInstanced(gl.TRIANGLES, 0, count, out.length / 6)
         }
+
+        driven += step
+        use(driving)
+        const out: number[][] = vehicles.map(() => [])
+        for (const { loop: road, speed, drivers } of traffic) {
+          for (const { start, shape } of drivers) {
+            const [x, y, z, east, south] = placeOn(road, start + driven * speed)
+            out[shape]!.push(x, y, z, TYRES_UP, east, south)
+            if (!seen && scaleAt([x, y, z], 20) > VISIBLE) seen = true
+          }
+        }
+        vehicles.forEach(({ spots, count, shape }, i) => {
+          if (out[i]!.length === 0) return
+          gl.bindVertexArray(shape)
+          gl.bindBuffer(gl.ARRAY_BUFFER, spots)
+          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(out[i]!), gl.DYNAMIC_DRAW)
+          gl.drawArraysInstanced(gl.TRIANGLES, 0, count, out[i]!.length / 6)
+        })
         gl.bindVertexArray(null)
         clearTimeout(next)
         if (seen && awake) next = setTimeout(() => map.triggerRepaint(), FRAME)

@@ -126,6 +126,14 @@ export interface OfficialMap {
 }
 
 /** resorts/<id>/pack.json: generated, and everything the app knows about a resort. */
+/** A road, as one line from end to end or junction to junction. */
+export interface Road {
+  /** One of the main roads, with more traffic and the buses. */
+  main: boolean
+  /** Its points one after another: latitude, longitude and height in metres, three numbers each. */
+  path: number[]
+}
+
 export interface ResortPack {
   id: string
   name: string
@@ -150,4 +158,6 @@ export interface ResortPack {
   liftStyles: Record<string, LiftStyle>
   official: OfficialMap | null
   graph: Graph
+  /** Roads for the traffic on the 3D map. Empty where none were downloaded. */
+  roads: Road[]
 }

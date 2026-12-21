@@ -16,7 +16,9 @@ const official: OfficialMatch | null = await read('official-map.json').catch((er
   if (error.code === 'ENOENT') return null
   throw error
 })
-const { pack, warnings, problems } = buildPack(config, await read('source.json'), terrain, official)
+// Roads are only for the traffic on the 3D map, so a resort without them still builds.
+const roads = await read('roads.json').then((file) => file.roads, () => [])
+const { pack, warnings, problems } = buildPack(config, await read('source.json'), terrain, official, roads)
 for (const warning of warnings) console.log(`warning: ${warning}`)
 for (const problem of problems) console.error(`PROBLEM: ${problem}`)
 if (problems.length > 0) {

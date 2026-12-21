@@ -196,3 +196,28 @@ export function hanging({ type, bubble }: LiftStyle): ArrayBuffer {
   }
   return shape.finish()
 }
+
+/** Paint for cars: the usual run of red, white, black, blue and silver. */
+export const CAR_PAINT: Colour[] = [[0.75, 0.12, 0.14], [0.94, 0.94, 0.95], [0.16, 0.17, 0.2], [0.16, 0.33, 0.62], [0.66, 0.69, 0.73]]
+const TYRE: Colour = [0.12, 0.12, 0.14]
+const COACH: Colour = [0.93, 0.95, 0.97]
+const COACH_STRIPE: Colour = [0.05, 0.4, 0.78]
+
+/** A car or a bus on the road, pointing along x, its wheels on the ground. Metres. */
+export function vehicle(kind: 'car' | 'bus', paint: Colour = COACH): ArrayBuffer {
+  const shape = new Shape()
+  if (kind === 'car') {
+    shape.box([-2.1, -0.85], [2.1, 0.85], 0, 0.3, 0.85, paint)
+    shape.box([-1.2, -0.78], [0.9, 0.78], 0, 0.85, 1.38, GLASS_PANE)
+    // Snow on the roof, as on every car up a mountain in winter.
+    shape.box([-1.1, -0.7], [0.8, 0.7], 0, 1.38, 1.46, SNOW)
+    for (const x of [-1.35, 1.35]) shape.box([x - 0.32, -0.88], [x + 0.32, 0.88], 0, 0, 0.62, TYRE)
+  } else {
+    shape.box([-4.6, -1.2], [4.6, 1.2], 0, 0.35, 1.3, COACH_STRIPE)
+    shape.box([-4.6, -1.2], [4.6, 1.2], 0, 1.3, 2.45, GLASS_PANE)
+    shape.box([-4.6, -1.2], [4.6, 1.2], 0, 2.45, 3.05, COACH)
+    shape.box([-4.4, -1.05], [4.4, 1.05], 0, 3.05, 3.15, SNOW)
+    for (const x of [-2.9, 2.8]) shape.box([x - 0.5, -1.23], [x + 0.5, 1.23], 0, 0, 0.95, TYRE)
+  }
+  return shape.finish()
+}
