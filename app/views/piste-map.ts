@@ -24,6 +24,22 @@ export interface PisteMap extends MapView {
 /** Grows like the ground itself when zooming in: the first value at zoom 13, the second at zoom 17. */
 const growing = (far: number, near: number): ExpressionSpecification => ['interpolate', ['exponential', 1.6], ['zoom'], 13, far, 17, near]
 
+/** Like `growing`, but small roads are narrower. Zoom must come first, so the choice goes inside. */
+const roadWidth = (far: number, near: number): ExpressionSpecification => {
+  const width = (pixels: number): ExpressionSpecification => ['case', ['get', 'main'], pixels, pixels * 0.7]
+  return ['interpolate', ['exponential', 1.6], ['zoom'], 13, width(far), 17, width(near)]
+}
+
+/** The roads, for drawing. */
+const roadLines = ({ roads }: ResortPack): GeoJSON.FeatureCollection => ({
+  type: 'FeatureCollection',
+  features: roads.map(({ main, path }) => ({
+    type: 'Feature',
+    properties: { main },
+    geometry: { type: 'LineString', coordinates: Array.from({ length: path.length / 3 }, (_, i) => [path[i * 3 + 1]!, path[i * 3]!]) },
+  })),
+})
+
 /** The app's own piste map: snowy mountain, runs, lifts and places. All of it works offline. */
 export function createPisteMap(container: HTMLElement, pack: ResortPack, up: number, terrainUrl: string, heights: Heights, smooth: boolean): PisteMap {
   const [south, west, north, east] = pack.terrain
@@ -42,6 +58,7 @@ export function createPisteMap(container: HTMLElement, pack: ResortPack, up: num
         coordinates: [[west, north], [east, north], [east, south], [west, south]],
       },
       ...resortSources(pack),
+      roads: { type: 'geojson', data: roadLines(pack) },
     },
     layers: stepBack([
       { id: 'background', type: 'background', paint: { 'background-color': '#cfdeee' } },
@@ -50,6 +67,15 @@ export function createPisteMap(container: HTMLElement, pack: ResortPack, up: num
         paint: { 'hillshade-shadow-color': '#6d8fc0', 'hillshade-highlight-color': '#fff', 'hillshade-exaggeration': 0.5 },
       },
       { id: 'terrain', type: 'raster', source: 'terrain', paint: { 'raster-fade-duration': 0 } },
+      // Ploughed roads: grey, with a soft edge of banked snow.
+      {
+        id: 'roads-casing', type: 'line', source: 'roads', layout: round, minzoom: 12,
+        paint: { 'line-color': '#fff', 'line-opacity': 0.8, 'line-width': roadWidth(3, 16), 'line-blur': growing(0.5, 3) },
+      },
+      {
+        id: 'roads', type: 'line', source: 'roads', layout: round, minzoom: 12,
+        paint: { 'line-color': '#8e98a6', 'line-width': roadWidth(1.5, 10) },
+      },
       { id: 'areas', type: 'fill', source: 'areas', paint: { 'fill-color': '#fff', 'fill-opacity': 0.55 } },
       ...pathLayers(9, 22),
       { id: 'runs-casing', type: 'line', source: 'runs', layout: round, paint: { 'line-color': '#fff', 'line-opacity': 0.85, 'line-width': growing(7.5, 36), 'line-blur': growing(1, 8) } },

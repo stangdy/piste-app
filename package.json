@@ -21,7 +21,8 @@
     "terrain": "node pipeline/terrain.ts",
     "heights": "node pipeline/heights.ts",
     "pictures": "node scripts/pictures.mjs",
-    "topo-style": "node pipeline/topo-style.ts"
+    "topo-style": "node pipeline/topo-style.ts",
+    "roads": "node pipeline/roads.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
