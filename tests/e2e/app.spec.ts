@@ -7,7 +7,20 @@ const ON_LIFT = { latitude: 45.57915, longitude: 6.9102, accuracy: 30 }
 const ON_RUN = { latitude: 45.578098, longitude: 6.897545, accuracy: 8 }
 const LONDON = { latitude: 51.5, longitude: -0.12, accuracy: 30 }
 
+/** The first time, the app sets up over a few screens: this resort, red runs, no questions, maps later. */
+async function chooseResort(page: Page) {
+  const setup = page.locator('#setup')
+  await expect(setup).toBeVisible({ timeout: 20_000 })
+  for (let screen = 0; screen < 3; screen++) await setup.getByRole('button', { name: 'Next' }).click()
+  await setup.getByRole('button', { name: /^Later/ }).click()
+  await setup.getByRole('button', { name: 'Done' }).click()
+  await expect(setup).toBeHidden()
+}
 async function mapReady(page: Page) {
+  await page.locator('#setup[open], #piste-map[data-ready]').first().waitFor({ timeout: 20_000 })
+  if (await page.locator('#setup[open]').count()) await chooseResort(page)
+  // The start-up cover fades once the map has settled.
+  await expect(page.locator('#veil')).toHaveCount(0, { timeout: 10_000 })
   for (const id of ['#piste-map', '#real-map']) {
     await expect(page.locator(id)).toHaveAttribute('data-ready', '', { timeout: 20_000 })
   }
@@ -307,7 +320,7 @@ test.describe('routes', () => {
     await mapReady(page)
     await expect(page.locator('#here')).toBeVisible()
     await page.getByRole('button', { name: 'Where to?' }).click()
-    await page.getByText('Blue', { exact: true }).click()
+    await page.locator('#limit').getByText('Blue', { exact: true }).click()
     await page.locator('summary', { hasText: 'passes' }).click()
     await page.locator('#picker').getByRole('button', { name: 'Col de l\'Aiguille' }).click()
     await expect(page.locator('#picker-problem')).toContainText('without a red run')
@@ -323,7 +336,7 @@ test.describe('routes', () => {
     await expect(page.locator('#picker-trouble')).toBeHidden()
     await page.locator('#picker').getByRole('button', { name: 'Col de l\'Aiguille' }).click()
     await expect(page.locator('#picker-problem')).toContainText('without a red run')
-    await page.getByText('Red', { exact: true }).click()
+    await page.locator('#limit').getByText('Red', { exact: true }).click()
     await expect(page.locator('#picker-trouble')).toBeHidden()
     await page.locator('#picker').getByRole('button', { name: 'Col de l\'Aiguille' }).click()
     await expect(page.locator('#preview')).toBeVisible()
@@ -663,9 +676,9 @@ test.describe('pins', () => {
     // Choosing a colour lights up every easier one too.
     const lit = () => page.locator('fieldset label').evaluateAll((labels) => labels.filter((label) => getComputedStyle(label).color === 'rgb(255, 255, 255)').map((label) => label.textContent))
     expect(await lit()).toEqual(['Green', 'Blue', 'Red'])
-    await page.getByText('Green', { exact: true }).click()
+    await page.locator('#limit').getByText('Green', { exact: true }).click()
     expect(await lit()).toEqual(['Green'])
-    await page.getByText('Red', { exact: true }).click()
+    await page.locator('#limit').getByText('Red', { exact: true }).click()
     await page.screenshot({ path: testInfo.outputPath('picker.png') })
     await page.getByRole('button', { name: 'Set your home' }).click()
     await expect(page.locator('#aim-card')).toContainText('where you’re staying')
@@ -1072,6 +1085,7 @@ test.describe('saving maps', () => {
     test.skip(testInfo.project.name !== 'pixel', 'Saves every tile, which is slow on GitHub, so one profile is enough')
     test.setTimeout(300_000)
     await page.goto(app.url)
+    await mapReady(page)
     await offlineReady(page)
     const button = page.locator('#download')
     await expect(button).toHaveText(/^Save maps offline \(\d\d MB\)$/)
@@ -1133,6 +1147,7 @@ test.describe('installed app', () => {
   test('opens with no network after the first visit', async ({ page, context, app }) => {
     const problems: string[] = []
     await page.goto(app.url)
+    await mapReady(page)
     await offlineReady(page)
     await page.close()
 
@@ -1149,6 +1164,7 @@ test.describe('installed app', () => {
 
   test('waits for a tap before installing an update', async ({ page, app }) => {
     await page.goto(app.url)
+    await mapReady(page)
     await offlineReady(page)
     await expect(page.locator('#update')).toBeHidden()
 
@@ -1166,6 +1182,7 @@ test.describe('installed app', () => {
 
   test('meets the browser’s install requirements', async ({ page, context, app }) => {
     await page.goto(app.url)
+    await mapReady(page)
     await offlineReady(page)
     const devtools = await context.newCDPSession(page)
     const { errors } = await devtools.send('Page.getAppManifest')
@@ -1211,11 +1228,11 @@ test.describe('finding the way', () => {
     await mapReady(page)
     await expect(page.locator('#here')).toBeVisible()
     await unfold(page)
-    await page.locator('#toilets').click()
-    await expect(page.locator('#preview-title')).toContainText('Toilet')
-    await page.getByRole('button', { name: 'Close route' }).click()
-    await page.locator('#food').click()
-    await expect(page.locator('#picker').getByRole('button', { name: 'Les Brevettes' })).toBeVisible()
+    await page.locator('#lifts').click()
+    await expect(page.locator('#picker details[data-kind="lift"]')).toHaveAttribute('open', '')
+    await page.locator('#picker').getByRole('button', { name: 'Close' }).click()
+    await page.locator('#runs').click()
+    await expect(page.locator('#picker details[data-kind="run"]')).toHaveAttribute('open', '')
     await page.locator('#picker').getByRole('button', { name: 'Close' }).click()
     await expect(page.locator('#picker')).toBeHidden()
 
@@ -1344,6 +1361,11 @@ test.describe('places on the map', () => {
     await page.goto(app.url)
     await mapReady(page)
     await expect(page.locator('#here')).toBeVisible()
+    // Slow machines are still gliding to where they are: wait until the map has arrived.
+    await expect.poll(async () => {
+      const { x, y } = await dotFromCentre(page, '#piste-map')
+      return Math.hypot(x, y)
+    }, { timeout: 20_000 }).toBeLessThan(40)
     await page.waitForTimeout(800)
     const { width, height } = page.viewportSize()!
     await page.mouse.click(width / 2, height / 2)
@@ -1454,6 +1476,8 @@ test.describe('friends', () => {
   test('opens ready to join from an invitation link', async ({ page, app }) => {
     await page.route('**/api/friends/*', (route) => route.fulfill({ json: { now: Date.now(), friends: [] } }))
     await page.goto(`${app.url}#friends=ABCD2345`)
+    // Someone new chooses their resort first, then the invitation opens.
+    await chooseResort(page)
     await expect(page.locator('#friends')).toBeVisible()
     await expect(page.getByLabel('Group code')).toHaveValue('ABCD-2345')
     await expect(page).not.toHaveURL(/friends=/)
@@ -1492,4 +1516,100 @@ test.describe('away from the resort', () => {
     expect(Number(paris.slice(0, 2))).toBeGreaterThanOrEqual(5)
     expect(Number(paris.slice(0, 2))).toBeLessThanOrEqual(9)
   })
+})
+
+test('sets up the first time only, over a few screens, and can switch resort from the menu', async ({ page, app }, testInfo) => {
+  test.setTimeout(90_000)
+  await page.goto(app.url)
+  const setup = page.locator('#setup')
+  await expect(setup.getByRole('heading', { name: 'Choose your resort' })).toBeVisible()
+  // A back gesture may close it: it comes straight back.
+  await setup.evaluate((dialog: HTMLDialogElement) => dialog.close())
+  await expect(setup).toBeVisible()
+  await expect(setup.getByRole('button', { name: /Sainte Foy/ })).toHaveAttribute('aria-pressed', 'true')
+  await page.waitForTimeout(500)
+  await page.screenshot({ path: testInfo.outputPath('setup-1-resort.png') })
+  await setup.getByRole('button', { name: 'Next' }).click()
+
+  await expect(setup.getByRole('heading', { name: 'How hard do you ski?' })).toBeVisible()
+  await setup.getByRole('button', { name: 'Blue' }).click()
+  await expect(setup.getByText('Up to blue')).toBeVisible()
+  await expect(setup.getByRole('button', { name: 'Black' })).toHaveClass(/off/)
+  await page.waitForTimeout(400)
+  await page.screenshot({ path: testInfo.outputPath('setup-2-difficulty.png') })
+  await setup.getByRole('button', { name: 'Back' }).click()
+  await expect(setup.getByRole('heading', { name: 'Choose your resort' })).toBeVisible()
+  await setup.getByRole('button', { name: 'Next' }).click()
+  await setup.getByRole('button', { name: 'Next' }).click()
+
+  await expect(setup.getByRole('heading', { name: 'Allow location and compass' })).toBeVisible()
+  // As if they tap Allow in the phone's own question.
+  await page.context().grantPermissions(['geolocation'])
+  await setup.getByRole('button', { name: 'Allow location' }).click()
+  await expect(setup.getByRole('button', { name: 'Allow location' })).toHaveText('Allowed')
+  await setup.getByRole('button', { name: 'Allow compass' }).click()
+  await expect(setup.getByRole('button', { name: 'Allow compass' })).not.toHaveText('…')
+  await page.screenshot({ path: testInfo.outputPath('setup-3-permissions.png') })
+  await setup.getByRole('button', { name: 'Next' }).click()
+
+  await expect(setup.getByRole('heading', { name: 'Save maps for offline use?' })).toBeVisible()
+  await expect(setup.getByRole('button', { name: /^Save them now/ })).toContainText(/About \d+ MB/)
+  await page.waitForTimeout(400)
+  await page.screenshot({ path: testInfo.outputPath('setup-4-maps.png') })
+  await setup.getByRole('button', { name: /^Later/ }).click()
+  await setup.getByRole('button', { name: 'Done' }).click()
+  await expect(setup).toBeHidden()
+  await mapReady(page)
+  await expect(page.locator('#difficulty')).toHaveAttribute('aria-label', 'Difficulty: blue')
+
+  await page.reload()
+  await mapReady(page)
+  await expect(setup).toBeHidden()
+
+  await page.getByRole('button', { name: 'Menu and SOS' }).filter({ visible: true }).click()
+  await page.getByRole('button', { name: 'Switch resort' }).click()
+  await expect(page.locator('#resort-list .resort[aria-current="true"]')).toContainText('You’re here')
+  await page.locator('#resorts .grab').click()
+  await expect(page.locator('#resorts')).toBeHidden()
+})
+
+test('saves the maps straight away if asked to while setting up', async ({ page, app, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Saving maps needs the service worker')
+  await page.goto(app.url)
+  const setup = page.locator('#setup')
+  for (let screen = 0; screen < 3; screen++) await setup.getByRole('button', { name: 'Next' }).click()
+  await setup.getByRole('button', { name: 'Done' }).click()
+  await expect(page.locator('#download')).toHaveText(/^Saving maps/, { timeout: 20_000 })
+})
+
+test('shows the hardest run in its colour, changes it from the bar, and keeps it', async ({ page, app }, testInfo) => {
+  await page.goto(app.url)
+  await mapReady(page)
+  const button = page.locator('#difficulty')
+  // Small phones fold the shortcuts away.
+  if (!(await button.isVisible())) await page.getByRole('button', { name: 'Shortcuts' }).click()
+  await expect(button).toHaveText('Difficulty')
+  await expect(button).toHaveAttribute('aria-label', 'Difficulty: red')
+  await expect(button.locator('.disc')).toHaveCSS('background-color', 'rgb(224, 32, 43)')
+  await button.click()
+  const pop = page.locator('#difficulty-pop')
+  await expect(pop).toBeVisible()
+  // Red and easier are lit; black is greyed.
+  await expect(pop.getByRole('button', { name: 'Black' })).toHaveClass(/off/)
+  await expect(pop.getByRole('button', { name: 'Green' })).not.toHaveClass(/off/)
+  await page.waitForTimeout(400)
+  await page.screenshot({ path: testInfo.outputPath('difficulty-open.png') })
+  await pop.getByRole('button', { name: 'Blue' }).click()
+  await expect(pop.getByRole('button', { name: 'Red' })).toHaveClass(/off/)
+  await expect(pop).toBeHidden()
+  await expect(button.locator('.disc')).toHaveCSS('background-color', 'rgb(22, 103, 224)')
+  // No coloured ring round a button that was tapped.
+  await expect(button).toHaveCSS('outline-style', 'none')
+  await page.screenshot({ path: testInfo.outputPath('difficulty-blue.png') })
+  // Where to? uses it, and it is still there next time.
+  await page.getByRole('button', { name: 'Where to?' }).click()
+  await expect(page.locator('#limit input[value="easy"]')).toBeChecked()
+  await page.reload()
+  await mapReady(page)
+  await expect(page.locator('#difficulty')).toHaveAttribute('aria-label', 'Difficulty: blue')
 })

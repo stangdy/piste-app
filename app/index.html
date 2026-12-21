@@ -10,6 +10,8 @@
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body data-mode="browse">
+    <!-- Covers the map while it finds its place, then fades, so it opens in one calm move. -->
+    <div id="veil" aria-hidden="true"><img src="/icon.svg" alt="" width="88" height="88" /></div>
     <div id="real-map" class="map" role="region" aria-label="Real map"></div>
     <div id="piste-map" class="map" role="region" aria-label="Piste map"></div>
     <div id="official-map" class="map" role="region" aria-label="Resort piste map" hidden></div>
@@ -72,10 +74,11 @@
           </div>
           <div id="shortcuts">
             <button id="home" type="button"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8M6 9v11h12V9M10 20v-6h4v6" /></svg></span>Home</button>
-            <button id="food" type="button"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21v-7M17 14c-3 0-3-11 0-11z" /></svg></span>Food</button>
-            <button id="toilets" type="button"><span class="disc" aria-hidden="true">WC</span>Toilets</button>
-            <button id="lifts" type="button"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7 21 3M12 5v5M7 10h10v3H7zM8 13v4h9" /></svg></span>Lifts</button>
+            <button id="runs" type="button"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3c6 2-5 6 2 9s-3 6 4 9M14 4l6 16" /></svg></span>Piste</button>
+            <button id="lifts" type="button"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7 21 3M12 5v5M7 10h10v3H7zM8 13v4h9" /></svg></span>Lift</button>
             <button id="drop" type="button"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-7.5 7-13a7 7 0 0 0-14 0c0 5.5 7 13 7 13z" /><circle cx="12" cy="9" r="2.3" /></svg></span>Pin</button>
+            <span class="divider" aria-hidden="true"></span>
+            <button id="difficulty" type="button" popovertarget="difficulty-pop" aria-label="Difficulty: red"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 19 6-10 4 6 3-4 5 8z" /></svg></span>Difficulty</button>
           </div>
           <button id="download" class="tinted" type="button" hidden></button>
         </section>
@@ -152,6 +155,19 @@
       </div>
     </dialog>
 
+    <dialog id="setup" aria-labelledby="setup-title">
+      <div id="setup-top"><button id="setup-back" class="plain" type="button" hidden>‹ Back</button><div id="setup-dots" aria-hidden="true"></div></div>
+      <div id="setup-body"></div>
+      <button id="setup-next" type="button">Next</button>
+    </dialog>
+
+    <div id="difficulty-pop" popover aria-label="Hardest run you’ll ski">
+      <button type="button" data-hardest="advanced" aria-label="Black"></button>
+      <button type="button" data-hardest="intermediate" aria-label="Red"></button>
+      <button type="button" data-hardest="easy" aria-label="Blue"></button>
+      <button type="button" data-hardest="novice" aria-label="Green"></button>
+    </div>
+
     <dialog id="picker" aria-labelledby="picker-title">
       <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><h1 id="picker-title">Where to?</h1></form>
       <input id="search" type="search" autocomplete="off" aria-label="Search for a place" placeholder="Run, lift, restaurant…" />
@@ -216,6 +232,12 @@
       <p id="webcam-note" class="status"></p>
     </dialog>
 
+    <dialog id="resorts" aria-labelledby="resorts-title">
+      <form class="heading" method="dialog"><button id="resorts-close" class="grab" type="submit" aria-label="Close"></button><h1 id="resorts-title">Choose your resort</h1></form>
+      <div id="resort-list"></div>
+      <p class="status">More resorts are on the way.</p>
+    </dialog>
+
     <dialog id="friends" aria-labelledby="friends-title">
       <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><h1 id="friends-title">Friends</h1></form>
       <div id="friends-out">
@@ -262,6 +284,7 @@
       <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><h1>Piste Map</h1></form>
       <button id="open-sos" type="button">SOS: get help</button>
       <button id="open-friends" class="plain" type="button">Friends</button>
+      <button id="switch-resort" class="plain" type="button">Switch resort</button>
       <button id="open-webcams" class="plain" type="button" hidden>Webcams</button>
       <div class="group">
         <label class="toggle">Glove mode<input class="glove switch" type="checkbox" role="switch" /></label>

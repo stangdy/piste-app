@@ -48,6 +48,26 @@ export function createWebPlatform(win: Window = window): Platform {
     },
 
     location: {
+      requestPermission() {
+        if (!('geolocation' in nav)) return Promise.resolve(fail('unsupported'))
+        return new Promise((resolve) => {
+          const yes = () => resolve({ ok: true, value: undefined })
+          nav.geolocation.getCurrentPosition(
+            yes,
+            // Being indoors or slow to find satellites still means they said yes.
+            (error) => resolve(error.code === error.PERMISSION_DENIED ? fail('denied') : { ok: true, value: undefined }),
+            { maximumAge: Infinity, timeout: 20_000 },
+          )
+          // Where the browser says, a yes counts straight away, without waiting for a reading.
+          void nav.permissions
+            ?.query({ name: 'geolocation' })
+            .then((status) => {
+              if (status.state === 'granted') return yes()
+              status.addEventListener('change', () => status.state === 'granted' && yes())
+            })
+            .catch(() => {})
+        })
+      },
       watch(onFix, onError) {
         if (!('geolocation' in nav)) {
           onError('unsupported')

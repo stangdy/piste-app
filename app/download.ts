@@ -3,6 +3,7 @@ import { tilesCovering, tileUrl } from '../core/tiles.ts'
 import { byId } from './dom.ts'
 import type { Heights } from './resorts.ts'
 import type { Platform, Stop } from './platform/types.ts'
+import { load } from './saved.ts'
 
 /**
  * Tile levels to store, with less area covered as the detail grows. Where a level
@@ -41,10 +42,15 @@ export function resortTiles(pack: ResortPack, surroundings: Box, heights: Height
   ])
 }
 
+const isList = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === 'string')
+
+/** Asked once, while setting up: save the maps as soon as the app starts. */
+export const savedMapsWanted = (platform: Platform) => load<boolean>(platform, 'save-maps-now', false, (value): value is boolean => typeof value === 'boolean')
+
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** Offers to store the satellite and topo maps until every tile is on the device. */
-export async function setUpDownload(platform: Platform, sizes: Map<string, number>): Promise<void> {
+export async function setUpDownload(platform: Platform, sizes: Map<string, number>, resort: string, others: string[]): Promise<void> {
   const button = byId('download')
   const status = byId('maps-ready')
   const { offlineMaps, keepAwake } = platform
@@ -59,8 +65,14 @@ export async function setUpDownload(platform: Platform, sizes: Map<string, numbe
     return
   }
   let missing = found.value
-  // Maps the app no longer uses would only take up space.
-  void offlineMaps.keepOnly(tiles)
+  // Maps no resort uses any more would only take up space. Each resort notes its own, so that
+  // opening one never throws away another's.
+  void (async () => {
+    const mine = await load<string[]>(platform, `tiles-${resort}`, [], isList)
+    await mine.set(tiles)
+    const theirs = await Promise.all(others.map(async (id) => (await load<string[]>(platform, `tiles-${id}`, [], isList)).get()))
+    await offlineMaps.keepOnly([...tiles, ...theirs.flat()])
+  })()
 
   const show = () => {
     const percent = Math.floor((1 - missing.length / tiles.length) * 100)
@@ -126,6 +138,12 @@ export async function setUpDownload(platform: Platform, sizes: Map<string, numbe
     if (running) running.abort()
     else void run()
   })
+  // They asked for them while setting up: once only.
+  const wanted = await savedMapsWanted(platform)
+  if (wanted.get()) {
+    await wanted.set(false)
+    if (missing.length) void run()
+  }
   platform.connectivity.watch((now) => {
     online = now
     show()

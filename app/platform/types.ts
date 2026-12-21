@@ -19,6 +19,8 @@ export interface Platform {
     watch(onChange: (online: boolean) => void): Stop
   }
   location: {
+    /** Asks for permission now, by taking one reading, so the app can use it later without asking. */
+    requestPermission(): Promise<Result>
     watch(onFix: (fix: Fix) => void, onError: (reason: Failure) => void): Stop
   }
   compass: {

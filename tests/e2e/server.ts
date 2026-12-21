@@ -110,8 +110,12 @@ export async function standInForResort(context: BrowserContext): Promise<ResortI
 /** Answers for the map tile servers, and lists every address asked for. */
 export async function standInForTiles(context: BrowserContext): Promise<string[]> {
   const asked: string[] = []
+  const note = (url: string) => !asked.includes(url) && asked.push(url)
+  // WebKit doesn't always pass requests made by the map's background workers through the stand-in,
+  // so every request is noted as well.
+  context.on('request', (request) => request.url().startsWith('https://data.geopf.fr/') && note(request.url()))
   await context.route('https://data.geopf.fr/**', (route) => {
-    asked.push(route.request().url())
+    note(route.request().url())
     // An empty file is a valid piece of a map drawn on the phone, with nothing on it.
     if (route.request().url().endsWith('.pbf')) {
       return route.fulfill({ contentType: 'application/x-protobuf', headers: { 'access-control-allow-origin': '*' }, body: '' })

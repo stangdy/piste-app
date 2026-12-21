@@ -25,8 +25,22 @@ describe('connectivity', () => {
 describe('location', () => {
   function fakeGeolocation() {
     const watchPosition = vi.fn<Geolocation['watchPosition']>(() => 7)
-    return { watchPosition, clearWatch: vi.fn() }
+    return { watchPosition, clearWatch: vi.fn(), getCurrentPosition: vi.fn<Geolocation['getCurrentPosition']>() }
   }
+
+  it.each([[1, false], [2, true], [3, true]])('asking for permission: error code %i still means yes: %s', async (code, yes) => {
+    const geolocation = fakeGeolocation()
+    const asked = createWebPlatform(fakeWindow({ geolocation })).location.requestPermission()
+    geolocation.getCurrentPosition.mock.calls[0]![1]!({ code, PERMISSION_DENIED: 1 } as GeolocationPositionError)
+    expect((await asked).ok).toBe(yes)
+  })
+
+  it('asking for permission: a reading means yes', async () => {
+    const geolocation = fakeGeolocation()
+    const asked = createWebPlatform(fakeWindow({ geolocation })).location.requestPermission()
+    geolocation.getCurrentPosition.mock.calls[0]![0]({} as GeolocationPosition)
+    expect(await asked).toEqual({ ok: true, value: undefined })
+  })
 
   it('converts readings and treats a NaN heading as unknown', () => {
     const geolocation = fakeGeolocation()

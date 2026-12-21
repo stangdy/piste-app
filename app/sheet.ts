@@ -29,8 +29,12 @@ export function setUpSheet(): void {
   // Closing a menu hands focus back to the button that opened it, and some phones then ring it
   // as if a keyboard were in use. After a finger, let it go.
   let byFinger = true
-  addEventListener('pointerdown', () => (byFinger = true), true)
-  addEventListener('keydown', () => (byFinger = false), true)
+  const using = (finger: boolean) => {
+    byFinger = finger
+    document.documentElement.classList.toggle('keys', !finger)
+  }
+  addEventListener('pointerdown', () => using(true), true)
+  addEventListener('keydown', () => using(false), true)
   document.addEventListener('close', () => requestAnimationFrame(() => {
     if (byFinger && document.activeElement instanceof HTMLElement) document.activeElement.blur()
   }), true)

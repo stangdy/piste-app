@@ -167,3 +167,18 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - Drawn on the app's map from zoom 12, grey with a snowy edge, under the runs.
 - **Traffic** (`core/traffic.ts`, drawn in `app/views/scenery.ts`): each road is a loop, up the right-hand lane, round the far end and back, so nothing vanishes. Cars every 220 m round main roads and 600 m on small ones, at 11 and 7 m/s, in five colours with snow on their roofs; one blue-and-white bus on each main road over 2.5 km. Drawn 2.2 times life size, or they are lost among the buildings. Only with 3D detail on, like the trees; they rest with the lifts after a minute untouched. There is no bus timetable or bus-stop data: the buses are decoration.
 - **Resort time** (`core/clock.ts`, `timeZone` in `resort.json`): the sun slider, lift hours, arrival times and a friends group's end are shown by the resort's clocks, and "today" starts at the resort's midnight, even on a phone set to another country's time. The sun slider still runs from sunrise to sunset over a flat horizon; the mountains' shade is what the map shows within that.
+
+## Resort picker, hardest-run shortcut, sun mode (21 Dec 2026)
+
+- First run is a full-page set-up (`app/setup.ts`): resort, hardest run, save maps now or later, then Done opens the map. Each screen is one entry in `STEPS`, so new questions are a new entry. It can't be dismissed: if a back gesture closes it, it comes straight back. "Save them now" starts the download as soon as the map loads. Menu → Switch resort reopens it, with the current one marked "You’re here"; picking another reloads into it. A pin or invitation link still opens straight away once a resort is chosen.
+- Resorts come from `resorts/*/resort.json` via `catalog` in `app/resorts.ts`; nothing resort-specific in code.
+- Offline maps: each resort notes its own tile list (`tiles-<id>`), and clean-up keeps the union, so opening one resort no longer deletes another's saved maps.
+- Bottom bar is now Home, Piste, Lift, Pin, a grey divider, then Difficulty. Difficulty's disc is the chosen colour; tapping it pops up a column of colours (chosen and easier lit, harder greyed); a tap lights the choice and the column goes. Kept between visits and drives Where to?. Food and toilets moved off the bar; they're in Where to? (with "nearest" buttons).
+- Focus rings now show only for keyboard use, never after a tap.
+- Sun mode hides the white glow round runs and piste areas, and lays the shade over them, so runs no longer look lit up.
+- Connections: OSM has runs at Villaroger and Aiguille Rouge (Les Arcs) 2.4 km+ from Sainte Foy's nearest run, with no lift or run linking them. So no connection signposts for Sainte Foy; the idea waits for a resort that does connect.
+
+## Permissions in set-up, smooth start (21 Dec 2026)
+
+- Set-up has a screen "Allow location and compass", between difficulty and maps. `platform.location.requestPermission()` is new: it takes one reading, and counts a yes as soon as the browser's Permissions API says granted, without waiting for a fix.
+- Start-up cover (`#veil`, `app/veil.ts`): the map used to jump from the whole resort to their position and then lean back as the 3D loaded. The cover now holds until both maps are ready and the first position has arrived (or 2.5 s), waits 0.7 s more, then fades. Never longer than 6 s; a CSS fallback removes it after 9 s if the app fails to start.
