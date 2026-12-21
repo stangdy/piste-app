@@ -1,4 +1,5 @@
 import { insideBox } from '../core/geo.ts'
+import { t } from './i18n.ts'
 import { locate } from '../core/locate.ts'
 import type { ResortPack } from '../core/resort.ts'
 import type { Fix } from '../core/types.ts'
@@ -9,7 +10,7 @@ import { describeLine, metres } from './words.ts'
 /** Older than this, a position may no longer be where they are. Seconds. */
 const OLD = 30
 
-const ago = (seconds: number) => (seconds < 90 ? `${Math.round(seconds)} seconds` : `${Math.round(seconds / 60)} minutes`)
+const ago = (seconds: number) => (seconds < 90 ? t('{count} seconds', { count: Math.round(seconds) }) : t('{count} minutes', { count: Math.round(seconds / 60) }))
 
 /**
  * Who to call, and what to tell them. Opening it calls nobody: that takes a tap on a
@@ -27,8 +28,8 @@ export function setUpSos(platform: Platform, pack: ResortPack, real: () => Fix |
       call.className = 'call'
       call.href = `tel:${phone}`
       const number = document.createElement('span')
-      number.textContent = shown
-      call.append(`Call ${name}`, number)
+      number.textContent = t(shown)
+      call.append(t('Call {who}', { who: t(name) }), number)
       return call
     }),
   )
@@ -41,18 +42,18 @@ export function setUpSos(platform: Platform, pack: ResortPack, real: () => Fix |
     words.hidden = fix === null || !online
     if (fix) words.href = `https://what3words.com/${fix.lat.toFixed(6)},${fix.lon.toFixed(6)}`
     if (!fix) {
-      byId('sos-where').textContent = 'This phone doesn’t know where you are yet'
-      byId('sos-more').textContent = 'Tell them the name of the run or lift, and the number on the nearest piste marker.'
+      byId('sos-where').textContent = t('This phone doesn’t know where you are yet')
+      byId('sos-more').textContent = t('Tell them the name of the run or lift, and the number on the nearest piste marker.')
       return
     }
     const spot = locate(pack.graph, fix, null)
     const edge = spot && pack.graph.edges[spot.edge]!
-    byId('sos-where').textContent = edge ? describeLine(edge) : insideBox(fix, pack.bbox) ? 'Not on a run or lift' : `Away from ${pack.name}`
+    byId('sos-where').textContent = edge ? describeLine(edge) : insideBox(fix, pack.bbox) ? t('Not on a run or lift') : t('Away from {resort}', { resort: pack.name })
     byId('sos-position').textContent = `${fix.lat.toFixed(5)}, ${fix.lon.toFixed(5)}`
     const age = (Date.now() - fix.time) / 1000
     byId('sos-more').textContent = [
-      `Right to within ${metres(fix.accuracy)}.`,
-      ...(age > OLD ? [`This is from ${ago(age)} ago, so check it is still right.`] : []),
+      t('Right to within {distance}.', { distance: metres(fix.accuracy) }),
+      ...(age > OLD ? [t('This is from {time} ago, so check it is still right.', { time: ago(age) })] : []),
     ].join(' ')
   }
 

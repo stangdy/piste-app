@@ -1,12 +1,13 @@
 import type { ResortPack } from '../core/resort.ts'
+import { t } from './i18n.ts'
 import { byId } from './dom.ts'
 import type { Platform } from './platform/types.ts'
 
 /** Where each one looks from, in words: the lift it stands by. */
 function whereOf(pack: ResortPack, at: { lat: number; lon: number }): string {
   for (const lift of pack.graph.edges.filter((edge) => edge.kind === 'lift' && edge.name)) {
-    if (lift.path[0]!.lat === at.lat && lift.path[0]!.lon === at.lon) return `Bottom of ${lift.name}`
-    if (lift.path.at(-1)!.lat === at.lat && lift.path.at(-1)!.lon === at.lon) return `Top of ${lift.name}`
+    if (lift.path[0]!.lat === at.lat && lift.path[0]!.lon === at.lon) return t('Bottom of {line}', { line: lift.name ?? '' })
+    if (lift.path.at(-1)!.lat === at.lat && lift.path.at(-1)!.lon === at.lon) return t('Top of {line}', { line: lift.name ?? '' })
   }
   return ''
 }
@@ -33,7 +34,7 @@ export function setUpWebcams(platform: Platform, pack: ResortPack) {
           // Only once the resort agrees: until then the app never loads their pictures.
           const frame = document.createElement('iframe')
           frame.src = camera.picture
-          frame.title = `${camera.name} webcam`
+          frame.title = t('{name} webcam', { name: camera.name })
           frame.loading = 'lazy'
           frame.referrerPolicy = 'no-referrer'
           item.append(frame)
@@ -42,13 +43,13 @@ export function setUpWebcams(platform: Platform, pack: ResortPack) {
           link.href = camera.page
           link.target = '_blank'
           link.rel = 'noopener'
-          link.textContent = 'Open on the resort’s site ›'
+          link.textContent = t('Open on the resort’s site ›')
           item.append(link)
         }
         return item
       }),
     )
-    byId('webcam-note').textContent = online ? 'Webcams need signal. Pictures © the resort.' : 'Webcams need signal, and you’re offline.'
+    byId('webcam-note').textContent = t(online ? 'Webcams need signal. Pictures © the resort.' : 'Webcams need signal, and you’re offline.')
   }
 
   button.addEventListener('click', () => {

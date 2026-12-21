@@ -18,6 +18,8 @@ import { setUpPins } from './pins.ts'
 import { createWebPlatform } from './platform/web.ts'
 import { setUpPosition } from './position.ts'
 import { liftVeil } from './veil.ts'
+import { savedLanguage, setLanguage, t, translatePage } from './i18n.ts'
+import { setUpLanguages } from './languages.ts'
 import { setUpRoute } from './route.ts'
 import { catalog, loadResort } from './resorts.ts'
 import { setUpSun } from './sun.ts'
@@ -31,10 +33,14 @@ import { createRealMap } from './views/real-map.ts'
 import { createSwitcher } from './views/switcher.ts'
 
 const platform = createWebPlatform()
+// Before anything is shown: the language they chose, or else their phone's.
+const chosenLanguage = await savedLanguage(platform)
+setLanguage(chosenLanguage.get())
+translatePage()
 
-byId('version').textContent = `Version ${__APP_VERSION__}`
+byId('version').textContent = t('Version {version}', { version: __APP_VERSION__ })
 platform.connectivity.watch((online) => {
-  byId('connection').textContent = online ? 'Online' : 'Offline'
+  byId('connection').textContent = t(online ? 'Online' : 'Offline')
   byId('offline-badge').hidden = online
 })
 
@@ -49,6 +55,7 @@ let noticeTimer: ReturnType<typeof setTimeout> | undefined
 
 const resort = await chooseResort(platform)
 byId('switch-resort').addEventListener('click', resort.change)
+setUpLanguages(chosenLanguage)
 const { pack, terrainUrl, heights, scenery, pictures } = await loadResort(resort.id)
 const detail = await setUpDetail(platform)
 // Blurring what is behind the controls is work too, so phones that can't keep up get nearly solid ones.
@@ -124,7 +131,7 @@ detail.onScenery(async (rich) => {
   if (detail.rich() === rich) pisteMap.showScenery(found)
 })
 pisteMap.onFrame((took) => {
-  if (views.main === pisteMap && detail.timed(took)) say('3D detail is now off, to keep the map quick. You can change it in the menu.')
+  if (views.main === pisteMap && detail.timed(took)) say(t('3D detail is now off, to keep the map quick. You can change it in the menu.'))
 })
 
 /** A pin or a group sent by a friend. Taken out of the address, so that reopening the app doesn't show it again. */

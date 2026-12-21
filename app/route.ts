@@ -14,7 +14,8 @@ import type { Here } from './here.ts'
 import { mode, setMode } from './mode.ts'
 import type { Platform, Stop } from './platform/types.ts'
 import type { Switcher } from './views/switcher.ts'
-import { COLOUR_NAMES, describeLine, metres, sign } from './words.ts'
+import { t } from './i18n.ts'
+import { colourName, describeLine, metres, runName, sign } from './words.ts'
 
 /** Off the pistes, routes start at the nearest run, if it is this close. Metres. */
 const REACH = 500
@@ -34,13 +35,13 @@ const LONGEST_FRAME = 0.1
 const LIMITS: Difficulty[] = ['novice', 'easy', 'intermediate', 'advanced']
 
 const minutes = (seconds: number) => `${Math.max(1, Math.round(seconds / 60))}\u00a0min`
-const called = (step: Step) => (step.kind === 'lift' ? `${step.name ?? 'the'} lift` : describeLine(step))
+const called = (step: Step) => (step.kind === 'lift' ? (step.name ? t('the {name} lift', { name: step.name }) : t('the lift')) : describeLine(step))
 const instruction = (step: Step) =>
   step.kind === 'lift'
-    ? `Ride ${step.name}`
+    ? t('Ride {name}', { name: step.name ?? t('the lift') })
     : !step.difficulty
-      ? `Follow ${step.name ?? 'the connecting path'}`
-      : `Ski ${step.name ? describeLine(step) : `the unnamed ${COLOUR_NAMES[step.difficulty]} run`}`
+      ? step.name ? t('Follow {name}', { name: step.name }) : t('Follow the connecting path')
+      : step.name ? t('Ski {name}', { name: describeLine(step) }) : t('Ski the unnamed {run}', { run: runName(step.difficulty) })
 
 /** Why there is no route, and the colour they would have to accept for there to be one. */
 export interface Trouble {
@@ -118,14 +119,14 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
   /** The way there, or why there isn't one. */
   const find = (to: Destination, limit = hardest()): Route | Trouble => {
     const start = origin()
-    if (!start) return { text: 'You’re too far from the runs to plan a route.', harder: null, route: false }
+    if (!start) return { text: t('You’re too far from the runs to plan a route.'), harder: null, route: false }
     const search = (allow: ReturnType<typeof upTo>) => findRoute(graph, startsFrom(graph, start, allow), to.goals, allow)
     const route = search(upTo(limit))
     if (route) return route
     const harder = LIMITS.slice(LIMITS.indexOf(limit) + 1).find((each) => search(upTo(each)))
     return harder
-      ? { text: `You can’t get to ${to.name} without a ${COLOUR_NAMES[harder]} run.`, harder }
-      : { text: `There’s no way to ${to.name} from here.`, harder: null, route: false }
+      ? { text: t('You can’t get to {place} without a {run}.', { place: to.name, run: runName(harder) }), harder }
+      : { text: t('There’s no way to {place} from here.', { place: to.name }), harder: null, route: false }
   }
 
   const drawSteps = (steps: Step[]) => {
@@ -141,23 +142,23 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
       }),
     )
     const walk = route.end.away
-    byId('steps-end').textContent = walk > OFF_PISTE ? `Then ${metres(walk)} from the run to ${to.name}.` : ''
+    byId('steps-end').textContent = walk > OFF_PISTE ? t('Then {distance} from the run to {place}.', { distance: metres(walk), place: to.name }) : ''
   }
 
   const drawPreview = ({ to, route, preferred, stretched }: Trip) => {
-    byId('preview-title').textContent = `To ${to.name}`
-    byId('preview-total').textContent = `About ${minutes(route.seconds)}, ${metres(route.metres)}`
+    byId('preview-title').textContent = t('To {place}', { place: to.name })
+    byId('preview-total').textContent = t('About {time}, {distance}', { time: minutes(route.seconds), distance: metres(route.metres) })
     byId('preview-way').replaceChildren(
       ...route.steps.flatMap((step, i) => [i ? ' › ' : '', sign(step), step.name ?? called(step)]),
     )
     const hard = harderThan(preferred, route)
-    const names = [...new Set(hard.map((step) => `${step.name ?? 'unnamed run'} (${COLOUR_NAMES[step.difficulty!]})`))].join(', ')
+    const names = [...new Set(hard.map((step) => `${step.name ?? t('unnamed run')} (${colourName(step.difficulty!)})`))].join(', ')
     byId('preview-warning').hidden = hard.length === 0 && !stretched
-    byId('preview-warning').textContent = names ? `Harder than you chose: ${names}` : 'Has a short stretch that’s harder than you chose'
+    byId('preview-warning').textContent = names ? t('Harder than you chose: {names}', { names }) : t('Has a short stretch that’s harder than you chose')
     const notes = []
-    if (!fix) notes.push(`From the ${graph.edges[origin()!.edge]!.name} lift, as you’re not at the resort. Preview it to see how navigation works.`)
+    if (!fix) notes.push(t('From the {lift} lift, as you’re not at the resort. Preview it to see how navigation works.', { lift: graph.edges[origin()!.edge]!.name ?? '' }))
     if (route.end.away > OFF_PISTE) {
-      notes.push(`The route stops on the run, ${metres(route.end.away)} from ${to.name}. This app can’t guide you off the pistes.`)
+      notes.push(t('The route stops on the run, {distance} from {place}. This app can’t guide you off the pistes.', { distance: metres(route.end.away), place: to.name }))
     }
     byId('preview-note').textContent = notes.join(' ')
     byId('preview-note').hidden = notes.length === 0
@@ -175,21 +176,21 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     let [far, title, after]: [string, (string | Node)[], string] = ['', [], '']
     if (arrived || !now) {
       way = 'arrived'
-      title = [arrived ? `You’ve arrived at ${to.name}` : 'You’re nearly there']
-      if (arrived && route.end.away > OFF_PISTE) after = `Your route ends ${metres(route.end.away)} from ${to.name}`
+      title = [arrived ? t('You’ve arrived at {place}', { place: to.name }) : t('You’re nearly there')]
+      if (arrived && route.end.away > OFF_PISTE) after = t('Your route ends {distance} from {place}', { distance: metres(route.end.away), place: to.name })
     } else if (start && start.away > OFF_PISTE) {
       far = metres(start.away)
-      title = [sign(now), `Get to ${called(now)}`]
+      title = [sign(now), t('Get to {place}', { place: called(now) })]
       after = 'Your route starts there'
     } else if (next && now.metres < SOON) {
-      far = `In ${metres(now.metres)}`
+      far = t('In {distance}', { distance: metres(now.metres) })
       title = [sign(next), instruction(next)]
       way = next.kind === 'lift' ? 'lift' : turnAt(route.path, along + now.metres)
-      after = `For ${metres(next.metres)}`
+      after = t('For {distance}', { distance: metres(next.metres) })
     } else {
       far = metres(now.metres)
       title = [sign(now), instruction(now)]
-      after = `Then ${next ? called(next) : to.name}`
+      after = t('Then {place}', { place: next ? called(next) : to.name })
     }
     byId('banner-way').querySelector('path')!.setAttribute('d', SIGNS[way])
     byId('banner-far').textContent = far
@@ -201,7 +202,7 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     byId('trip-clock').textContent = clockIn(pack.timeZone, Date.now() + left.seconds * 1000)
     byId('trip-time').textContent = String(Math.max(1, Math.round(left.seconds / 60)))
     ;[byId('trip-far').textContent, byId('trip-unit').textContent] = metres(left.metres).split('\u00a0') as [string, string]
-    byId('trip-end').textContent = arrived ? 'Done' : 'End'
+    byId('trip-end').textContent = arrived ? t('Done') : t('End')
     drawSteps(left.steps)
     const covered = arrived ? length : along
     const { ahead, done } = split(route, covered)
@@ -271,7 +272,7 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
   const pace = () => 2 ** Number(slider.value)
   const showPace = () => {
     // Words, not numbers: nobody knows how fast "1×" is.
-    const text = pace() < 0.7 ? 'Slow' : pace() <= 1.5 ? 'Normal' : pace() < 8 ? 'Fast' : 'Very fast'
+    const text = t(pace() < 0.7 ? 'Slow' : pace() <= 1.5 ? 'Normal' : pace() < 8 ? 'Fast' : 'Very fast')
     slider.style.setProperty('--at', String((Number(slider.value) - Number(slider.min)) / (Number(slider.max) - Number(slider.min))))
     slider.setAttribute('aria-valuetext', text)
   }
@@ -344,22 +345,22 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     estimate(to: Destination): Trouble {
       const route = find(to)
       if ('text' in route) return route
-      const text = `About ${minutes(route.seconds)} away${fix ? '' : `, from the ${graph.edges[origin()!.edge]!.name} lift`}`
+      const text = fix ? t('About {time} away', { time: minutes(route.seconds) }) : t('About {time} away, from the {lift} lift', { time: minutes(route.seconds), lift: graph.edges[origin()!.edge]!.name ?? '' })
       return { text, harder: null }
     },
     /** The place of this kind that is quickest to get to, keeping to their colours if any can be reached that way. Or why there isn't one. */
     nearest(kind: Place['kind']): Destination | string {
       const here = fix
       const close = here && pack.places.find((place) => place.kind === kind && distance(here, place.at) < RIGHT_HERE)
-      if (close) return `You’re already there: ${close.name} is ${metres(distance(here, close.at))} away.`
+      if (close) return t('You’re already there: {place} is {distance} away.', { place: close.name, distance: metres(distance(here, close.at)) })
       const start = origin()
-      if (!start) return 'You’re too far from the runs to plan a route.'
+      if (!start) return t('You’re too far from the runs to plan a route.')
       const options = places.filter((to) => to.kind === kind)
       for (const limit of LIMITS.slice(LIMITS.indexOf(hardest()))) {
         const found = quickest(pack, start, options, upTo(limit))
         if (found) return found
       }
-      return 'There’s no way to one from here.'
+      return t('There’s no way to one from here.')
     },
     /** Shows the way there, ready to start. `limit` allows harder runs than usual, if nothing else will do. If there is no way, says why and changes nothing. */
     preview(to: Destination, limit: Difficulty | null = null, onClose: Trip['onClose'] = () => {}): Trouble | null {
@@ -396,8 +397,8 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
         // With no way found, keep the old route on screen: it may be a short detour.
         const { told } = trip
         const trouble = plan(trip.to, trip.preferred, trip.hardest, trip.onClose)
-        if (!told && !trouble) say('You left the route, so here’s a new one.')
-        else if (!told && trouble?.harder) say(`You left the route. The only way from here has a ${COLOUR_NAMES[trouble.harder]} run. To take it, tap End and choose again.`)
+        if (!told && !trouble) say(t('You left the route, so here’s a new one.'))
+        else if (!told && trouble?.harder) say(t('You left the route. The only way from here has a {run}. To take it, tap End and choose again.', { run: runName(trouble.harder) }))
         if (!trouble || trouble.harder) trip.told = true
       } else if (progress.along > 0) trip.told = false
       draw()

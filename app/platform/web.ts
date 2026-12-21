@@ -163,6 +163,7 @@ export function createWebPlatform(win: Window = window): Platform {
     },
 
     device: {
+      languages: () => (nav.languages?.length ? nav.languages : [nav.language ?? 'en']),
       // iPhones keep this to themselves.
       modest: () => ((nav as Navigator & { deviceMemory?: number }).deviceMemory ?? Infinity) < ENOUGH_MEMORY,
     },

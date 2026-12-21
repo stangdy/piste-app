@@ -54,6 +54,8 @@ export interface Platform {
     protect(): Promise<Result>
   }
   device: {
+    /** The languages the person reads, most wanted first, as tags like "fr-FR". */
+    languages(): readonly string[]
     /** Whether it says it has little memory, and so is likely to be slow. Many devices don't say. */
     modest(): boolean
   }

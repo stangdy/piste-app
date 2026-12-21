@@ -1,12 +1,13 @@
 import { registerSW } from 'virtual:pwa-register'
+import { t } from './i18n.ts'
 import { byId } from './dom'
 
 /** Stores the app for offline use and offers new versions when they arrive. */
 export function setUpOffline(): void {
   const status = byId('offline-ready')
   const button = byId('update')
-  const ready = () => (status.textContent = 'Ready for offline use')
-  const failed = () => (status.textContent = 'Offline use is not available')
+  const ready = () => (status.textContent = t('Ready for offline use'))
+  const failed = () => (status.textContent = t('Offline use is not available'))
 
   const update = registerSW({
     immediate: true,

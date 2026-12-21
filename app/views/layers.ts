@@ -99,7 +99,7 @@ export const ROUTE_NAMES = (far: number, near: number): LayerSpecification => ({
 /** How much of each of these stays while a route is shown, so that the route stands out. */
 const SHARES: Record<string, number> = {
   drawing: 0.45, terrain: 0.7, areas: 0.4, 'runs-casing': 0.3, runs: 0.35, 'lifts-casing': 0.3, lifts: 0.35, stations: 0.45,
-  restaurants: 0.5, 'run-directions': 0.4, 'place-names': 0.6, 'peak-names': 0.6, 'run-names': 0.5, 'lift-names': 0.5,
+  restaurants: 0.5, 'run-directions': 0.4, 'place-names': 0.6, 'peak-marks': 0.6, 'peak-names': 0.6, 'run-names': 0.5, 'lift-names': 0.5,
 }
 export const stepBack = (layers: LayerSpecification[]): LayerSpecification[] =>
   layers.map((layer) => (layer.id in SHARES ? { ...layer, metadata: { share: SHARES[layer.id] } } : layer))

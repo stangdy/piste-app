@@ -1,4 +1,5 @@
 import { destinations, type Destination } from '../core/places.ts'
+import { en, t } from './i18n.ts'
 import type { Difficulty } from '../core/graph.ts'
 import type { Place, ResortPack } from '../core/resort.ts'
 import { byId, makeButton } from './dom.ts'
@@ -7,7 +8,7 @@ import type { Platform } from './platform/types.ts'
 import { light, savedHardest } from './difficulty.ts'
 import { COLOURS } from './views/layers.ts'
 import type { RouteGuide } from './route.ts'
-import { COLOUR_NAMES, sign } from './words.ts'
+import { colourName, runName, sign } from './words.ts'
 
 /** Enough to choose from without scrolling far. */
 const MOST_FOUND = 20
@@ -15,12 +16,12 @@ const MOST_FOUND = 20
 const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/’/g, "'").toLowerCase()
 
 const GROUPS: [title: string, kinds: Destination['kind'][]][] = [
-  ['Lifts', ['lift']],
-  ['Runs', ['run']],
-  ['Food and drink', ['restaurant']],
-  ['Toilets', ['toilets']],
-  ['Car parks', ['parking']],
-  ['Villages and passes', ['settlement', 'col', 'peak']],
+  [en('Lifts'), ['lift']],
+  [en('Runs'), ['run']],
+  [en('Food and drink'), ['restaurant']],
+  [en('Toilets'), ['toilets']],
+  [en('Car parks'), ['parking']],
+  [en('Villages and passes'), ['settlement', 'col', 'peak']],
 ]
 
 const NEAREST: [id: string, kind: Place['kind']][] = [['nearest-toilets', 'toilets'], ['nearest-restaurant', 'restaurant']]
@@ -46,7 +47,7 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
       const { harder } = trouble
       anyway.hidden = harder === null
       if (harder) {
-        anyway.textContent = `Show with a ${COLOUR_NAMES[harder]} run`
+        anyway.textContent = t('Show with a {run}', { run: runName(harder) })
         goAnyway = () => choose(to, harder)
       }
       return byId('picker-trouble').scrollIntoView({ block: 'center' })
@@ -56,7 +57,7 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
   }
 
   const drawPins = () => {
-    byId('picker-home').textContent = pins.home() ? 'Take me home' : 'Set your home'
+    byId('picker-home').textContent = t(pins.home() ? 'Take me home' : 'Set your home')
     byId('saved-pins').hidden = pins.saved().length === 0
     byId('saved-list').replaceChildren(
       ...pins.saved().map((pin) => {
@@ -67,14 +68,14 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
           picker.close()
           pins.show(pin)
         })
-        const remove = makeButton('choice', 'Remove')
-        remove.setAttribute('aria-label', `Remove ${pin.name}`)
+        const remove = makeButton('choice', t('Remove'))
+        remove.setAttribute('aria-label', t('Remove {name}', { name: pin.name }))
         remove.addEventListener('click', () => {
           // Asks once more, as there is no way to undo it.
           if (remove.dataset['sure'] === undefined) {
             remove.dataset['sure'] = ''
-            remove.textContent = 'Sure?'
-            remove.setAttribute('aria-label', `Yes, remove ${pin.name}`)
+            remove.textContent = t('Sure?')
+            remove.setAttribute('aria-label', t('Yes, remove {name}', { name: pin.name }))
           } else pins.remove(pin.name)
         })
         row.append(go, remove)
@@ -99,7 +100,7 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
     picker.classList.toggle('searching', wanted !== '')
     // Names that start with it come first.
     const found = wanted ? all.filter((to) => plain(to.name).includes(wanted)).sort((a, b) => Number(plain(b.name).startsWith(wanted)) - Number(plain(a.name).startsWith(wanted))) : []
-    byId('found').replaceChildren(...found.slice(0, MOST_FOUND).map(choice), ...(wanted && found.length === 0 ? ['Nothing here has that name.'] : []))
+    byId('found').replaceChildren(...found.slice(0, MOST_FOUND).map(choice), ...(wanted && found.length === 0 ? [t('Nothing here has that name.')] : []))
   }
   search.addEventListener('input', find)
   byId('picker-list').replaceChildren(
@@ -109,7 +110,7 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
       const section = document.createElement('details')
       section.dataset['kind'] = kinds[0]
       const summary = document.createElement('summary')
-      summary.textContent = title
+      summary.textContent = t(title)
       section.append(
         summary,
         ...group.map(choice),
@@ -148,7 +149,7 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
   const showLimit = () => {
     const level = limits.find((input) => input.checked)!.value as Difficulty
     button.style.setProperty('--run', COLOURS[level])
-    button.setAttribute('aria-label', `Difficulty: ${COLOUR_NAMES[level]}`)
+    button.setAttribute('aria-label', t('Difficulty: {colour}', { colour: colourName(level) }))
     light(choices, level)
   }
   for (const input of limits) {
@@ -170,8 +171,14 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
       const input = limits.find(({ value }) => value === choice.dataset['hardest'])!
       input.checked = true
       input.dispatchEvent(new Event('change'))
-      // A moment to see it light up, then it goes.
-      setTimeout(() => pop.hidePopover(), 350)
+      // A moment to see it light up, then it glides back down into the button.
+      setTimeout(() => {
+        pop.classList.add('leaving')
+        setTimeout(() => {
+          pop.hidePopover()
+          pop.classList.remove('leaving')
+        }, 320)
+      }, 300)
     })
   }
   showLimit()

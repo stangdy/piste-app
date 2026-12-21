@@ -108,10 +108,17 @@ export function createPisteMap(container: HTMLElement, pack: ResortPack, up: num
         },
         paint: { 'text-color': ['match', ['get', 'kind'], 'toilets', TOILETS, '#9a3412'], 'text-halo-color': '#fff', 'text-halo-width': 2 },
       },
+      // The mark stays on the summit, whatever room there is for its name, which goes underneath.
+      {
+        id: 'peak-marks', type: 'symbol', source: 'places', minzoom: 13.5,
+        filter: ['in', ['get', 'kind'], ['literal', ['col', 'peak']]],
+        layout: { 'text-field': '▲', 'text-font': FONT, 'text-size': 13, 'text-allow-overlap': true, 'text-ignore-placement': true, 'text-pitch-alignment': 'viewport' },
+        paint: { 'text-color': '#37445a', 'text-halo-color': '#fff', 'text-halo-width': 2 },
+      },
       {
         id: 'peak-names', type: 'symbol', source: 'places', minzoom: 13.5,
         filter: ['in', ['get', 'kind'], ['literal', ['col', 'peak']]],
-        layout: { 'text-field': ['concat', '▲ ', ['get', 'name']], 'text-font': FONT, 'text-size': 13 },
+        layout: { 'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': 13, 'text-anchor': 'top', 'text-offset': [0, 0.7] },
         paint: { 'text-color': '#37445a', 'text-halo-color': '#fff', 'text-halo-width': 2 },
       },
       {

@@ -2,7 +2,7 @@ import type { Difficulty } from '../core/graph.ts'
 import type { Platform } from './platform/types.ts'
 import { load } from './saved.ts'
 import { COLOURS } from './views/layers.ts'
-import { COLOUR_NAMES } from './words.ts'
+import { colourName } from './words.ts'
 
 /** Easiest first. */
 export const LEVELS: Difficulty[] = ['novice', 'easy', 'intermediate', 'advanced']
@@ -29,7 +29,7 @@ export function levelButtons(hardest: Difficulty, onChoose: (level: Difficulty) 
     const button = document.createElement('button')
     button.type = 'button'
     button.dataset['hardest'] = level
-    const name = COLOUR_NAMES[level]
+    const name = colourName(level)
     button.setAttribute('aria-label', name[0]!.toUpperCase() + name.slice(1))
     button.addEventListener('click', () => {
       light(buttons, level)

@@ -1,4 +1,5 @@
 import { clockIn } from '../core/clock.ts'
+import { locale, phrase, t } from './i18n.ts'
 import { ago, friendsHash, newCode, readCode, showCode, type Friend } from '../core/friends.ts'
 import { distance, insideBox } from '../core/geo.ts'
 import { tidyName } from '../core/pin-link.ts'
@@ -32,7 +33,7 @@ const isMembership = (value: unknown): value is Membership | null =>
 const DAY = 24 * 60 * 60 * 1000
 /** A day and time in words, such as “Sun 28 Dec at 14:30”, by the resort's clocks. */
 const when = (time: number, zone: string) =>
-  `${new Date(time).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: zone })} at ${clockIn(zone, time)}`
+  t('{date} at {time}', { date: new Date(time).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short', timeZone: zone }), time: clockIn(zone, time) })
 
 const hex = (bytes: number) => Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (byte) => byte.toString(16).padStart(2, '0')).join('')
 const random = () => crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32
@@ -71,20 +72,20 @@ export async function setUpFriends({ platform, pack, views, real, show, say }: S
     if (!me) return
     try {
       const response = await fetch(address(me.code), { method, body: body === undefined ? undefined : JSON.stringify(body), headers: body !== undefined ? { 'content-type': 'application/json' } : {}, cache: 'no-store' })
-      if (response.status === 409) return void (trouble = 'That group is full.')
+      if (response.status === 409) return void (trouble = t('That group is full.'))
       if (response.status === 410) {
         friends = []
         await saved.set(null)
-        return void (trouble = `Group ${showCode(me.code)} has ended.`)
+        return void (trouble = t('Group {code} has ended.', { code: showCode(me.code) }))
       }
-      if (!response.ok) return void (trouble = 'Couldn’t reach your friends just now.')
+      if (!response.ok) return void (trouble = t('Couldn’t reach your friends just now.'))
       const answer = (await response.json()) as { now: number; until?: number | null; friends: Friend[] }
       skew = answer.now - Date.now()
       if (answer.until !== undefined && saved.get() === me && me.until !== answer.until) await saved.set({ ...me, until: answer.until })
       friends = answer.friends.filter(({ id }) => id !== me.id)
       trouble = ''
     } catch {
-      trouble = 'Couldn’t reach your friends just now.'
+      trouble = t('Couldn’t reach your friends just now.')
     }
   }
 
@@ -96,7 +97,7 @@ export async function setUpFriends({ platform, pack, views, real, show, say }: S
     byId('friends-in').hidden = me === null
     if (!me) return void (note.textContent = trouble)
     byId('friends-ends').textContent =
-      me.until === null ? 'No end date. Leave the group when you’re done.' : me.until === undefined ? '' : `Ends ${when(me.until - skew, pack.timeZone)}. Everything in it is then wiped.`
+      me.until === null ? t('No end date. Leave the group when you’re done.') : me.until === undefined ? '' : t('Ends {when}. Everything in it is then wiped.', { when: when(me.until - skew, pack.timeZone) })
     byId('friends-group').textContent = showCode(me.code)
     sharing.checked = me.sharing
     const fix = real()
@@ -111,8 +112,8 @@ export async function setUpFriends({ platform, pack, views, real, show, say }: S
         const name = document.createElement('b')
         name.textContent = friend.name
         const detail = document.createElement('small')
-        const far = fix ? ` · ${metres(distance(fix, friend.at))} away` : ''
-        detail.textContent = `${ago(now - friend.time)}${insideBox(friend.at, pack.bbox) ? far : ' · not at the resort'}`
+        const far = fix ? ' · ' + t('{distance} away', { distance: metres(distance(fix, friend.at)) }) : ''
+        detail.textContent = `${phrase(ago(now - friend.time))}${insideBox(friend.at, pack.bbox) ? far : ' · ' + t('not at the resort')}`
         words.append(name, detail)
         button.append(dot, words)
         button.addEventListener('click', () => go(friend))
@@ -121,8 +122,8 @@ export async function setUpFriends({ platform, pack, views, real, show, say }: S
       }),
     )
     note.textContent = !online
-      ? 'You’re offline: showing where friends were.'
-      : trouble || (friends.length === 0 ? 'No one else yet. Invite friends with the button above.' : me.sharing ? 'They see you while this app is open.' : 'You’re hidden. They can’t see you.')
+      ? t('You’re offline: showing where friends were.')
+      : trouble || t(friends.length === 0 ? 'No one else yet. Invite friends with the button above.' : me.sharing ? 'They see you while this app is open.' : 'You’re hidden. They can’t see you.')
   }
 
   /** Sends where they are, if they share it, and fetches everyone else. */
@@ -144,7 +145,7 @@ export async function setUpFriends({ platform, pack, views, real, show, say }: S
   })
 
   const go = (friend: Friend) => {
-    if (!insideBox(friend.at, pack.bbox)) return say(`${friend.name} isn’t at the resort.`)
+    if (!insideBox(friend.at, pack.bbox)) return say(t('{name} isn’t at the resort.', { name: friend.name }))
     dialog.close()
     show({ name: friend.name, at: friend.at })
   }
@@ -158,7 +159,7 @@ export async function setUpFriends({ platform, pack, views, real, show, say }: S
   const enter = async (code: string, until?: number | null) => {
     const name = tidyName(nameBox.value)
     if (!name) {
-      note.textContent = 'Add your name first, so friends know who you are.'
+      note.textContent = t('Add your name first, so friends know who you are.')
       return nameBox.focus()
     }
     friends = []
@@ -175,7 +176,7 @@ export async function setUpFriends({ platform, pack, views, real, show, say }: S
   })
   byId('friends-join').addEventListener('click', () => {
     const code = readCode(codeBox.value)
-    if (!code) return void (note.textContent = 'That code isn’t right. It has eight letters and numbers.')
+    if (!code) return void (note.textContent = t('That code isn’t right. It has eight letters and numbers.'))
     void enter(code)
   })
   sharing.addEventListener('change', async () => {
@@ -190,9 +191,9 @@ export async function setUpFriends({ platform, pack, views, real, show, say }: S
     const me = saved.get()
     if (!me) return
     const link = new URL(location.pathname + friendsHash(me.code), location.origin).href
-    const shared = await platform.share.url('Join my group on Piste Map', link)
+    const shared = await platform.share.url(t('Join my group on Piste Map'), link)
     if (shared.ok) return
-    note.textContent = (await platform.share.copy(link)).ok ? 'Link copied. Paste it into a message.' : `Send them the code ${showCode(me.code)}.`
+    note.textContent = (await platform.share.copy(link)).ok ? t('Link copied. Paste it into a message.') : t('Send them the code {code}.', { code: showCode(me.code) })
   })
   byId('friends-leave').addEventListener('click', async () => {
     const me = saved.get()
@@ -218,10 +219,10 @@ export async function setUpFriends({ platform, pack, views, real, show, say }: S
     /** Opens the panel from a link with a group code in it, ready to join. */
     openLink(text: string) {
       const code = readCode(text)
-      if (!code) return say('That group link isn’t right.')
+      if (!code) return say(t('That group link isn’t right.'))
       if (saved.get()?.code !== code) codeBox.value = showCode(code)
       open()
-      if (saved.get() && saved.get()!.code !== code) note.textContent = `To join ${showCode(code)}, leave this group first.`
+      if (saved.get() && saved.get()!.code !== code) note.textContent = t('To join {code}, leave this group first.', { code: showCode(code) })
     },
   }
 }

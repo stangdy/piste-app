@@ -1,4 +1,5 @@
 import type { Box, ResortPack } from '../core/resort.ts'
+import { t } from './i18n.ts'
 import { clockIn, startOfDay } from '../core/clock.ts'
 import { daylight, shadeOver, sunAlong, sunAt, sunnySpells, type HeightGrid } from '../core/sun.ts'
 import type { LatLon } from '../core/types.ts'
@@ -150,7 +151,7 @@ export function setUpSun(pack: ResortPack, heights: Heights, views: Switcher, mo
     const at = clamp(time, day)
     setSlider(runSlider, at, day)
     const share = run.shares[nearest(at)]!
-    read.textContent = `${clock(at)}: ${share >= 0.75 ? 'in the sun' : share >= 0.25 ? 'partly in the sun' : 'in the shade'}`
+    read.textContent = `${clock(at)}: ${t(share >= 0.75 ? 'in the sun' : share >= 0.25 ? 'partly in the sun' : 'in the shade')}`
     runSlider.setAttribute('aria-valuetext', read.textContent)
     if (shade) shadeAt(at)
   }
@@ -164,18 +165,18 @@ export function setUpSun(pack: ResortPack, heights: Heights, views: Switcher, mo
       if (!points) return shadeAt(mapTime)
       const day = today()
       if (!day) {
-        say.textContent = 'No sun today'
+        say.textContent = t('No sun today')
         return
       }
       const first = Math.ceil(day.rise / (EVERY * MINUTE)) * EVERY * MINUTE
       const times = Array.from({ length: Math.floor((day.set - first) / (EVERY * MINUTE)) + 1 }, (_, i) => first + i * EVERY * MINUTE)
-      say.textContent = 'Working out the sun…'
+      say.textContent = t('Working out the sun…')
       read.textContent = ''
       void ready().then((heightGrid) => {
         const shares = sunAlong(heightGrid, points, times, middle)
         run = { points, times, shares }
         const spells = sunnySpells(times, shares)
-        say.textContent = spells.length ? `Sun ${spells.map(([from, to]) => `${clock(from)}–${clock(to)}`).join(', ')}` : 'In the shade all day'
+        say.textContent = spells.length ? t('Sun {times}', { times: spells.map(([from, to]) => `${clock(from)}–${clock(to)}`).join(', ') }) : t('In the shade all day')
         // The track shows the day: bright where the run is in the sun.
         const span = day.set - day.rise
         const stops = times.map((time, i) => `${shares[i]! >= 0.5 ? 'var(--sunny)' : 'var(--shady)'} ${(((time - day.rise) / span) * 100).toFixed(1)}%`)

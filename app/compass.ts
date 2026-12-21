@@ -1,4 +1,5 @@
 import { byId } from './dom.ts'
+import { t } from './i18n.ts'
 import type { Heading } from './heading.ts'
 import type { Switcher } from './views/switcher.ts'
 
@@ -15,7 +16,7 @@ export function setUpCompass(views: Switcher, heading: Heading, follow: () => vo
 
   const label = () => {
     button.setAttribute('aria-pressed', String(views.turned === 'facing'))
-    button.setAttribute('aria-label', views.turned === 'upright' ? 'Turn the map the way I face' : 'Turn the map back to normal')
+    button.setAttribute('aria-label', t(views.turned === 'upright' ? 'Turn the map the way I face' : 'Turn the map back to normal'))
   }
 
   button.addEventListener('click', async () => {
@@ -26,16 +27,18 @@ export function setUpCompass(views: Switcher, heading: Heading, follow: () => vo
     const asked = await heading.ask()
     if (!asked.ok && heading.now() === null) {
       return say(
-        asked.reason === 'denied'
-          ? 'The compass is blocked. Close the app fully, reopen it and tap Allow when asked.'
-          : 'This device has no compass.',
+        t(
+          asked.reason === 'denied'
+            ? 'The compass is blocked. Close the app fully, reopen it and tap Allow when asked.'
+            : 'This device has no compass.',
+        ),
       )
     }
     follow()
     views.face()
     label()
     setTimeout(() => {
-      if (views.turned === 'facing' && heading.now() === null) say('No compass reading yet. Move your phone in a figure of eight.')
+      if (views.turned === 'facing' && heading.now() === null) say(t('No compass reading yet. Move your phone in a figure of eight.'))
     }, PATIENCE)
   })
 

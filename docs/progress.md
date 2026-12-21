@@ -182,3 +182,13 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 
 - Set-up has a screen "Allow location and compass", between difficulty and maps. `platform.location.requestPermission()` is new: it takes one reading, and counts a yes as soon as the browser's Permissions API says granted, without waiting for a fix.
 - Start-up cover (`#veil`, `app/veil.ts`): the map used to jump from the whole resort to their position and then lean back as the 3D loaded. The cover now holds until both maps are ready and the first position has arrived (or 2.5 s), waits 0.7 s more, then fades. Never longer than 6 s; a CSS fallback removes it after 9 s if the app fails to start.
+
+## French and German, chalets, smoother details (21 Dec 2026)
+
+- The app now speaks English, French and German. It follows the phone's language at first; set-up opens with a Language screen, and Menu → Language changes it later.
+- How it works: the English wording is the key (`t('…')` in `app/`, `en('…')` where English is stored and translated when shown, `Phrase` from `core/`). Dictionaries are in `app/languages/`. `tests/unit/languages.test.ts` fails if any wording lacks a French or German version, or a dictionary keeps wording the app no longer uses.
+- The translations need checking by native speakers, the SOS wording above all.
+- Cars sit on the 3D ground as drawn, so they no longer sink where a road is cut into a slope.
+- Peak triangles have their own layer pinned to the summit, with the name underneath, so they no longer jump about.
+- Buildings look like Savoie chalets: stone ground floor, shutters, gable balconies, a low wide snowy roof with a dark edge.
+- The difficulty pop-up grows out of its button, and glides back into it after a choice.

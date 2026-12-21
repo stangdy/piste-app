@@ -1,4 +1,5 @@
 import { distance, insideBox } from '../core/geo.ts'
+import { en, t } from './i18n.ts'
 import type { ResortPack } from '../core/resort.ts'
 import type { Fix } from '../core/types.ts'
 import { byId } from './dom.ts'
@@ -6,9 +7,9 @@ import type { Failure, Platform, Stop } from './platform/types.ts'
 import type { Switcher } from './views/switcher.ts'
 
 const MESSAGES: Record<Failure, string> = {
-  denied: 'Location is blocked. Allow it for this app in your phone’s settings.',
-  failed: 'Can’t find your position yet. Still trying.',
-  unsupported: 'This device can’t share its position.',
+  denied: en('Location is blocked. Allow it for this app in your phone’s settings.'),
+  failed: en('Can’t find your position yet. Still trying.'),
+  unsupported: en('This device can’t share its position.'),
 }
 
 /**
@@ -49,7 +50,7 @@ export function setUpPosition(platform: Platform, pack: ResortPack, views: Switc
       // Keep the resort on screen instead of flying off to wherever they are.
       const [south, west, north, east] = pack.bbox
       const away = distance(next, { lat: (south + north) / 2, lon: (west + east) / 2 }) / 1000
-      say(`You’re ${Math.round(away)} km from ${pack.name}.`)
+      say(t('You’re {distance} km from {resort}.', { distance: Math.round(away), resort: pack.name }))
       setFollowing(false)
     }
   }
@@ -60,7 +61,7 @@ export function setUpPosition(platform: Platform, pack: ResortPack, views: Switc
       if (!pretending) show(next)
     }, (reason) => {
       if (pretending) return
-      say(MESSAGES[reason])
+      say(t(MESSAGES[reason]))
       if (reason !== 'failed') {
         stop?.()
         stop = null

@@ -1,4 +1,5 @@
 import type { ResortPack } from '../core/resort.ts'
+import { t } from './i18n.ts'
 import type { Detail } from './detail.ts'
 import { byId, makeButton } from './dom.ts'
 import type { OfficialStore } from './official.ts'
@@ -43,9 +44,9 @@ export async function setUpChooser({ platform, pack, views, pisteMap, realMap, s
   let official: MapView | null = null
 
   const choices = [
-    { id: APP, name: 'Piste map' },
-    ...(pack.official ? [{ id: DRAWING, name: 'Resort’s drawing' }] : []),
-    ...pack.baseMaps.map(({ id, name }) => ({ id, name })),
+    { id: APP, name: t('Piste map') },
+    ...(pack.official ? [{ id: DRAWING, name: t('Resort’s drawing') }] : []),
+    ...pack.baseMaps.map(({ id, name }) => ({ id, name: t(name) })),
   ]
   const nameOf = (id: string) => choices.find((choice) => choice.id === id)!.name
   const onPisteSide = () => views.main === piste
@@ -73,7 +74,7 @@ export async function setUpChooser({ platform, pack, views, pisteMap, realMap, s
     for (const [id, tile] of tiles) tile.setAttribute('aria-pressed', String(id === current()))
     const other = nameOf(onPisteSide() ? baseId() : pisteId())
     byId('inset-name').textContent = other
-    byId('inset').setAttribute('aria-label', `Swap to ${other}`)
+    byId('inset').setAttribute('aria-label', t('Swap to {map}', { map: other }))
     // The resort's drawing already shows the mountain's shape.
     const flat = views.main === official
     byId('tilt').hidden = byId('tilt-row').hidden = flat
@@ -99,18 +100,20 @@ export async function setUpChooser({ platform, pack, views, pisteMap, realMap, s
   const fetchOfficial = async (): Promise<boolean> => {
     const tile = tiles.get(DRAWING)!
     tile.disabled = true
-    notice('Getting the resort’s piste map…')
+    notice(t('Getting the resort’s piste map…'))
     const result = await store!.fetch()
     tile.disabled = false
     if (result.ok) {
-      notice(result.kept ? '' : 'This map couldn’t be saved, so it won’t be here without signal.', true)
+      notice(result.kept ? '' : t('This map couldn’t be saved, so it won’t be here without signal.'), true)
       useOfficial(result.image)
       return true
     }
     notice(
-      result.reason === 'changed'
-        ? 'The resort has changed its piste map, and this app doesn’t know the new one yet. Use the app’s piste map for now.'
-        : 'Couldn’t get the resort’s piste map. Check your signal and try again.',
+      t(
+        result.reason === 'changed'
+          ? 'The resort has changed its piste map, and this app doesn’t know the new one yet. Use the app’s piste map for now.'
+          : 'Couldn’t get the resort’s piste map. Check your signal and try again.',
+      ),
       true,
     )
     return false
