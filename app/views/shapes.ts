@@ -312,17 +312,26 @@ const arc = (x: number, z: number, r: number, from = 0, to = 2 * Math.PI, steps 
     return [x + r * Math.cos(angle), z + r * Math.sin(angle)]
   })
 
-/** A wheel: a tyre, a bright rim with dark gaps between its spokes, and a hub. */
+/** A wheel: a round tyre, a dark wheel face, and a bright rim with five spokes and a hub. */
 function wheel(shape: Shape, x: number, inner: number, outer: number): void {
   const out = Math.sign(outer)
-  extrude(shape, arc(x, 0.41, 0.41), inner, outer, TYRE)
-  extrude(shape, arc(x, 0.41, 0.3), outer, outer + out * 0.01, RIM)
-  for (let i = 0; i < 5; i++) {
-    const angle = (i * 2 * Math.PI) / 5 + Math.PI / 5
-    const gap: Flat[] = [[x + 0.08 * Math.cos(angle - 0.4), 0.41 + 0.08 * Math.sin(angle - 0.4)], [x + 0.26 * Math.cos(angle - 0.25), 0.41 + 0.26 * Math.sin(angle - 0.25)], [x + 0.26 * Math.cos(angle + 0.25), 0.41 + 0.26 * Math.sin(angle + 0.25)], [x + 0.08 * Math.cos(angle + 0.4), 0.41 + 0.08 * Math.sin(angle + 0.4)]]
-    extrude(shape, gap, outer + out * 0.01, outer + out * 0.015, TRIM)
+  const [z, ROUND] = [0.41, 32]
+  extrude(shape, arc(x, z, 0.41, 0, 2 * Math.PI, ROUND), inner, outer, TYRE)
+  extrude(shape, arc(x, z, 0.3, 0, 2 * Math.PI, ROUND), outer, outer + out * 0.008, TRIM)
+  const face = outer + out * 0.012
+  // The rim's outer ring, in pieces so each is a simple shape.
+  const [rimOut, rimIn] = [arc(x, z, 0.3, 0, 2 * Math.PI, ROUND), arc(x, z, 0.265, 0, 2 * Math.PI, ROUND)]
+  for (let i = 0; i < ROUND; i++) {
+    const j = (i + 1) % ROUND
+    extrude(shape, [rimOut[i]!, rimOut[j]!, rimIn[j]!, rimIn[i]!], outer + out * 0.008, face, RIM)
   }
-  extrude(shape, arc(x, 0.41, 0.06, 0, 2 * Math.PI, 6), outer + out * 0.015, outer + out * 0.025, RIM)
+  // Five spokes, wider at the hub, and the hub itself.
+  for (let i = 0; i < 5; i++) {
+    const angle = (i * 2 * Math.PI) / 5 + Math.PI / 2
+    const along = (r: number, side: number): Flat => [x + r * Math.cos(angle) - side * Math.sin(angle), z + r * Math.sin(angle) + side * Math.cos(angle)]
+    extrude(shape, [along(0.06, -0.035), along(0.27, -0.022), along(0.27, 0.022), along(0.06, 0.035)], outer + out * 0.008, face, RIM)
+  }
+  extrude(shape, arc(x, z, 0.07, 0, 2 * Math.PI, 10), outer + out * 0.008, face + out * 0.004, RIM)
 }
 
 /** A car or a bus on the road, pointing along x, its wheels on the ground. Metres. */
@@ -334,8 +343,8 @@ export function vehicle(kind: 'car' | 'bus', paint: Colour = COACH): ArrayBuffer
     // Proportions from the side: wheelbase 3 m, sills 0.3 m up, the window line 1.2 m,
     // the roof 1.77 m, a long flat bonnet and a raked windscreen.
     solid(shape, [
-      [-2.4, 0.36, 0.97], [2.34, 0.36, 0.97], [2.47, 0.56, 0.94], [2.48, 0.9, 0.92], [2.4, 1.02, 0.88],
-      [2.2, 1.08, 0.93], [0.78, 1.2, 0.98], [-2.3, 1.22, 0.96], [-2.46, 1.1, 0.95], [-2.5, 0.56, 0.96],
+      [-2.4, 0.36, 0.97], [2.34, 0.36, 0.97], [2.47, 0.56, 0.97], [2.48, 0.9, 0.97], [2.4, 1.02, 0.97],
+      [2.2, 1.08, 0.97], [0.78, 1.2, 0.97], [-2.3, 1.22, 0.97], [-2.46, 1.1, 0.97], [-2.5, 0.56, 0.97],
     ], paint)
     // A thin black sill between the wheels, dark lower grilles, and black arches over the wheels.
     extrude(shape, [[-0.92, 0.3], [1.02, 0.3], [1.02, 0.4], [-0.92, 0.4]], -0.99, 0.99, TRIM)
@@ -343,8 +352,8 @@ export function vehicle(kind: 'car' | 'bus', paint: Colour = COACH): ArrayBuffer
     shape.box([-2.51, -0.6], [-2.47, 0.6], 0, 0.38, 0.46, TRIM)
     for (const y of [-1, 1]) {
       for (const x of WHEELS) {
-        const [outer, inner] = [arc(x, 0.41, 0.53, 0, Math.PI, 7), arc(x, 0.41, 0.44, 0, Math.PI, 7)]
-        for (let i = 1; i < 7; i++) extrude(shape, [outer[i - 1]!, outer[i]!, inner[i]!, inner[i - 1]!], y * 0.96, y * 1.0, TRIM)
+        const [outer, inner] = [arc(x, 0.41, 0.53, 0, Math.PI, 13), arc(x, 0.41, 0.44, 0, Math.PI, 13)]
+        for (let i = 1; i < 13; i++) extrude(shape, [outer[i - 1]!, outer[i]!, inner[i]!, inner[i - 1]!], y * 0.96, y * 1.0, TRIM)
       }
     }
     // Glass leaning in towards the roof, and the roof floating above it, black, with a small spoiler.
