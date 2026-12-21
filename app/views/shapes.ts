@@ -314,26 +314,32 @@ const arc = (x: number, z: number, r: number, from = 0, to = 2 * Math.PI, steps 
     return [x + r * Math.cos(angle), z + r * Math.sin(angle)]
   })
 
+/** A flat shape facing outwards from the side at `y`, seen only from that side. Kept light, as there are many cars. */
+function face(shape: Shape, outline: Flat[], y: number, colour: Colour): void {
+  const at = ([x, z]: Flat): Spot => [x, y, 0, z]
+  for (let i = 1; i < outline.length - 1; i++) {
+    const corners: [Spot, Spot, Spot] = [at(outline[0]!), at(outline[i]!), at(outline[i + 1]!)]
+    shape.triangle(y > 0 ? corners : [corners[0], corners[2], corners[1]], colour)
+  }
+}
+
 /** A wheel: a round tyre, a dark wheel face, and a bright rim with five spokes and a hub. */
 function wheel(shape: Shape, x: number, inner: number, outer: number): void {
   const out = Math.sign(outer)
-  const [z, ROUND] = [0.41, 32]
+  const [z, ROUND] = [0.41, 18]
   extrude(shape, arc(x, z, 0.41, 0, 2 * Math.PI, ROUND), inner, outer, TYRE)
-  extrude(shape, arc(x, z, 0.3, 0, 2 * Math.PI, ROUND), outer, outer + out * 0.008, TRIM)
-  const face = outer + out * 0.012
-  // The rim's outer ring, in pieces so each is a simple shape.
+  face(shape, arc(x, z, 0.3, 0, 2 * Math.PI, ROUND), outer + out * 0.006, TRIM)
   const [rimOut, rimIn] = [arc(x, z, 0.3, 0, 2 * Math.PI, ROUND), arc(x, z, 0.265, 0, 2 * Math.PI, ROUND)]
   for (let i = 0; i < ROUND; i++) {
     const j = (i + 1) % ROUND
-    extrude(shape, [rimOut[i]!, rimOut[j]!, rimIn[j]!, rimIn[i]!], outer + out * 0.008, face, RIM)
+    face(shape, [rimOut[i]!, rimOut[j]!, rimIn[j]!, rimIn[i]!], outer + out * 0.012, RIM)
   }
-  // Five spokes, wider at the hub, and the hub itself.
   for (let i = 0; i < 5; i++) {
     const angle = (i * 2 * Math.PI) / 5 + Math.PI / 2
     const along = (r: number, side: number): Flat => [x + r * Math.cos(angle) - side * Math.sin(angle), z + r * Math.sin(angle) + side * Math.cos(angle)]
-    extrude(shape, [along(0.06, -0.035), along(0.27, -0.022), along(0.27, 0.022), along(0.06, 0.035)], outer + out * 0.008, face, RIM)
+    face(shape, [along(0.06, -0.035), along(0.27, -0.022), along(0.27, 0.022), along(0.06, 0.035)], outer + out * 0.012, RIM)
   }
-  extrude(shape, arc(x, z, 0.07, 0, 2 * Math.PI, 10), outer + out * 0.008, face + out * 0.004, RIM)
+  face(shape, arc(x, z, 0.07, 0, 2 * Math.PI, 8), outer + out * 0.016, RIM)
 }
 
 /** A car or a bus on the road, pointing along x, its wheels on the ground. Metres. */
@@ -355,7 +361,7 @@ export function vehicle(kind: 'car' | 'bus', paint: Colour = COACH): ArrayBuffer
     for (const y of [-1, 1]) {
       for (const x of WHEELS) {
         const [outer, inner] = [arc(x, 0.41, 0.53, 0, Math.PI, 13), arc(x, 0.41, 0.44, 0, Math.PI, 13)]
-        for (let i = 1; i < 13; i++) extrude(shape, [outer[i - 1]!, outer[i]!, inner[i]!, inner[i - 1]!], y * 0.96, y * 1.0, TRIM)
+        for (let i = 1; i < 13; i++) face(shape, [outer[i - 1]!, outer[i]!, inner[i]!, inner[i - 1]!], y * 0.985, TRIM)
       }
     }
     // Glass leaning in towards the roof, and the roof floating above it, black, with a small spoiler.
