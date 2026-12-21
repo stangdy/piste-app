@@ -208,3 +208,10 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
   - Group meetups: pick a meeting point and guide everyone in the group there.
 - Before going public: check IGN's terms for offline tiles in an app, what3words terms, and the name on the UK and EU trademark registers.
 - Name: still open. Taken or risky: PistePal (a direct competitor), On Piste (Rossignol's app and trademark), En Piste (Hermès trademark), La Piste (generic, hard to find).
+
+## Ma Piste: name, icon and opening (21 Dec 2026)
+
+- The app is now called Ma Piste (title, home-screen name, menu heading, friends invitation).
+- New icon: the logo's "MA" as snowy peaks with a red run, on sky blue (`app/public/icon.svg`; PNGs from `npm run icons`).
+- Opening: the icon's tile opens out to white as the peaks slide into place and PISTE rises in (CSS in `#veil`). The logo holds until the map is ready and in place (at least 1.6 s, at most 6 s, as before), then lifts away. No skipping. Reduced-motion phones get a plain fade.
+- Brand masters in `brand/`: SVG icon and logo (lettering outlined from Avenir Next Heavy), full-size PNGs, the opening as a 60 fps video at iPhone resolution, colours, and the scripts that make them.

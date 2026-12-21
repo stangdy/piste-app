@@ -75,8 +75,8 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
       },
       manifest: {
-        name: 'Piste Map',
-        short_name: 'Piste Map',
+        name: 'Ma Piste',
+        short_name: 'Ma Piste',
         description: 'See where you are on the piste map',
         display: 'standalone',
         background_color: '#ffffff',

@@ -88,7 +88,7 @@ test('shows the map without errors or overflow', async ({ page, app }, testInfo)
   await page.screenshot({ path: testInfo.outputPath('real-map.png') })
 
   await page.getByRole('button', { name: 'Menu and SOS' }).click()
-  await expect(page.getByRole('heading', { name: 'Piste Map' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Ma Piste' })).toBeVisible()
   await expect(page.locator('#connection')).toHaveText('Online')
   await expect(page.locator('#version')).toContainText('Version 0.1.0')
   await expect(page.locator('#credits')).toContainText('OpenStreetMap')
@@ -96,6 +96,22 @@ test('shows the map without errors or overflow', async ({ page, app }, testInfo)
   await page.screenshot({ path: testInfo.outputPath('about.png') })
   await page.getByRole('button', { name: 'Close' }).click()
   expect(problems).toEqual([])
+})
+
+test('opens with the Ma Piste logo, which stays until the map is ready', async ({ page, app }, testInfo) => {
+  await page.goto(app.url)
+  await mapReady(page)
+  await expect(page).toHaveTitle('Ma Piste')
+  // Opened again, as a returning skier would: the icon opens out into the logo.
+  await page.reload()
+  const logo = page.locator('#veil .logo')
+  await expect(logo).toBeVisible()
+  await expect(logo).toHaveAttribute('aria-label', 'Ma Piste')
+  await page.waitForTimeout(1300)
+  await page.screenshot({ path: testInfo.outputPath('opening.png') })
+  // It lifts only once the map is ready.
+  await expect(page.locator('#veil')).toHaveCount(0, { timeout: 10_000 })
+  await expect(page.locator('#piste-map')).toHaveAttribute('data-ready', '')
 })
 
 test('keeps the controls clear of an iPhone’s clock, on light grey', async ({ page, context, app, browserName }, testInfo) => {

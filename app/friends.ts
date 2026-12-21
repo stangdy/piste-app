@@ -191,7 +191,7 @@ export async function setUpFriends({ platform, pack, views, real, show, say }: S
     const me = saved.get()
     if (!me) return
     const link = new URL(location.pathname + friendsHash(me.code), location.origin).href
-    const shared = await platform.share.url(t('Join my group on Piste Map'), link)
+    const shared = await platform.share.url(t('Join my group on Ma Piste'), link)
     if (shared.ok) return
     note.textContent = (await platform.share.copy(link)).ok ? t('Link copied. Paste it into a message.') : t('Send them the code {code}.', { code: showCode(me.code) })
   })
