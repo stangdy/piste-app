@@ -1,5 +1,9 @@
 /** French. Keys are the app's English. To be checked by a native speaker, the SOS wording above all. */
 export default {
+  "Everything": "Tout",
+  "Most runs": "La plupart",
+  "Easy runs": "Pistes faciles",
+  "Gentle only": "Douces seulement",
   "Language": "Langue",
   "You can change it later in the menu.": "Vous pourrez la changer plus tard dans le menu.",
   "1 day": "1 jour",

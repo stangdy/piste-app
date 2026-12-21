@@ -9,6 +9,7 @@ import type { Fix, LatLon } from '../core/types.ts'
 import { byId, freeSpace, makeButton } from './dom.ts'
 import type { Here } from './here.ts'
 import { mode, setMode } from './mode.ts'
+import { popOut } from './popout.ts'
 import type { Platform } from './platform/types.ts'
 import type { RouteGuide } from './route.ts'
 import { load } from './saved.ts'
@@ -28,6 +29,8 @@ const HOME = en('Home')
 const isHome = (name: string | null) => name?.toLowerCase() === HOME.toLowerCase()
 /** Any run this close to home will do to get there. Metres. */
 const HOME_REACH = 500
+
+const PIN_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-7.5 7-13a7 7 0 0 0-14 0c0 5.5 7 13 7 13z" /><circle cx="12" cy="9" r="2.3" /></svg>'
 
 export interface SavedPin {
   name: string
@@ -217,7 +220,31 @@ export async function setUpPins({ platform, pack, views, here, route, release, s
     release()
     draw()
   }
-  byId('drop').addEventListener('click', () => aim())
+  // The Pin button opens their pins, nearest the button the newest, with Drop a pin at the bottom.
+  const pinsPop = byId('pins-pop')
+  const popped = popOut(byId('drop'), pinsPop, () => {
+    const list = saved.get().filter((each) => !isHome(each.name))
+    byId('pins-list').replaceChildren(
+      ...list.map((each) => {
+        const button = document.createElement('button')
+        button.type = 'button'
+        const mark = document.createElement('span')
+        mark.className = 'mark'
+        mark.innerHTML = PIN_ICON
+        button.append(mark, each.name)
+        button.addEventListener('click', () => {
+          button.setAttribute('aria-pressed', 'true')
+          show(each)
+          popped.glideAway(200)
+        })
+        return button
+      }),
+    )
+  })
+  byId('drop-pin').addEventListener('click', () => {
+    popped.glideAway(0)
+    aim()
+  })
   byId('aim-set').addEventListener('click', () => {
     put(views.main.middle())
     // Too far from any run, it can't be reached, and the card says so.

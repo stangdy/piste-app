@@ -635,6 +635,18 @@ test.describe('pins', () => {
 
     await page.reload()
     await mapReady(page)
+    // The Pin button opens their pins, and Drop a pin.
+    const pinButton = page.locator('#drop')
+    if (!(await pinButton.isVisible())) await page.getByRole('button', { name: 'Shortcuts' }).click()
+    await pinButton.click()
+    const pins = page.locator('#pins-pop')
+    await expect(pins.getByRole('button', { name: 'Drop a pin' })).toBeVisible()
+    await page.waitForTimeout(400)
+    await page.screenshot({ path: testInfo.outputPath('pins-pop.png') })
+    await pins.getByRole('button', { name: 'Lunch' }).click()
+    await expect(pins).toBeHidden()
+    await expect(card(page)).toContainText('Lunch')
+    await page.getByRole('button', { name: 'Remove pin' }).click()
     await page.getByRole('button', { name: 'Where to?' }).click()
     await page.screenshot({ path: testInfo.outputPath('saved-pins.png') })
     await page.getByRole('button', { name: 'Lunch', exact: true }).click()
@@ -804,6 +816,7 @@ test.describe('glove mode', () => {
     await page.screenshot({ path: testInfo.outputPath('gloves.png') })
 
     await page.locator('#drop').click()
+    await page.locator('#drop-pin').click()
     await big()
     await drag(page, -60, 60)
     await page.getByRole('button', { name: 'Set pin' }).click()
@@ -1646,6 +1659,7 @@ test('shows the hardest run in its colour, changes it from the bar, and keeps it
   await button.click()
   const pop = page.locator('#difficulty-pop')
   await expect(pop).toBeVisible()
+  await expect(pop.getByRole('button', { name: 'Black' })).toContainText('Everything')
   // Red and easier are lit; black is greyed.
   await expect(pop.getByRole('button', { name: 'Black' })).toHaveClass(/off/)
   await expect(pop.getByRole('button', { name: 'Green' })).not.toHaveClass(/off/)

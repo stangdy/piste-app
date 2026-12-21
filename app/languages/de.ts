@@ -1,5 +1,9 @@
 /** German. Keys are the app's English. To be checked by a native speaker, the SOS wording above all. */
 export default {
+  "Everything": "Alles",
+  "Most runs": "Die meisten",
+  "Easy runs": "Leichte Pisten",
+  "Gentle only": "Nur sanfte",
   "Language": "Sprache",
   "You can change it later in the menu.": "Du kannst sie später im Menü ändern.",
   "1 day": "1 Tag",

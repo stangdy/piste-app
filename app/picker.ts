@@ -1,4 +1,5 @@
 import { destinations, type Destination } from '../core/places.ts'
+import { popOut } from './popout.ts'
 import { en, t } from './i18n.ts'
 import type { Difficulty } from '../core/graph.ts'
 import type { Place, ResortPack } from '../core/resort.ts'
@@ -159,26 +160,13 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
       showLimit()
     })
   }
-  // It opens just above the button.
-  pop.addEventListener('beforetoggle', (event) => {
-    if ((event as ToggleEvent).newState !== 'open') return
-    const { left, width, top } = button.getBoundingClientRect()
-    pop.style.left = `${left + width / 2 - 38}px`
-    pop.style.bottom = `${innerHeight - top + 8}px`
-  })
+  const popped = popOut(button, pop)
   for (const choice of choices) {
     choice.addEventListener('click', () => {
       const input = limits.find(({ value }) => value === choice.dataset['hardest'])!
       input.checked = true
       input.dispatchEvent(new Event('change'))
-      // A moment to see it light up, then it glides back down into the button.
-      setTimeout(() => {
-        pop.classList.add('leaving')
-        setTimeout(() => {
-          pop.hidePopover()
-          pop.classList.remove('leaving')
-        }, 320)
-      }, 300)
+      popped.glideAway()
     })
   }
   showLimit()
