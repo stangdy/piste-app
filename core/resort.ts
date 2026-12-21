@@ -45,6 +45,8 @@ export interface ResortConfig {
   toiletsAtLifts: string[]
   /** Who to call for help, the best first. Only numbers the resort itself publishes. */
   emergency: EmergencyNumber[]
+  /** The resort's time zone, such as Europe/Paris: times are shown as its clocks show them. */
+  timeZone: string
   /** Opening hours per lift and season, as the resort publishes them. Null until they are known. */
   liftHours: LiftSeason[] | null
   /** Where the resort says which lifts are running now. Null until the resort gives access. */
@@ -139,6 +141,8 @@ export interface ResortPack {
   areas: Area[]
   places: Place[]
   emergency: EmergencyNumber[]
+  /** The resort's time zone, such as Europe/Paris: times are shown as its clocks show them. */
+  timeZone: string
   liftHours: LiftSeason[] | null
   liftFeed: LiftFeed | null
   webcams: Webcam[]

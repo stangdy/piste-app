@@ -1,4 +1,5 @@
 import type { Box, ResortPack } from '../core/resort.ts'
+import { clockIn, startOfDay } from '../core/clock.ts'
 import { daylight, shadeOver, sunAlong, sunAt, sunnySpells, type HeightGrid } from '../core/sun.ts'
 import type { LatLon } from '../core/types.ts'
 import { byId } from './dom.ts'
@@ -19,7 +20,6 @@ const MINUTE = 60_000
 const METRES_PER_DEGREE = 111_320
 const SHADE = [18, 32, 66, 110] as const
 
-const clock = (time: number) => new Date(time).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 
 /** A grid of this many metres between points, over a box. */
 function cells([south, west, north, east]: Box, metres: number): [columns: number, rows: number] {
@@ -64,11 +64,9 @@ export function setUpSun(pack: ResortPack, heights: Heights, views: Switcher, mo
   let grid: Promise<HeightGrid> | null = null
   const ready = () => (grid ??= readHeights(heights, [south - AROUND, west - AROUND * 1.4, north + AROUND, east + AROUND * 1.4]))
 
-  const today = () => {
-    const start = new Date()
-    start.setHours(0, 0, 0, 0)
-    return daylight(start.getTime(), middle)
-  }
+  // The resort's own clock and day, even when looked at from another country.
+  const clock = (time: number) => clockIn(pack.timeZone, time)
+  const today = () => daylight(startOfDay(pack.timeZone, Date.now()), middle)
   /** Within today's daylight, on whole minutes. */
   const clamp = (time: number, day: { rise: number; set: number }) => Math.min(day.set, Math.max(day.rise, Math.round(time / MINUTE) * MINUTE))
 
