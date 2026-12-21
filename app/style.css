@@ -500,3 +500,7 @@ dialog .choice { min-height: 50px; margin-bottom: 8px; padding: 8px 14px; border
 #webcam-list small { color: #6b7280; font-size: 15px; }
 #webcam-list iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 14px; background: var(--fill); }
 #webcam-list a { display: flex; align-items: center; justify-content: space-between; min-height: 56px; padding: 8px 16px; border-radius: 14px; background: var(--fill); color: var(--blue-ink); font-weight: 600; text-decoration: none; }
+
+/* Opens what3words at the position, when there is signal. */
+.soft-link { display: flex; align-items: center; justify-content: center; min-height: 56px; margin-top: 12px; border-radius: 14px; background: var(--fill); color: var(--blue-ink); font-weight: 600; text-decoration: none; }
+.gloves .soft-link { min-height: 68px; }

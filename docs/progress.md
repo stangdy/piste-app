@@ -138,3 +138,4 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - **Windows**: chalets have framed windows, a row to each floor (`windows` in `app/views/shapes.ts`).
 - Waiting on the resort: lift hours, permission and format for live status, permission to show webcam pictures.
 - **Handles, not ✕** on the panels that slide up ("Where to?", Map, Steps, the menu, SOS, Webcams): a handle at the top to pull them down by, or tap. Taller in glove mode. Cards in the bottom panel keep their ✕, as that panel already has its handle.
+- **what3words on SOS**: with signal and a position, a button opens what3words at that position (no key or account; the position goes to what3words only when tapped). Offline, the coordinates above it still work.
