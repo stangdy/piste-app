@@ -94,8 +94,11 @@ export async function standInForResort(context: BrowserContext): Promise<ResortI
   await context.route(/\/pack-[^/]+\.json$/, async (route) => {
     const file = new URL(route.request().url()).pathname.slice(BASE.length)
     const pack = JSON.parse(await readFile(join('dist-e2e', file), 'utf8'))
-    pack.official.url = 'https://resort.test/map.png'
-    pack.official.fingerprint = DRAWING_LOOK
+    // Only resorts with an official map have one to stand in for.
+    if (pack.official) {
+      pack.official.url = 'https://resort.test/map.png'
+      pack.official.fingerprint = DRAWING_LOOK
+    }
     await route.fulfill({ json: pack })
   })
   await context.route('https://resort.test/**', (route) => {

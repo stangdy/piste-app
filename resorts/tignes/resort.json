@@ -1,0 +1,113 @@
+{
+  "id": "tignes",
+  "name": "Tignes",
+  "bbox": [
+    45.4,
+    6.85,
+    45.515,
+    6.93
+  ],
+  "boundaryWay": 45421423,
+  "elevation": "ign",
+  "joinDistance": 40,
+  "lifts": {
+    "Aiguille Percée": [],
+    "Almes": [],
+    "Centre": [],
+    "Champagny": [],
+    "Club Méditerrannée": [],
+    "Club PiouPiou": [],
+    "Combe Folle": [],
+    "Fresse": [],
+    "Funiculaire Perce-Neige": [],
+    "Grand Huit": [],
+    "Grande Motte": [],
+    "Lanches": [],
+    "Lavachet": [],
+    "Merles": [],
+    "Palafour": [],
+    "Panoramic": [],
+    "Paquis": [],
+    "Replat": [],
+    "Rosolin I": [],
+    "Rosolin II": [],
+    "Rosset": [],
+    "TCD10 des Boisses": [],
+    "TCD8 des Brévières": [],
+    "TKD1 Chardonnet": [],
+    "TKD1 Col du Palet": [],
+    "TKE Grande Parei": [],
+    "TSD6 Aiguille Rouge": [],
+    "TSD6 Bollin": [],
+    "TSD6 Chaudannes": [],
+    "TSD6 Grattalu": [],
+    "TSD6 Marais": [],
+    "TSD6 Tichot": [],
+    "TSF3 Col des Vés": [],
+    "Termignon 1": [],
+    "Termignon 2": [],
+    "Tovière": [],
+    "Tufs": [],
+    "Val Claret": [],
+    "Vanoise": []
+  },
+  "toiletsAtLifts": [],
+  "timeZone": "Europe/Paris",
+  "emergency": [
+    {
+      "name": "112, emergency services",
+      "phone": "112",
+      "shown": "Anywhere in Europe"
+    }
+  ],
+  "liftHours": null,
+  "liftFeed": null,
+  "webcams": [],
+  "baseMaps": [
+    {
+      "id": "satellite",
+      "name": "Satellite",
+      "tiles": "https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}",
+      "maxZoom": 19,
+      "attribution": "Imagery © IGN"
+    },
+    {
+      "id": "topo",
+      "name": "Topo",
+      "tiles": "https://data.geopf.fr/tms/1.0.0/PLAN.IGN/{z}/{x}/{y}.pbf",
+      "style": "plan-ign",
+      "maxZoom": 15,
+      "attribution": "Plan IGN © IGN"
+    }
+  ],
+  "leaveOut": [
+    1104054318,
+    1104054319,
+    1104054309,
+    1216895900
+  ],
+  "links": [
+    {
+      "nodes": [
+        249847232,
+        603579077
+      ],
+      "note": "Grande Motte glacier: the cable car and the Panoramic start 15 m apart at the top of the Perce-Neige"
+    },
+    {
+      "nodes": [
+        1037586712,
+        2203558480
+      ],
+      "note": "Val Claret: the Perce-Neige funicular's bottom station, 80 m from the end of the Bollin run"
+    }
+  ],
+  "standalone": [
+    "Club Méditerrannée",
+    "Club PiouPiou",
+    "Rosolin I",
+    "Rosolin II",
+    "Termignon 1",
+    "Termignon 2"
+  ]
+}

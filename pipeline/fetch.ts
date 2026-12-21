@@ -10,7 +10,7 @@ const OVERPASS = 'https://overpass-api.de/api/interpreter'
 
 async function fetchMap(config: ResortConfig) {
   const query = `[out:json][timeout:60][bbox:${config.bbox.join(',')}];
-    (way(${config.boundaryWay});way[aerialway];way["piste:type"~"^(downhill|connection)$"];)->.lines;
+    (way(${config.boundaryWay});way[aerialway];way[railway=funicular];way["piste:type"~"^(downhill|connection)$"];)->.lines;
     (node[natural~"^(peak|saddle)$"][name];node[place~"^(village|hamlet)$"][name];
      nwr[amenity~"^(restaurant|parking)$"][name];nwr[amenity=toilets];)->.places;
     .lines out body geom; .places out body center;`

@@ -216,3 +216,39 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - Opening: the icon's tile opens out to white as the peaks slide into place and PISTE rises in (CSS in `#veil`). The logo holds until the map is ready and in place (at least 1.6 s, at most 6 s, as before), then lifts away. No skipping. Reduced-motion phones get a plain fade.
 - Brand masters in `brand/`: SVG icon and logo (lettering outlined from Avenir Next Heavy), full-size PNGs, the opening as a 60 fps video at iPhone resolution, colours, and the scripts that make them.
 - The opening now plays before the first-time set-up too: set-up fades in over the logo, and after Done the logo waits for the map. The screen starts fully in the icon's blue and fades to white (opacity only, smoother on iPhone than the earlier opening-out tile).
+
+## Tignes (21 Dec 2026, branch `tignes`)
+
+- OSM maps Tignes and Val d'Isère as one ski area (way 45421423), so the resort is the whole linked area. `resorts/tignes/resort.json` and `source.json` are in; the pack does not build yet.
+- Funiculars (`railway=funicular`, e.g. Perce-Neige, Funival) are now fetched and treated as lifts of type `train`, drawn with nothing above ground.
+- 85 lifts; 49 form the main network. About a dozen gaps in the map data cut off the rest: Pissaillas (27 m, 20 m), Grande Motte top (15 m), Perce-Neige pieces (79–314 m), Signal (66 m), Poum (28 m), Lanche (48 m), Savonnette (237 m), Termignon (≈245 m), Rosolin (79 m, 447 m), plus beginner lifts (Club Med, PiouPiou, Village, Snowtubing).
+- Emergency: only 112 so far; the resort's own rescue number was not found in a source it publishes.
+
+## Plan: lift queue times and groomed pistes (asked 21 Dec 2026, not built)
+
+**Queue times**
+- Best source: the resort's own gate counts (lift passes scanned per minute at each turnstile, from Skidata/Axess systems). Ask Altta in January; build it like `liftFeed`, off until they approve.
+- No server of our own, so no crowd-sourced waits from other users for now. A later option, if the native app has an opt-in, anonymous relay: time from joining the queue area to the lift starting.
+- On screen: minutes in a small badge at each lift bottom, colour-coded; "about 5 min wait" on the lift card; routes count the wait, so a quiet lift can win over a busy one.
+- Until there is data: show nothing, never a guess.
+
+**Groomed status**
+- Source: the resort's daily grooming report ("pistes damées"), often published through the same feed as lift status (Lumiplan / Skiplan). Ask Altta; same approval switch.
+- On screen: fine corduroy lines on groomed runs, a "Groomed this morning" line on the run card, and a "groomed only" choice beside difficulty when routing.
+- Update when the phone has signal; offline, show the last report with its time.
+
+## Ideas list (not built)
+
+- **Ski schools:** each school's meeting points on the map (ESF, Evolution 2 and others), "take me to my lesson" from the Where to bar, lesson times saved on the phone, and booking links, which could earn a commission. Ask the schools for their meeting points; check OSM first.
+- **Lift queue times** and **groomed pistes:** see the plan above; both need the resort's data.
+- **Battery saver:** lower-accuracy GPS while the phone is in a pocket, full accuracy when looked at.
+- **Bluetooth beacons:** a trial with the resort at lift stations, or clipped to piste-marker poles when they go in each season.
+- **Tidy lift names** that carry the map's codes, such as "TSD6 Chaudannes".
+- **Ski hire:** book skis through partners such as Skiset and Intersport, inside the app. Open it by tapping a hire shop on the map, or from "Ski hire" in the menu. One simple screen: the shop, then packages as large cards (skis only; skis + boots; skis + boots + helmet), each with a level (beginner / intermediate / expert), price and dates, then "Book with Skiset". Booking and payment happen on the partner's own page, so the app never handles card details and earns a commission per booking. Needs each partner's affiliate scheme or booking API; start with whoever has a public affiliate programme. Shops come from OSM (`shop=ski`), with each shop's brand.
+
+## Tignes added (21 Dec 2026)
+
+- Tignes is the second resort; Val d'Isère is left out for now (the shared OSM ski area is cut to Tignes' box). 39 lifts; 34 connect fully. Five stand alone: Club Méditerrannée and Club PiouPiou (beginner carpets), Rosolin I/II and Termignon 1/2 (glacier drags whose access the map doesn't show). Check them on the trip.
+- New resort settings for imperfect map data: `leaveOut`, `links` (each with a note) and `standalone`. Two links: Grande Motte top (15 m) and the Perce-Neige bottom to the Bollin run (80 m).
+- Offline download for Tignes: 64 MB. Emergency: 112 only, until Tignes' own rescue number is found in a source it publishes.
+- The e2e stand-in for the official map now skips resorts that have none.
