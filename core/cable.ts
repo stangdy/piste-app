@@ -26,8 +26,14 @@ export function wayAt(line: readonly Spot[], i: number): [number, number] {
   return way(line[Math.max(0, i - 1)]!, line[Math.min(line.length - 1, i + 1)]!)
 }
 
-/** The two sides of a lift's cable, hung from its pylons: first the one going up, then the one coming back. */
-export function hang(pylons: readonly Spot[]): [up: Cable, down: Cable] {
+/** Points in each half turn round the wheel at either end. */
+const TURN = 10
+
+/**
+ * A lift's cable as the one loop it is: up one side, round the wheel at the top, down the
+ * other side and round the wheel at the bottom, back to where it began.
+ */
+export function hang(pylons: readonly Spot[]): [loop: Cable] {
   const middle: Spot[] = []
   for (let i = 1; i < pylons.length; i++) {
     const [a, b] = [pylons[i - 1]!, pylons[i]!]
@@ -45,7 +51,24 @@ export function hang(pylons: readonly Spot[]): [up: Cable, down: Cable] {
       const [east, south] = wayAt(middle, i)
       return [spot[0] - south * side, spot[1] + east * side, spot[2], spot[3]]
     })
-  return [measured(beside(SIDE)), measured(beside(-SIDE).reverse())]
+  /** Half a turn round the wheel at one end, from one side to the other, the long way round past the end. */
+  const wheel = (end: Spot, [east, south]: [number, number], from: number): Spot[] =>
+    Array.from({ length: TURN - 1 }, (_, n) => {
+      const angle = ((n + 1) / TURN) * Math.PI
+      const [across, ahead] = [from * Math.cos(angle) * SIDE, Math.sin(angle) * SIDE]
+      return [end[0] - south * across + east * ahead, end[1] + east * across + south * ahead, end[2], end[3]]
+    })
+  const top = middle.at(-1)!
+  const bottom = middle[0]!
+  const [forward, backward] = [wayAt(middle, middle.length - 1), wayAt(middle, 0).map((v) => -v) as [number, number]]
+  const loop = [
+    ...beside(SIDE),
+    ...wheel(top, forward, 1),
+    ...beside(-SIDE).reverse(),
+    // Facing back down the lift, the down side is on the right.
+    ...wheel(bottom, backward, 1),
+  ]
+  return [measured([...loop, loop[0]!])]
 }
 
 function measured(spots: Spot[]): Cable {
@@ -57,14 +80,21 @@ function measured(spots: Spot[]): Cable {
   return { spots, along }
 }
 
-/** Where everything hanging from a cable is, once the cable has moved this far. Adds six numbers for each: its spot, and the way it goes. */
+/**
+ * Where everything hanging from a loop of cable is, once the cable has moved this far: as near
+ * `apart` from each other as fits the loop evenly. Adds six numbers for each: its spot, and the way it goes.
+ */
 export function hangOn({ spots, along }: Cable, { apart }: Pick<LiftStyle, 'apart'>, moved: number, out: number[]): void {
   const total = along.at(-1)!
+  const count = Math.max(1, Math.round(total / apart))
+  const gap = total / count
+  const first = ((moved % gap) + gap) % gap
   let i = 1
-  for (let at = ((moved % apart) + apart) % apart; at < total; at += apart) {
-    while (along[i]! < at) i++
+  for (let n = 0; n < count; n++) {
+    const at = first + n * gap
+    while (i < along.length - 1 && along[i]! < at) i++
     const [a, b] = [spots[i - 1]!, spots[i]!]
-    const t = (at - along[i - 1]!) / (along[i]! - along[i - 1]! || 1)
+    const t = Math.min(1, (at - along[i - 1]!) / (along[i]! - along[i - 1]! || 1))
     out.push(...([0, 1, 2, 3] as const).map((k) => a[k] + (b[k] - a[k]) * t), ...way(a, b))
   }
 }

@@ -90,7 +90,7 @@ export function createPisteMap(container: HTMLElement, pack: ResortPack, up: num
       },
       {
         id: 'run-names', type: 'symbol', source: 'runs', minzoom: 13,
-        layout: {
+        layout: { 'text-pitch-alignment': 'viewport',
           'symbol-placement': 'line-center',
           'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': byZoom(12, 17), 'text-offset': [0, -1],
         },
@@ -98,7 +98,7 @@ export function createPisteMap(container: HTMLElement, pack: ResortPack, up: num
       },
       {
         id: 'lift-names', type: 'symbol', source: 'lifts',
-        layout: {
+        layout: { 'text-pitch-alignment': 'viewport',
           'symbol-placement': 'line-center',
           'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': byZoom(14, 18),
         },

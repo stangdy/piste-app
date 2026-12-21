@@ -1297,6 +1297,7 @@ test.describe('sun, lifts and webcams', () => {
     const { width, height } = page.viewportSize()!
     await page.mouse.click(width / 2, height / 2)
     await expect(page.locator('#line-title')).toHaveText('La Savonnette')
+    await expect(page.locator('#line-summary')).toContainText(/^An? .*red run\./)
     await expect(page.locator('#line-sun-say')).toHaveText(/^(Sun \d\d:\d\d–\d\d:\d\d|In the shade all day|No sun today)/, { timeout: 20_000 })
     // Midday, wherever the slider's day starts and ends.
     await page.locator('#line-sun-time').evaluate((input: HTMLInputElement) => {

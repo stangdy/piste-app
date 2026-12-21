@@ -241,7 +241,9 @@ dialog[open] { animation: none !important; } }
 #line-figures dd { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -0.01em; }
 #line .group { padding: 10px 10px 8px; }
 #line-go { width: 100%; margin-top: 12px; }
-#line-chart { height: 76px; touch-action: none; cursor: crosshair; }
+#line-chart { height: 76px; cursor: crosshair; }
+/* The chart's box is all one slider: no scrolling, and no text selection on a long press, which on iPhones takes the finger away. */
+#line-body .group:has(#line-chart) { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 #line-chart:focus-visible { outline: 3px solid #ff9f0a; outline-offset: 2px; }
 #line-chart svg { display: block; width: 100%; height: 100%; }
 #line-chart .ground { fill: var(--run); opacity: 0.16; }
@@ -508,3 +510,8 @@ dialog .choice { min-height: 50px; margin-bottom: 8px; padding: 8px 14px; border
 /* Opens what3words at the position, when there is signal. */
 .soft-link { display: flex; align-items: center; justify-content: center; min-height: 56px; margin-top: 12px; border-radius: 14px; background: var(--fill); color: var(--blue-ink); font-weight: 600; text-decoration: none; }
 .gloves .soft-link { min-height: 68px; }
+
+/* What a run is like, in a few words, above its figures. */
+#line-summary { margin: 2px 0 10px; font-size: 16px; line-height: 1.4; }
+.named { white-space: nowrap; }
+.named .sign { width: 13px; height: 13px; margin-right: 4px; vertical-align: -1px; }

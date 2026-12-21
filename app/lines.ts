@@ -5,6 +5,7 @@ import type { Spot } from '../core/locate.ts'
 import { lineAt, lineDetails, liftAfter, liftTo, progress, runsFrom, slopeAt, type LineDetails } from '../core/line-details.ts'
 import type { Destination } from '../core/places.ts'
 import type { LiftStyle, ResortPack } from '../core/resort.ts'
+import { summariseRun } from '../core/run-summary.ts'
 import { byId, freeSpace } from './dom.ts'
 import type { Here } from './here.ts'
 import { mode, onMode, setMode } from './mode.ts'
@@ -58,26 +59,39 @@ export function setUpLines({ pack, views, here, route, sun, liftsOpen, follow }:
     goals: [start],
   })
 
-  const facts = (details: LineDetails): string[] => {
+  const facts = (details: LineDetails): (string | (string | Node)[])[] => {
     const { edge, parts, length, steepest, facing, branches } = details
-    const out: string[] = []
+    const out: (string | (string | Node)[])[] = []
     const away = progress(graph, details, here.spot())
     if (away !== null) out.push(`You’re on it, with ${metres(length - away)} to go.`)
     if (edge.kind === 'lift') {
       const open = edge.name ? liftsOpen.describe(edge.name) : null
       if (open) out.push(open)
-      const runs = runsFrom(graph, edge).map((run) => `${run.name} (${COLOUR_NAMES[run.difficulty!]})`)
-      if (runs.length) out.push(`Runs from the top: ${runs.join(', ')}.`)
+      // Each run with its colour's dot, as everywhere else.
+      const runs = runsFrom(graph, edge)
+      if (runs.length) {
+        out.push(['Runs from the top: ', ...runs.flatMap((run, i) => [i ? ', ' : '', named(run)]), '.'])
+      }
     } else {
       const [before, after] = [liftTo(graph, details), liftAfter(graph, details)]
       if (before && before.metres < NEAR) out.push(before.metres < BESIDE ? `Starts at the top of the ${before.lift.name} lift.` : `Starts ${metres(before.metres)} from the top of the ${before.lift.name} lift.`)
       if (after) out.push(after.metres < BESIDE ? `Ends at the ${after.lift.name} lift.` : `Then it’s ${metres(after.metres)} to the ${after.lift.name} lift.`)
-      if (steepest.slope > FLAT) out.push(`Faces ${COMPASS[Math.round(facing / 45) % 8]}.`)
+      // A graded run's summary already says so, where it matters.
+      if (steepest.slope > FLAT && !edge.difficulty) out.push(`Faces ${COMPASS[Math.round(facing / 45) % 8]}.`)
     }
     const beside = pack.places.filter(({ kind, at }) => (kind === 'restaurant' || kind === 'toilets') && parts.some((part) => nearestOnPath(at, part.path)!.distance < BESIDE))
     if (beside.length) out.push(`On the way: ${[...new Set(beside.map((place) => place.name))].join(', ')}.`)
     if (branches) out.push('It splits, so these figures are for its longest way down.')
     return out
+  }
+
+  /** A run's name after its colour's dot, kept together on one line. */
+  const named = (run: Edge) => {
+    const name = document.createElement('span')
+    name.className = 'named'
+    name.append(sign({ ...run, kind: run.kind }), run.name ?? describeLine(run))
+    name.setAttribute('aria-label', `${run.name ?? describeLine(run)}, ${run.difficulty ? COLOUR_NAMES[run.difficulty] : 'ungraded'}`)
+    return name
   }
 
   const draw = () => {
@@ -104,10 +118,14 @@ export function setUpLines({ pack, views, here, route, sun, liftsOpen, follow }:
         return item
       }),
     )
+    const summary = byId('line-summary')
+    summary.hidden = lift || !edge.difficulty
+    summary.textContent = summary.hidden ? '' : summariseRun(open).join(' ')
     byId('line-facts').replaceChildren(
       ...facts(open).map((text) => {
         const line = document.createElement('li')
-        line.textContent = text
+        if (typeof text === 'string') line.textContent = text
+        else line.append(...text)
         return line
       }),
     )
@@ -220,12 +238,14 @@ export function setUpLines({ pack, views, here, route, sun, liftsOpen, follow }:
     const share = (event.clientX - left - EDGE) / (width - 2 * EDGE)
     pick(Math.round(share * (open.samples.length - 1)))
   }
-  chart.addEventListener('pointerdown', (event) => {
-    chart.setPointerCapture(event.pointerId)
+  // The whole box around the chart takes the finger, so a slide that starts a little off it still works.
+  const pad = chart.parentElement!
+  pad.addEventListener('pointerdown', (event) => {
+    pad.setPointerCapture(event.pointerId)
     slide(event)
   })
-  chart.addEventListener('pointermove', (event) => {
-    if (event.pointerType === 'mouse' || chart.hasPointerCapture(event.pointerId)) slide(event)
+  pad.addEventListener('pointermove', (event) => {
+    if (event.pointerType === 'mouse' || pad.hasPointerCapture(event.pointerId)) slide(event)
   })
   chart.addEventListener('keydown', (event) => {
     const step = { ArrowRight: 1, ArrowLeft: -1, ArrowUp: 1, ArrowDown: -1 }[event.key]

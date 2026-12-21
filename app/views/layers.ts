@@ -92,7 +92,7 @@ export const routeLayers = (far: number, near: number): LayerSpecification[] => 
 /** Goes over every other name. */
 export const ROUTE_NAMES = (far: number, near: number): LayerSpecification => ({
   id: 'route-names', type: 'symbol', source: 'route', minzoom: 13, filter: ['!', ['get', 'done']],
-  layout: { 'symbol-placement': 'line', 'symbol-spacing': 300, 'text-field': ['coalesce', ['get', 'name'], ''], 'text-font': FONT, 'text-size': byZoom(far, near), 'text-offset': [0, -1.1] },
+  layout: { 'text-pitch-alignment': 'viewport', 'symbol-placement': 'line', 'symbol-spacing': 300, 'text-field': ['coalesce', ['get', 'name'], ''], 'text-font': FONT, 'text-size': byZoom(far, near), 'text-offset': [0, -1.1] },
   paint: { 'text-color': ['case', ['==', ['get', 'kind'], 'lift'], LIFT_COLOUR, RUN_COLOUR] as unknown as ExpressionSpecification, 'text-halo-color': '#fff', 'text-halo-width': 3 },
 })
 

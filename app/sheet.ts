@@ -96,7 +96,7 @@ export function setUpSheet(): void {
     dragged = false
     const target = event.target as Element
     // The chart takes sliding fingers, and a long card scrolls.
-    if (target.closest('#line-chart, #line-body, input') || !['browse', 'line', 'pin', 'preview'].includes(mode())) return
+    if (target.closest('#line-body, input') || !['browse', 'line', 'pin', 'preview'].includes(mode())) return
     start = { y: event.clientY, height: sheet.getBoundingClientRect().height, time: event.timeStamp, id: event.pointerId }
     last = { y: event.clientY, time: event.timeStamp, speed: 0 }
   })
