@@ -9,7 +9,9 @@ import type { Box, ResortPack } from '../../core/resort.ts'
 import type { Piece } from '../../core/route.ts'
 import type { Fix, LatLon } from '../../core/types.ts'
 import type { Drawing } from './scenery.ts'
-import { fadeOf, feature, position, routeFeatures } from './layers.ts'
+import { fadeOf, feature, position, REACH_STATE, routeFeatures } from './layers.ts'
+import { RANK } from '../../core/reach.ts'
+import type { Difficulty } from '../../core/graph.ts'
 
 // Bundled with the app so that the map also works offline.
 setWorkerUrl(workerUrl)
@@ -83,6 +85,8 @@ export interface MapView {
   showDrawing(drawing: Drawing | null): void
   /** Darkens the parts of the mountain in shade: a picture stretched over a box. Null takes it away. */
   showShade(shade: Shade | null): void
+  /** Greys back runs harder than this, and the lifts on these lines. */
+  showReach(hardest: Difficulty, beyond: ReadonlySet<number>): void
   /** Calls back with the milliseconds between one picture and the next, while the map moves. */
   onFrame(listener: (took: number) => void): void
   onMove(listener: (byUser: boolean) => void): void
@@ -210,7 +214,7 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
   const { style, bounds, maxBounds, maxZoom, padding, projection, heights, address, upright, smooth = false } = options
   const map = new Map({
     container,
-    style,
+    style: { ...style, state: { ...style.state, ...REACH_STATE } },
     bounds,
     bearing: upright,
     fitBoundsOptions: { padding, bearing: upright },
@@ -491,6 +495,12 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
     showHeading(degrees) {
       heading = degrees
       aimBeam()
+    },
+    showReach(hardest, beyond) {
+      void loaded.then(() => {
+        map.setGlobalStateProperty('hardest', RANK[hardest])
+        map.setGlobalStateProperty('beyond', [...beyond])
+      })
     },
     showShade(shade) {
       // A drawing that isn't to scale can't take a picture laid over the real world.

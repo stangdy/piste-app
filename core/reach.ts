@@ -1,0 +1,39 @@
+import type { Difficulty, Graph } from './graph.ts'
+
+/** Easiest first. */
+export const RANK: Record<Difficulty, number> = { novice: 0, easy: 1, intermediate: 2, advanced: 3 }
+
+/** Harder than the hardest they'll ski. Ungraded runs count as fine: nothing says otherwise. */
+export const tooHard = (difficulty: Difficulty | null, hardest: Difficulty) => difficulty !== null && RANK[difficulty] > RANK[hardest]
+
+/**
+ * The lines of lifts that lead only to runs harder than they ski: from the top there is no way
+ * on, by runs they'll ski, connecting paths or more lifts, to any run they'll ski.
+ */
+export function liftsBeyond(graph: Graph, hardest: Difficulty): Set<number> {
+  const out = new Map<number, number[]>()
+  graph.edges.forEach((edge, i) => out.set(edge.from, [...(out.get(edge.from) ?? []), i]))
+  const beyond = new Set<number>()
+  for (const lift of graph.edges) {
+    if (lift.kind !== 'lift' || lift.line === null) continue
+    const reached = new Set([lift.to])
+    const queue = [lift.to]
+    let fine = false
+    while (queue.length && !fine) {
+      for (const i of out.get(queue.shift()!) ?? []) {
+        const edge = graph.edges[i]!
+        if (edge.kind === 'run') {
+          if (tooHard(edge.difficulty, hardest)) continue
+          fine = true
+          break
+        }
+        if (!reached.has(edge.to)) {
+          reached.add(edge.to)
+          queue.push(edge.to)
+        }
+      }
+    }
+    if (!fine) beyond.add(lift.line)
+  }
+  return beyond
+}

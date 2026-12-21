@@ -40,7 +40,7 @@ function linesOf(pack: ResortPack, kind: 'lift' | 'run'): Feature[] {
     seen.add(key)
     const { name, difficulty } = edge
     const oneWay = !ways.has(`${edge.line}:${edge.to}:${edge.from}`)
-    return [feature({ type: 'LineString', coordinates: edge.path.map(position) }, { name, difficulty, oneWay })]
+    return [feature({ type: 'LineString', coordinates: edge.path.map(position) }, { name, difficulty, oneWay, line: edge.line })]
   })
 }
 
@@ -108,18 +108,43 @@ const SHARES: Record<string, number> = {
   restaurants: 0.5, 'run-directions': 0.4, 'place-names': 0.6, 'peak-marks': 0.6, 'peak-names': 0.6, 'run-names': 0.5, 'lift-names': 0.5,
 }
 export const stepBack = (layers: LayerSpecification[]): LayerSpecification[] =>
-  layers.map((layer) => (layer.id in SHARES ? { ...layer, metadata: { share: SHARES[layer.id] } } : layer))
+  layers.map((layer) => withinReach(layer.id in SHARES ? { ...layer, metadata: { share: SHARES[layer.id] } } : layer))
+
+/**
+ * Runs harder than they ski, and lifts that lead only to such runs, are greyed back like this.
+ * The map's global state holds how hard they ski and which lifts those are.
+ */
+const OUT_OF_REACH = 0.3
+const RANKED: ExpressionSpecification = ['match', ['get', 'difficulty'], 'novice', 0, 'easy', 1, 'intermediate', 2, 'advanced', 3, -1]
+const BEYOND: Record<string, ExpressionSpecification> = {
+  runs: ['>', RANKED, ['global-state', 'hardest']],
+  lifts: ['in', ['get', 'line'], ['global-state', 'beyond']],
+}
+/** Until told otherwise, nothing is out of reach. */
+export const REACH_STATE = { hardest: { default: 3 }, beyond: { default: [] as number[] } }
+
+function withinReach(layer: LayerSpecification): LayerSpecification {
+  const beyond = 'source' in layer && typeof layer.source === 'string' ? BEYOND[layer.source] : undefined
+  if (!beyond) return layer
+  const paint: Record<string, unknown> = { ...(layer.paint ?? {}) }
+  for (const name of OPACITIES[layer.type] ?? []) {
+    const usual = paint[name] ?? 1
+    // Opacities that change with zoom must stay as they are: the map allows zoom only on the outside.
+    if (typeof usual === 'number') paint[name] = ['case', beyond, usual * OUT_OF_REACH, usual]
+  }
+  return { ...layer, paint } as LayerSpecification
+}
 type Opacity = `${'line' | 'fill' | 'text' | 'raster' | 'circle' | 'circle-stroke'}-opacity`
 const OPACITIES: Partial<Record<LayerSpecification['type'], Opacity[]>> = {
   line: ['line-opacity'], fill: ['fill-opacity'], symbol: ['text-opacity'], raster: ['raster-opacity'], circle: ['circle-opacity', 'circle-stroke-opacity'],
 }
 /** What to change to fade a layer, or bring it back. Empty for layers that never fade. */
-export function fadeOf(layer: LayerSpecification, faded: boolean): [property: Opacity, value: number][] {
+export function fadeOf(layer: LayerSpecification, faded: boolean): [property: Opacity, value: number | ExpressionSpecification][] {
   const share = (layer.metadata as { share?: number } | undefined)?.share
   if (share === undefined) return []
   return (OPACITIES[layer.type] ?? []).map((name) => {
-    const usual = (layer.paint as Record<string, number> | undefined)?.[name] ?? 1
-    return [name, faded ? usual * share : usual]
+    const usual = (layer.paint as Record<string, number | ExpressionSpecification> | undefined)?.[name] ?? 1
+    return [name, !faded ? usual : typeof usual === 'number' ? usual * share : (['*', share, usual] as ExpressionSpecification)]
   })
 }
 

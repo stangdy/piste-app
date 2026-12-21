@@ -1,4 +1,5 @@
 import { createDrawnMap } from '../core/drawn-map.ts'
+import { liftsBeyond } from '../core/reach.ts'
 import { normalise } from '../core/heading.ts'
 import { chooseResort } from './choose-resort.ts'
 import { setUpCompass } from './compass.ts'
@@ -72,7 +73,8 @@ const here = setUpHere(pack, views)
 const say = (text: string) => notice(text, true)
 const route = setUpRoute({ platform, pack, views, here, heading, follow: () => position.follow(), pretend: (fix) => position.pretend(fix), glide: (fix, seconds) => position.glide(fix, seconds), say })
 const pins = await setUpPins({ platform, pack, views, here, route, release: () => position.onUserMove(), say })
-await setUpPicker(platform, pack, route, pins)
+// Runs harder than they ski, and lifts that lead only to them, are greyed back.
+await setUpPicker(platform, pack, route, pins, (level) => views.showReach(level, liftsBeyond(pack.graph, level)))
 const sun = setUpSun(pack, heights, views, () => !detail.rich())
 setUpWebcams(platform, pack)
 const liftsOpen = setUpLiftsOpen(platform, pack, () => lines.redraw())

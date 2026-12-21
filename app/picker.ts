@@ -28,7 +28,8 @@ const GROUPS: [title: string, kinds: Destination['kind'][]][] = [
 const NEAREST: [id: string, kind: Place['kind']][] = [['nearest-toilets', 'toilets'], ['nearest-restaurant', 'restaurant']]
 
 /** "Where to?": everywhere the app can guide people to. */
-export async function setUpPicker(platform: Platform, pack: ResortPack, route: RouteGuide, pins: Pins) {
+/** `onHardest` hears the hardest run they'll ski, at the start and whenever it changes. */
+export async function setUpPicker(platform: Platform, pack: ResortPack, route: RouteGuide, pins: Pins, onHardest: (level: Difficulty) => void = () => {}) {
   const picker = byId('picker') as HTMLDialogElement
   const problem = byId('picker-problem')
   const pasted = byId('pasted') as HTMLInputElement
@@ -152,6 +153,7 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
     button.style.setProperty('--run', COLOURS[level])
     button.setAttribute('aria-label', t('Difficulty: {colour}', { colour: colourName(level) }))
     light(choices, level)
+    onHardest(level)
   }
   for (const input of limits) {
     input.checked = input.value === kept.get()
