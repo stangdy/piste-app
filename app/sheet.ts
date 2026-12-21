@@ -26,6 +26,15 @@ const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
  * holds grows or shrinks it smoothly, and the bigger panels slide in and out.
  */
 export function setUpSheet(): void {
+  // Closing a menu hands focus back to the button that opened it, and some phones then ring it
+  // as if a keyboard were in use. After a finger, let it go.
+  let byFinger = true
+  addEventListener('pointerdown', () => (byFinger = true), true)
+  addEventListener('keydown', () => (byFinger = false), true)
+  document.addEventListener('close', () => requestAnimationFrame(() => {
+    if (byFinger && document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  }), true)
+
   const [sheet, grabber] = [byId('sheet'), byId('grabber')]
   // Things that float above it need to know how much of the screen it takes.
   new ResizeObserver(() => document.body.style.setProperty('--sheet', `${innerHeight - sheet.getBoundingClientRect().top}px`)).observe(sheet)
