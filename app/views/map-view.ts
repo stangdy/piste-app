@@ -61,6 +61,8 @@ export interface MapView {
   reveal(at: LatLon, space: { top: number; bottom: number }, over?: number): void
   /** Shows a pin, or takes it away. */
   showPin(at: LatLon | null): void
+  /** Shows friends where they last were. An empty list takes them away. */
+  showFriends(friends: FriendMark[]): void
   /** Calls back when someone presses and holds the map, or drags the pin somewhere. */
   onPoint(listener: (place: Pointed) => void): void
   /** Calls back when someone taps the map once. */
@@ -85,6 +87,15 @@ export interface MapView {
   onMove(listener: (byUser: boolean) => void): void
   /** Call after the container changes size. */
   resize(): void
+}
+
+/** A friend on the map. Tapping one is handled by whoever listens for clicks on `.friend`. */
+export interface FriendMark {
+  id: string
+  name: string
+  at: LatLon
+  /** Sent a while ago, so drawn faded. */
+  old: boolean
 }
 
 /** A picture of where the shade lies, the first row in the north. */
@@ -318,6 +329,7 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
   pinElement.innerHTML = '<svg viewBox="0 0 24 32" aria-hidden="true"><path d="M12 1a11 11 0 0 0-11 11c0 8 11 19 11 19s11-11 11-19A11 11 0 0 0 12 1z"/><circle cx="12" cy="12" r="4"/></svg>'
   const pin = new Marker({ element: pinElement, anchor: 'bottom', draggable: true, opacityWhenCovered: '1' })
   let pinned = false
+  const friendMarkers = new globalThis.Map<string, Marker>()
   let point = (_place: Pointed) => {}
   const pointedAt = (at: LatLon): Pointed => {
     const { centre, zoom } = projection.fromView({ centre: at, zoom: map.getZoom() })
@@ -380,8 +392,9 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
 
   let tap = (_place: Pointed) => {}
   let tapping: ReturnType<typeof setTimeout> | undefined
-  map.on('click', ({ lngLat: { lat, lng } }) => {
-    if (dropped) return
+  map.on('click', ({ lngLat: { lat, lng }, originalEvent }) => {
+    // A tap on a friend is theirs, not the map's.
+    if (dropped || (originalEvent.target as Element | null)?.closest?.('.friend')) return
     // Held long enough, but the phone was too busy to notice in time.
     if (Date.now() - since > HOLD + LATE) return point(pointedAt({ lat, lon: lng }))
     if (tapping) {
@@ -565,6 +578,28 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
       if (at && !pinned) pin.addTo(map)
       if (!at) pin.remove()
       pinned = at !== null
+    },
+    showFriends(friends) {
+      const keep = new Set(friends.map(({ id }) => id))
+      for (const [id, marker] of friendMarkers) if (!keep.has(id)) (marker.remove(), friendMarkers.delete(id))
+      for (const { id, name, at, old } of friends) {
+        let marker = friendMarkers.get(id)
+        if (!marker) {
+          const element = document.createElement('button')
+          element.type = 'button'
+          element.className = 'friend'
+          element.dataset['friend'] = id
+          element.append(document.createElement('span'), document.createElement('b'))
+          marker = new Marker({ element, anchor: 'left', offset: [-14, 0], opacityWhenCovered: '1' }).setLngLat(position(projection.pin(at))).addTo(map)
+          friendMarkers.set(id, marker)
+        }
+        const element = marker.getElement()
+        element.firstElementChild!.textContent = [...name][0]!.toUpperCase()
+        element.lastElementChild!.textContent = name
+        element.classList.toggle('old', old)
+        element.setAttribute('aria-label', `${name}: show the way there`)
+        marker.setLngLat(position(projection.pin(at)))
+      }
     },
     onPoint: (listener) => void (point = listener),
     onTap: (listener) => void (tap = listener),

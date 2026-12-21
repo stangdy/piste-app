@@ -1363,3 +1363,71 @@ test.describe('places on the map', () => {
     await expect(page.locator('#preview')).toBeHidden()
   })
 })
+
+test.describe('friends', () => {
+  test.use({ permissions: ['geolocation'], geolocation: { latitude: 45.579371, longitude: 6.903527, accuracy: 8 } })
+
+  test('start a group, see a friend on the map, find the way to them, and leave', async ({ page, app }, testInfo) => {
+    // A stand-in for the relay, with one friend already in the group.
+    const sent: { method: string; url: string; body: unknown }[] = []
+    let now = Date.now()
+    await page.route('**/api/friends/*', async (route) => {
+      const request = route.request()
+      sent.push({ method: request.method(), url: request.url(), body: request.postDataJSON?.() ?? null })
+      now += 1000
+      const alex = { id: 'a1a1a1a1a1a1', name: 'Alex', at: { lat: 45.5801, lon: 6.9028 }, time: now - 4 * 60_000 }
+      await route.fulfill({ json: { now, friends: request.method() === 'DELETE' ? [] : [alex] } })
+    })
+    await page.goto(app.url)
+    await mapReady(page)
+    await expect(page.locator('#here')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Menu and SOS' }).filter({ visible: true }).click()
+    await page.getByRole('button', { name: 'Friends' }).click()
+    await expect(page.locator('#friends')).toBeVisible()
+    await page.getByRole('button', { name: 'Start a group' }).click()
+    await expect(page.locator('#friends-note')).toContainText('Add your name')
+    await page.getByLabel('Your name').fill('Sam')
+    await page.getByRole('button', { name: 'Start a group' }).click()
+    await expect(page.locator('#friends-group')).toHaveText(/^[2-9A-Z]{4}-[2-9A-Z]{4}$/)
+    await expect(page.locator('#friends-list')).toContainText('Alex')
+    await expect(page.locator('#friends-list')).toContainText('4 min ago')
+    // It sent where Sam is, with a secret that only this phone knows.
+    const posted = sent.find(({ method }) => method === 'POST')!
+    expect(posted.body).toMatchObject({ name: 'Sam' })
+    expect((posted.body as { at: { lat: number } }).at.lat).toBeCloseTo(45.57937, 4)
+    expect((posted.body as { secret: string }).secret).toMatch(/^[0-9a-f]{32}$/)
+    await page.screenshot({ path: testInfo.outputPath('friends-panel.png') })
+
+    await page.locator('#friends .grab').click()
+    await expect(page.locator('#friends')).toBeHidden()
+    await expect(page.locator('#piste-map .friend', { hasText: 'Alex' })).toBeVisible()
+    await page.waitForTimeout(400)
+    await page.screenshot({ path: testInfo.outputPath('friends-map.png') })
+    await page.locator('#piste-map .friend', { hasText: 'Alex' }).click()
+    await expect(page.locator('#pin-title')).toHaveText('Alex')
+    await expect(page.locator('#pin-go')).toBeVisible()
+    // The run under the dot is left alone.
+    await page.waitForTimeout(600)
+    await expect(page.locator('#pin-card')).toBeVisible()
+    await expect(page.locator('#line')).toBeHidden()
+    await page.locator('#pin-close').click()
+
+    // Hiding takes Sam off the relay at once; leaving forgets the group.
+    await page.getByRole('button', { name: 'Menu and SOS' }).filter({ visible: true }).click()
+    await page.getByRole('button', { name: 'Friends' }).click()
+    await page.getByRole('switch', { name: 'Share where I am' }).click()
+    await expect.poll(() => sent.some(({ method }) => method === 'DELETE')).toBe(true)
+    await page.getByRole('button', { name: 'Leave group' }).click()
+    await expect(page.getByRole('button', { name: 'Start a group' })).toBeVisible()
+    await expect(page.locator('#piste-map .friend')).toHaveCount(0)
+  })
+
+  test('opens ready to join from an invitation link', async ({ page, app }) => {
+    await page.route('**/api/friends/*', (route) => route.fulfill({ json: { now: Date.now(), friends: [] } }))
+    await page.goto(`${app.url}#friends=ABCD2345`)
+    await expect(page.locator('#friends')).toBeVisible()
+    await expect(page.getByLabel('Group code')).toHaveValue('ABCD-2345')
+    await expect(page).not.toHaveURL(/friends=/)
+  })
+})

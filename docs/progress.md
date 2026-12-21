@@ -150,3 +150,11 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - **Tap a restaurant or toilets** on the app's map to get its route card, as choosing it from "Where to?" would (`placeAt` in `app/lines.ts`). Only while their dots are showing, and not on the real map, which doesn't draw them.
 - **Height charts to one scale**: every run's chart draws heights at 0.8 times their length's scale, so steep runs look steep and gentle ones gentle; only runs averaging over about 25% are squeezed to fit.
 - **Each place once**: places mapped twice (a point and its building) with the same kind and name, under 100 m apart, become one when the pack is built. Les Marquises and car park P4 were listed twice.
+
+## Friends (2026-12-21, branch `friends`)
+
+- **Andy agreed to one server**: a relay for friends' positions, in the same Cloudflare worker that serves the app (`wrangler.jsonc`: `main`, `run_worker_first: ["/api/*"]`, a SQLite Durable Object per group, created on deploy with no dashboard step). No accounts; a group is an 8-letter code; each phone has a secret so only it can move or remove its place; positions are rounded to about a metre and wiped 24 h after they were sent (an alarm deletes them). At most 30 a group.
+- `core/friends.ts` (codes, checks, keeping a day, "4 min ago"), `server/relay.ts` (tested with an in-memory store), `server/worker.ts` (Cloudflare glue). Checked with `wrangler deploy --dry-run` and a real local `wrangler dev` run.
+- **App**: Menu → Friends. Start a group or join with a code or invitation link (`#friends=CODE`, which opens the panel ready to join). Sends every 30 s while the app is open and visible, if sharing is on and there is a real fix. Turning sharing off removes them from the relay at once. Friends show as purple lettered dots with names on every map (faded after 10 min); tapping a dot or a name opens their place as a pin, with Directions.
+- **Limit**: a web app can't send its position in the background, so friends see where you were when you last had it open. An App Store app could; TestFlight is the plan if time allows.
+- Not yet tried between two real phones, or on the live relay.

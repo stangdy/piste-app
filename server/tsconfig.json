@@ -1,0 +1,6 @@
+{
+  // The relay runs on Cloudflare, with web workers' APIs and no DOM.
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2023", "WebWorker"], "types": [] },
+  "include": ["**/*.ts", "../core/**/*.ts"]
+}

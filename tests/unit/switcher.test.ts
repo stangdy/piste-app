@@ -33,6 +33,7 @@ function fakeView(zoom: number) {
     north: () => -(camera.bearing ?? 0),
     showPosition() {}, showHeading() {}, showPath() {}, showRoute() {}, showNames() {}, showLayers() {}, showDrawing() {}, onFrame() {}, resize() {},
     pose: (next) => void (pose = next), frame() {}, reveal() {}, showPin() {}, onPoint() {}, onTap() {}, showSpot() {}, showShade() {},
+    showFriends() {},
     middle: () => ({ at: camera.centre, reach: 10 }),
     onMove: (listener) => void (moved = listener),
   }

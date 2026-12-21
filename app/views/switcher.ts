@@ -2,7 +2,7 @@ import { insideBox } from '../../core/geo.ts'
 import type { Box } from '../../core/resort.ts'
 import type { Piece } from '../../core/route.ts'
 import type { Fix, LatLon } from '../../core/types.ts'
-import type { MapView, Pointed, Shade } from './map-view.ts'
+import type { FriendMark, MapView, Pointed, Shade } from './map-view.ts'
 
 const FOLLOW_ZOOM = 15
 /** How long moves take, in milliseconds. Turning is quick, as a new direction comes many times a second. */
@@ -53,6 +53,8 @@ export interface Switcher {
   reveal(at: LatLon, space: { top: number; bottom: number }): void
   /** Shows a pin on every view, or takes it away. */
   showPin(at: LatLon | null): void
+  /** Shows friends on every view. */
+  showFriends(friends: FriendMark[]): void
   /** Calls back when someone presses and holds the map, or drags the pin. */
   onPoint(listener: (place: Pointed) => void): void
   /** Calls back when someone taps the map once. */
@@ -83,6 +85,7 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
   let paths: LatLon[][] = []
   let route: [ahead: Piece[], done: LatLon[][]] = [[], []]
   let pin: LatLon | null = null
+  let friends: FriendMark[] = []
   let point = (_place: Pointed) => {}
   let tap = (_place: Pointed) => {}
   let spot: LatLon | null = null
@@ -178,6 +181,8 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
       next.showPath(paths)
       next.showRoute(...route)
       next.showPin(pin)
+      next.showFriends(friends)
+      old.showFriends([])
       next.showSpot(spot)
       old.showShade(null)
       main.showShade(shade)
@@ -276,6 +281,11 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
       pin = at
       main.showPin(at)
       inset.showPin(at)
+    },
+    showFriends(next) {
+      friends = next
+      main.showFriends(next)
+      inset.showFriends(next)
     },
     onPoint: (listener) => void (point = listener),
     onTap: (listener) => void (tap = listener),

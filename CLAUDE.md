@@ -9,6 +9,7 @@ Read `docs/brief.md` (local only, not in git) and `docs/progress.md` at the star
 - `app/`: the web app (UI, views, switching)
 - `app/platform/`: the only place device APIs may be used, behind one interface with an adapter per platform
 - `core/`: pure TypeScript (transforms, snapping, geo maths, routing)
+- `server/`: the friends relay, a Cloudflare worker with one small store per group
 - `pipeline/`: build-time data pipeline (fetch OSM, detect, match, fit, gate)
 - `resorts/<id>/`: `resort.json` (config), `pack.json` and `heights/` (generated), `private/` (official map, gitignored)
 - `tests/`: unit, Playwright and fit-accuracy tests
@@ -23,7 +24,7 @@ Read `docs/brief.md` (local only, not in git) and `docs/progress.md` at the star
 - Never commit or publish an official piste map image.
 - Secrets go in environment variables, never in git. Tile URLs go in configuration, not code.
 - Credit OpenStreetMap (ODbL) and each tile provider on screen.
-- The app must work offline after its first load. No account, no server; data stays on the device.
+- The app must work offline after its first load. No account, no server; data stays on the device. The one exception, agreed by Andy: the friends relay (`server/`), which holds a group's last positions, without accounts, and wipes them a day later.
 - UI: large controls, high contrast, usable with gloves, from 360 px wide. Every UI change gets a Playwright screenshot at iPhone size and is tested on iPhone and Pixel profiles.
 - Work on branches. Andy approves anything that deploys.
 - End each session with a short note in `docs/progress.md`.
