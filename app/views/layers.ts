@@ -96,6 +96,12 @@ export const ROUTE_NAMES = (far: number, near: number): LayerSpecification => ({
   paint: { 'text-color': ['case', ['==', ['get', 'kind'], 'lift'], LIFT_COLOUR, RUN_COLOUR] as unknown as ExpressionSpecification, 'text-halo-color': '#fff', 'text-halo-width': 3 },
 })
 
+/**
+ * A pixel of softening along the edges of runs and lifts. In 3D the map draws them onto the ground
+ * as pictures, and their hard edges show as steps; softened, they look smooth.
+ */
+export const EDGE = 1
+
 /** How much of each of these stays while a route is shown, so that the route stands out. */
 const SHARES: Record<string, number> = {
   drawing: 0.45, terrain: 0.7, areas: 0.4, 'runs-casing': 0.3, runs: 0.35, 'lifts-casing': 0.3, lifts: 0.35, stations: 0.45,
