@@ -21,6 +21,7 @@ const FRAME: Colour = [0.93, 0.91, 0.86]
 const WOOD: Colour[] = [[0.47, 0.31, 0.2], [0.55, 0.38, 0.25], [0.4, 0.27, 0.19], [0.62, 0.47, 0.34]]
 /** The Savoie look: a stone ground floor, dark old wood under the roof, painted shutters. */
 const STONE: Colour[] = [[0.74, 0.72, 0.68], [0.66, 0.64, 0.6], [0.8, 0.77, 0.71]]
+const MORTAR: Colour = [0.86, 0.85, 0.81]
 const OLD_WOOD: Colour = [0.3, 0.2, 0.14]
 const SHUTTERS: Colour[] = [[0.36, 0.22, 0.14], [0.2, 0.36, 0.28], [0.62, 0.18, 0.16]]
 
@@ -102,7 +103,10 @@ export function chalets({ houses }: Scenery, size: Flat): ArrayBuffer {
     const base = eave > 4.5 ? Math.min(2.6, eave * 0.4) : 0
     const walls: [Flat, Flat][] = [[[-u, -v], [u, -v]], [[u, -v], [u, v]], [[u, v], [-u, v]], [[-u, v], [-u, -v]]]
     for (const [a, b] of walls) {
-      if (base) shape.square(at(...a, low, -2), at(...b, low, -2), at(...b, high, base), at(...a, high, base), stone)
+      if (base) {
+        shape.square(at(...a, low, -2), at(...b, low, -2), at(...b, high, base), at(...a, high, base), MORTAR)
+        stonework(shape, a, b, base, stone, houses.x[i]! + houses.y[i]!, (along, across, above) => at(along, across, high, above))
+      }
       shape.square(at(...a, base ? high : low, base || -2), at(...b, base ? high : low, base || -2), at(...b, high, eave), at(...a, high, eave), wood)
       windows(shape, a, b, eave, pick(SHUTTERS), (along, across, above) => at(along, across, high, above))
     }
@@ -131,6 +135,34 @@ export function chalets({ houses }: Scenery, size: Flat): ArrayBuffer {
     }
   }
   return shape.finish()
+}
+
+/**
+ * Rough stones in courses, from the ground to the top of the stone floor, standing just proud of
+ * the mortar from a to b: each a different length and shade, the joints staggered course to course.
+ */
+function stonework(shape: Shape, a: Flat, b: Flat, top: number, stone: Colour, seed: number, at: (along: number, across: number, above: number) => Spot): void {
+  const [COURSE, JOINT] = [0.5, 0.06]
+  const long = Math.hypot(b[0] - a[0], b[1] - a[1])
+  const middle: Flat = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+  const out = Math.hypot(...middle) || 1
+  const [ox, oy] = [middle[0] / out, middle[1] / out]
+  const [dx, dy] = [(b[0] - a[0]) / long, (b[1] - a[1]) / long]
+  const spot = (along: number, up: number) => at(a[0] + dx * along + ox * 0.04, a[1] + dy * along + oy * 0.04, up)
+  // A fixed jumble, the same every time the map opens.
+  let state = seed * 2654435761 >>> 0
+  const random = () => ((state = (state * 1664525 + 1013904223) >>> 0) / 2 ** 32)
+  // From below the ground, so that on a slope the lowest course sits in it.
+  for (let bottom = -2, row = 0; bottom < top - 0.1; bottom += COURSE, row++) {
+    const height = Math.min(COURSE, top - bottom) - JOINT
+    let along = JOINT + (row % 2 ? 0.35 : 0)
+    while (along < long - 0.2) {
+      const length = Math.min(0.55 + random() * 0.6, long - JOINT - along)
+      const shade = 0.88 + random() * 0.2
+      shape.square(spot(along, bottom), spot(along + length, bottom), spot(along + length, bottom + height), spot(along, bottom + height), stone.map((v) => v * shade) as Colour)
+      along += length + JOINT
+    }
+  }
 }
 
 /** Windows in a white frame, a row to each floor, standing just proud of the wall from a to b. */

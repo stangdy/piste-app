@@ -190,5 +190,5 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - The translations need checking by native speakers, the SOS wording above all.
 - Cars sit on the 3D ground as drawn, so they no longer sink where a road is cut into a slope.
 - Peak triangles have their own layer pinned to the summit, with the name underneath, so they no longer jump about.
-- Buildings look like Savoie chalets: stone ground floor, shutters, gable balconies, a low wide snowy roof with a dark edge.
+- Buildings look like Savoie chalets: a stone ground floor laid in courses of separate stones, shutters, gable balconies, a low wide snowy roof with a dark edge.
 - The difficulty pop-up grows out of its button, and glides back into it after a choice.
