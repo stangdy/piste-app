@@ -611,12 +611,33 @@ dialog .choice { min-height: 50px; margin-bottom: 8px; padding: 8px 14px; border
 .setup-ask .allow.done { background: #e3f5e8; color: #1a7a35; }
 .setup-ask .allow.done::before { content: '✓ '; }
 
-/* Start-up cover */
-#veil { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: linear-gradient(#eef3fa, #fff 45%); pointer-events: none; transition: opacity 0.6s ease-out; }
-#veil img { width: 88px; height: 88px; border-radius: 20px; box-shadow: var(--shadow); transition: scale 0.6s ease-out, opacity 0.4s; }
+/* The opening: the icon's tile opens out to white as the peaks slide into place and PISTE rises in.
+   The logo then stays until the map is ready, and lifts away. Sizes follow the logo's drawing (572 × 158). */
+#veil { position: fixed; inset: 0; z-index: 1000; background: #fff; pointer-events: none; transition: opacity 0.5s ease-out 0.05s; --ease: cubic-bezier(0.2, 0.8, 0.2, 1); }
+#veil .tile { position: absolute; inset: 0; background: linear-gradient(#5aa0e6, #d4e7f9); clip-path: inset(calc(50% - 60px) calc(50% - 60px) round 27px); animation: veil-open 0.65s 0.25s var(--ease) forwards; }
+#veil .tile::after { content: ''; position: absolute; inset: 0; background: #fff; opacity: 0; animation: veil-whiten 0.65s 0.25s ease-in forwards; }
+#veil .lift { position: absolute; left: 50%; top: 50%; width: 300px; margin: -41px 0 0 -150px; transition: transform 0.45s var(--ease), opacity 0.4s; }
+/* At first only the peaks show, centred in the tile like the icon; then the logo grows into place. */
+#veil .logo { display: block; width: 300px; height: auto; transform-origin: 79.7px 41.4px; transform: translateX(70.3px) scale(0.65); animation: veil-settle 0.7s 0.5s var(--ease) forwards; }
+#veil .l { opacity: 0; transform-box: fill-box; animation: veil-rise 0.42s var(--ease) forwards; }
+#veil .l:nth-child(1) { animation-delay: 0.8s; }
+#veil .l:nth-child(2) { animation-delay: 0.87s; }
+#veil .l:nth-child(3) { animation-delay: 0.94s; }
+#veil .l:nth-child(4) { animation-delay: 1.01s; }
+#veil .l:nth-child(5) { animation-delay: 1.08s; }
+@keyframes veil-open { to { clip-path: inset(0 round 0); } }
+@keyframes veil-whiten { to { opacity: 1; } }
+@keyframes veil-settle { to { transform: none; } }
+@keyframes veil-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 #veil.gone { opacity: 0; }
-#veil.gone img { scale: 1.15; opacity: 0; }
-@media (prefers-reduced-motion: reduce) { #veil, #veil img { transition-duration: 0.2s; } }
+#veil.gone .lift { transform: translateY(-40px) scale(0.92); opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  #veil .tile, #veil .logo, #veil .l { animation: none; }
+  #veil .tile { clip-path: none; background: #fff; }
+  #veil .logo { transform: none; }
+  #veil .l { opacity: 1; }
+  #veil, #veil .lift { transition-duration: 0.2s; }
+}
 /* If the app fails to start, the cover still goes, so any message shows. */
 #veil { animation: veil-safety 0.6s 9s forwards; }
 @keyframes veil-safety { to { opacity: 0; visibility: hidden; } }

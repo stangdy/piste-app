@@ -1,0 +1,47 @@
+<!doctype html><html><head><meta name="viewport" content="width=device-width"><style>
+html,body{margin:0;height:100%;background:#cfe0f1;overflow:hidden}
+/* the home screen behind, then the app's own white */
+#home{position:absolute;inset:0;background:linear-gradient(#6d8fb8,#b9c9dc)}
+#tile{position:absolute;left:50%;top:50%;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:27px;
+  background:linear-gradient(#5aa0e6,#d4e7f9);box-shadow:0 6px 18px #0003}
+#logo{position:absolute;left:50%;top:50%;width:340px;height:99px;margin-left:-94px;margin-top:-49px;transform-origin:94px 49px;transform:scale(.6)}
+.l{opacity:0}
+#run{stroke-dasharray:100;stroke-dashoffset:0}
+#map{position:absolute;inset:0;background:radial-gradient(circle at 40% 45%,#fff,#e2ecf6 60%,#cddcec);opacity:0}
+</style></head><body>
+<div id="home"></div>
+<div id="map"></div>
+<div id="tile"></div>
+<svg id="logo" viewBox="0 0 600 175">
+  <polygon points="20,160 70,62 100,112 132,44 184,160 156,160 132,104 100,160 70,108 48,160" fill="#0b2545"/>
+  <polygon points="70,62 59,84 66,80 71,88 76,80 82,84" fill="#cfe0f1"/>
+  <polygon points="132,44 120,68 127,64 133,72 139,64 145,68" fill="#cfe0f1"/>
+  <polygon points="176,160 244,14 312,160 284,160 244,72 204,160" fill="#2f5d8a"/>
+  <polygon points="244,14 230,44 238,40 245,50 252,40 259,44" fill="#cfe0f1"/>
+  <path id="run" pathLength="100" d="M206,124 C224,112 250,136 284,120" stroke="#e03a3a" stroke-width="12" fill="none" stroke-linecap="round"/>
+  <g style="font-family:'Avenir Next';font-weight:800;font-size:84px;fill:#0b2545">
+    <text class="l" x="322" y="160">P</text><text class="l" x="374" y="160">I</text><text class="l" x="400" y="160">S</text><text class="l" x="450" y="160">T</text><text class="l" x="500" y="160">E</text>
+  </g>
+</svg>
+<script>
+// Space the letters by their real widths.
+let x=324; for (const t of document.querySelectorAll('.l')) { t.setAttribute('x',x); x+=t.getComputedTextLength()+3 }
+const shift=-(((20+x)/2)-166)*340/600
+const ease='cubic-bezier(.2,.8,.2,1)', at=(ms)=>({delay:ms,fill:'forwards',easing:ease})
+window.play=()=>{
+  // 1. The icon opens, the way iOS opens an app: the tile grows to fill the screen and turns white.
+  tile.animate([{},{width:'100vw',height:'100vh',margin:'-50vh 0 0 -50vw',borderRadius:'0px',background:'#fff',boxShadow:'none'}],{duration:650,...at(250)})
+  // 2. The mountains slide left and grow into place.
+  logo.animate([{},{transform:`translateX(${shift}px) scale(1)`}],{duration:700,...at(500)})
+  // 3. The run draws across the A, and PISTE rises in letter by letter.
+
+  document.querySelectorAll('.l').forEach((t,i)=>t.animate([{opacity:0,transform:'translateY(24px)'},{opacity:1,transform:'none'}],{duration:420,...at(800+i*70)}))
+}
+
+// 4. Only once the app has loaded everything does the logo lift away and the map come in.
+window.ready=(after=0)=>{
+  logo.animate([{transform:`translateX(${shift}px) scale(1)`},{opacity:0,transform:`translateX(${shift}px) translateY(-40px) scale(.92)`}],{duration:450,...at(after)})
+  tile.animate([{opacity:1},{opacity:0}],{duration:500,...at(after+50)})
+  map.animate([{opacity:0},{opacity:1}],{duration:500,...at(after+50)})
+}
+</script></body></html>
