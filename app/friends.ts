@@ -1,3 +1,4 @@
+import { clockIn } from '../core/clock.ts'
 import { ago, friendsHash, newCode, readCode, showCode, type Friend } from '../core/friends.ts'
 import { distance, insideBox } from '../core/geo.ts'
 import { tidyName } from '../core/pin-link.ts'
@@ -29,11 +30,9 @@ const isMembership = (value: unknown): value is Membership | null =>
   (typeof value === 'object' && ['code', 'name', 'secret', 'id'].every((key) => typeof (value as Record<string, unknown>)[key] === 'string'))
 
 const DAY = 24 * 60 * 60 * 1000
-/** A day and time in words, such as “Sun 28 Dec at 14:30”. */
-const when = (time: number) => {
-  const date = new Date(time)
-  return `${date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} at ${date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`
-}
+/** A day and time in words, such as “Sun 28 Dec at 14:30”, by the resort's clocks. */
+const when = (time: number, zone: string) =>
+  `${new Date(time).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: zone })} at ${clockIn(zone, time)}`
 
 const hex = (bytes: number) => Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (byte) => byte.toString(16).padStart(2, '0')).join('')
 const random = () => crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32
@@ -97,7 +96,7 @@ export async function setUpFriends({ platform, pack, views, real, show, say }: S
     byId('friends-in').hidden = me === null
     if (!me) return void (note.textContent = trouble)
     byId('friends-ends').textContent =
-      me.until === null ? 'No end date. Leave the group when you’re done.' : me.until === undefined ? '' : `Ends ${when(me.until - skew)}. Everything in it is then wiped.`
+      me.until === null ? 'No end date. Leave the group when you’re done.' : me.until === undefined ? '' : `Ends ${when(me.until - skew, pack.timeZone)}. Everything in it is then wiped.`
     byId('friends-group').textContent = showCode(me.code)
     sharing.checked = me.sharing
     const fix = real()

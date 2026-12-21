@@ -119,6 +119,7 @@ export function buildPack(config: ResortConfig, source: Source, terrain: Box, of
       areas,
       places,
       emergency: config.emergency,
+      timeZone: config.timeZone,
       liftHours: config.liftHours,
       liftFeed: config.liftFeed,
       webcams,

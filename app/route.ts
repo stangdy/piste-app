@@ -1,4 +1,5 @@
 import { createFollower, remaining, split, turnAt } from '../core/follow.ts'
+import { clockIn } from '../core/clock.ts'
 import { bearing, distance, pathLength, stretch } from '../core/geo.ts'
 import type { Difficulty } from '../core/graph.ts'
 import { nearestRuns, type Spot } from '../core/locate.ts'
@@ -33,7 +34,6 @@ const LONGEST_FRAME = 0.1
 const LIMITS: Difficulty[] = ['novice', 'easy', 'intermediate', 'advanced']
 
 const minutes = (seconds: number) => `${Math.max(1, Math.round(seconds / 60))}\u00a0min`
-const clock = (seconds: number) => new Date(Date.now() + seconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 const called = (step: Step) => (step.kind === 'lift' ? `${step.name ?? 'the'} lift` : describeLine(step))
 const instruction = (step: Step) =>
   step.kind === 'lift'
@@ -197,7 +197,8 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     byId('banner-next').textContent = after
     byId('trip-arrived').hidden = !arrived
     for (const figure of byId('trip').querySelectorAll<HTMLElement>('.figure')) figure.hidden = arrived
-    byId('trip-clock').textContent = clock(left.seconds)
+    // When they'll arrive, by the resort's clocks.
+    byId('trip-clock').textContent = clockIn(pack.timeZone, Date.now() + left.seconds * 1000)
     byId('trip-time').textContent = String(Math.max(1, Math.round(left.seconds / 60)))
     ;[byId('trip-far').textContent, byId('trip-unit').textContent] = metres(left.metres).split('\u00a0') as [string, string]
     byId('trip-end').textContent = arrived ? 'Done' : 'End'

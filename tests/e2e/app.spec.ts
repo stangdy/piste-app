@@ -1469,3 +1469,27 @@ test('leaves no ring on the menu button after a tap closes the menu', async ({ p
   await expect(page.locator('#about')).toBeHidden()
   await expect.poll(() => page.evaluate(() => document.activeElement?.id ?? '')).not.toBe('open-about')
 })
+
+test.describe('away from the resort', () => {
+  // A phone on the other side of the world still shows the resort's own times.
+  test.use({ timezoneId: 'Pacific/Auckland' })
+
+  test('shows sun times by the resort’s clocks', async ({ page, app }) => {
+    await page.goto(app.url)
+    await mapReady(page)
+    await page.getByRole('button', { name: 'Choose a map' }).click()
+    await page.getByRole('switch', { name: 'Sun and shade' }).click()
+    await page.locator('#maps').getByRole('button', { name: 'Close' }).click()
+    const slider = page.getByRole('slider', { name: 'Time of day' })
+    const sunrise = Number(await slider.evaluate((input: HTMLInputElement) => {
+      input.value = input.min
+      input.dispatchEvent(new Event('input'))
+      return input.min
+    }))
+    const paris = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(sunrise)
+    await expect(page.locator('#sun-clock')).toHaveText(paris)
+    // Sunrise in the Alps is in the morning there, whatever the time is in New Zealand.
+    expect(Number(paris.slice(0, 2))).toBeGreaterThanOrEqual(5)
+    expect(Number(paris.slice(0, 2))).toBeLessThanOrEqual(9)
+  })
+})
