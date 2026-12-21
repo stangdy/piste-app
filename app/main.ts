@@ -17,6 +17,9 @@ import { createWebPlatform } from './platform/web.ts'
 import { setUpPosition } from './position.ts'
 import { setUpRoute } from './route.ts'
 import { loadResort } from './resorts.ts'
+import { setUpSun } from './sun.ts'
+import { setUpLiftsOpen } from './lifts-open.ts'
+import { setUpWebcams } from './webcams.ts'
 import { surroundings } from './views/map-view.ts'
 import { setUpSheet } from './sheet.ts'
 import { setUpSos } from './sos.ts'
@@ -58,7 +61,10 @@ const say = (text: string) => notice(text, true)
 const route = setUpRoute({ platform, pack, views, here, heading, follow: () => position.follow(), pretend: (fix) => position.pretend(fix), glide: (fix, seconds) => position.glide(fix, seconds), say })
 const pins = await setUpPins({ platform, pack, views, here, route, release: () => position.onUserMove(), say })
 setUpPicker(pack, route, pins)
-const lines = setUpLines({ pack, views, here, route, follow: () => position.follow() })
+const sun = setUpSun(pack, heights, views, () => !detail.rich())
+setUpWebcams(platform, pack)
+const liftsOpen = setUpLiftsOpen(platform, pack, () => lines.redraw())
+const lines = setUpLines({ pack, views, here, route, sun, liftsOpen, follow: () => position.follow() })
 const position = setUpPosition(
   platform,
   pack,

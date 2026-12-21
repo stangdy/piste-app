@@ -45,9 +45,47 @@ export interface ResortConfig {
   toiletsAtLifts: string[]
   /** Who to call for help, the best first. Only numbers the resort itself publishes. */
   emergency: EmergencyNumber[]
-  /** Opening hours per lift and season. Null until confirmed with the resort. */
-  liftHours: null
+  /** Opening hours per lift and season, as the resort publishes them. Null until they are known. */
+  liftHours: LiftSeason[] | null
+  /** Where the resort says which lifts are running now. Null until the resort gives access. */
+  liftFeed: LiftFeed | null
+  /** The resort's webcams, where they stand on its piste map. */
+  webcams: Webcam<WebcamPlace>[]
   baseMaps: BaseMap[]
+}
+
+/** One season's lift hours. */
+export interface LiftSeason {
+  /** First and last days, as YYYY-MM-DD. */
+  from: string
+  to: string
+  /** By lift name: when it runs, such as "09:00-16:45", in more than one spell if it stops for lunch. */
+  lifts: Record<string, string[]>
+}
+
+/** The resort's own live status for its lifts. */
+export interface LiftFeed {
+  url: string
+  /** How the answer is laid out. Each needs its own reader in the app. */
+  format: 'example'
+  /** False until the resort agrees to the app using it. Until then, the app never asks it. */
+  approved: boolean
+}
+
+export interface WebcamPlace {
+  lift: string
+  end: 'top' | 'bottom'
+}
+
+/** A webcam. Its picture is shown in the app only once the resort agrees; until then, a link opens its page. */
+export interface Webcam<Where = Point> {
+  name: string
+  /** The resort's page that shows it. */
+  page: string
+  /** An address for its live picture, to show inside the app. */
+  picture: string
+  approved: boolean
+  at: Where
 }
 
 export interface Area {
@@ -101,6 +139,9 @@ export interface ResortPack {
   areas: Area[]
   places: Place[]
   emergency: EmergencyNumber[]
+  liftHours: LiftSeason[] | null
+  liftFeed: LiftFeed | null
+  webcams: Webcam[]
   /** By name. */
   liftStyles: Record<string, LiftStyle>
   official: OfficialMap | null

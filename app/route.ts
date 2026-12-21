@@ -155,13 +155,15 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     byId('preview-warning').hidden = hard.length === 0 && !stretched
     byId('preview-warning').textContent = names ? `Harder than you chose: ${names}` : 'Has a short stretch that’s harder than you chose'
     const notes = []
-    if (!fix) notes.push(`From the ${graph.edges[origin()!.edge]!.name} lift, as you’re not at the resort. Try it to see how navigation works.`)
+    if (!fix) notes.push(`From the ${graph.edges[origin()!.edge]!.name} lift, as you’re not at the resort. Preview it to see how navigation works.`)
     if (route.end.away > OFF_PISTE) {
       notes.push(`The route stops on the run, ${metres(route.end.away)} from ${to.name}. This app can’t guide you off the pistes.`)
     }
     byId('preview-note').textContent = notes.join(' ')
     byId('preview-note').hidden = notes.length === 0
-    byId('preview-start').textContent = fix ? 'Start' : 'Try it'
+    // Away from the resort there is only the preview. There, it is the lesser choice.
+    byId('preview-start').hidden = !fix
+    byId('preview-play').classList.toggle('plain', fix !== null)
     drawSteps(route.steps)
   }
 
@@ -293,9 +295,10 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     pretend({ ...at, accuracy: 5, altitude: null, course, speed: 10, time: Date.now() })
   }
 
-  const start = () => {
+  /** Real navigation, or a preview that plays the route without them moving, wherever they are. */
+  const start = (preview: boolean) => {
     if (!trip) return
-    const real = fix !== null
+    const real = fix !== null && !preview
     // They may have moved since the route was planned. If that leaves no way, the old one will do.
     if (real) plan(trip.to, trip.preferred, trip.hardest, trip.onClose)
     setMode('navigate')
@@ -321,7 +324,8 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
   for (const box of document.querySelectorAll('input.glove')) {
     box.addEventListener('change', () => requestAnimationFrame(fit))
   }
-  byId('preview-start').addEventListener('click', start)
+  byId('preview-start').addEventListener('click', () => start(false))
+  byId('preview-play').addEventListener('click', () => start(true))
   byId('preview-close').addEventListener('click', () => close('back'))
   byId('trip-end').addEventListener('click', () => close('ended'))
   byId('recentre').addEventListener('click', recentre)

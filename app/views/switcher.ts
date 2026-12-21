@@ -2,7 +2,7 @@ import { insideBox } from '../../core/geo.ts'
 import type { Box } from '../../core/resort.ts'
 import type { Piece } from '../../core/route.ts'
 import type { Fix, LatLon } from '../../core/types.ts'
-import type { MapView, Pointed } from './map-view.ts'
+import type { MapView, Pointed, Shade } from './map-view.ts'
 
 const FOLLOW_ZOOM = 15
 /** How long moves take, in milliseconds. Turning is quick, as a new direction comes many times a second. */
@@ -59,6 +59,8 @@ export interface Switcher {
   onTap(listener: (place: Pointed) => void): void
   /** Marks a spot on a run on every view, or takes the mark away. */
   showSpot(at: LatLon | null): void
+  /** Shows where the shade lies, on the big view only. Null takes it away. */
+  showShade(shade: Shade | null): void
   /** Calls back whenever the map on screen turns, with where north is on it. */
   onTurn(listener: (north: number) => void): void
 }
@@ -66,6 +68,7 @@ export interface Switcher {
 /** Runs two views at once: one full screen, the other in a round inset. */
 export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserMove: () => void): Switcher {
   let latest: Fix | null = null
+  let shade: Shade | null = null
   let following = false
   let facing = false
   /** Every frame moves the map, so nothing else should. */
@@ -155,6 +158,8 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
     swap() {
       const camera = main.camera()
       ;[main, inset] = [inset, main]
+      inset.showShade(null)
+      main.showShade(shade)
       arrange()
       main.look({ ...camera, bearing })
       // Finishes the job if the swap came while the old view was still gliding to the skier.
@@ -174,6 +179,8 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
       next.showRoute(...route)
       next.showPin(pin)
       next.showSpot(spot)
+      old.showShade(null)
+      main.showShade(shade)
       arrange()
       main.look({ ...camera, bearing })
       if (following) centre(0)
@@ -203,6 +210,10 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
       main.showHeading(degrees)
       inset.showHeading(degrees)
       if (facing && degrees !== null) turnTo(degrees, TURN)
+    },
+    showShade(next) {
+      shade = next
+      main.showShade(shade)
     },
     showPath(next) {
       paths = next

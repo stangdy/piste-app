@@ -1,4 +1,4 @@
-import { Map, Marker, setWorkerUrl, type GeoJSONSource, type MapMouseEvent, type MapTouchEvent, type PaddingOptions, type StyleSpecification } from 'maplibre-gl'
+import { Map, Marker, setWorkerUrl, type Coordinates, type GeoJSONSource, type ImageSource, type MapMouseEvent, type MapTouchEvent, type PaddingOptions, type StyleSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { frameTilted, type Room, type Spot } from '../../core/frame.ts'
@@ -78,11 +78,19 @@ export interface MapView {
   showLayers(ids: string[], on: boolean): void
   /** Adds something of the app's own to the map, or takes it away. The small inset leaves it out. */
   showDrawing(drawing: Drawing | null): void
+  /** Darkens the parts of the mountain in shade: a picture stretched over a box. Null takes it away. */
+  showShade(shade: Shade | null): void
   /** Calls back with the milliseconds between one picture and the next, while the map moves. */
   onFrame(listener: (took: number) => void): void
   onMove(listener: (byUser: boolean) => void): void
   /** Call after the container changes size. */
   resize(): void
+}
+
+/** A picture of where the shade lies, the first row in the north. */
+export interface Shade {
+  url: string
+  box: Box
 }
 
 const MAX_ZOOM = 19
@@ -466,6 +474,25 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
     showHeading(degrees) {
       heading = degrees
       aimBeam()
+    },
+    showShade(shade) {
+      // A drawing that isn't to scale can't take a picture laid over the real world.
+      if (projection !== TRUE_TO_LIFE) return
+      void loaded.then(() => {
+        const source = map.getSource<ImageSource>('sunlight')
+        if (!shade) {
+          if (map.getLayer('sunlight')) map.setLayoutProperty('sunlight', 'visibility', 'none')
+          return
+        }
+        const [south, west, north, east] = shade.box
+        const coordinates: Coordinates = [[west, north], [east, north], [east, south], [west, south]]
+        if (source) void source.updateImage({ url: shade.url, coordinates })
+        else map.addSource('sunlight', { type: 'image', url: shade.url, coordinates })
+        if (!map.getLayer('sunlight')) {
+          map.addLayer({ id: 'sunlight', type: 'raster', source: 'sunlight', paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' } }, map.getLayer('areas') ? 'areas' : undefined)
+        }
+        map.setLayoutProperty('sunlight', 'visibility', 'visible')
+      })
     },
     showPath(paths) {
       const coordinates = paths.map((path) => projection.line(path).map(position))

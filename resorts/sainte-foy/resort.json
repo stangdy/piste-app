@@ -19,6 +19,13 @@
     { "name": "112, emergency services", "phone": "112", "shown": "Anywhere in Europe" }
   ],
   "liftHours": null,
+  "liftFeed": null,
+  "webcams": [
+    { "name": "Village", "page": "https://www.saintefoy-ski.com/webcams", "picture": "https://app.webcam-hd.com/ste-foy-tarentaise/front-de-neige", "approved": false, "at": { "lift": "Grand Plan", "end": "bottom" } },
+    { "name": "Plan Bois", "page": "https://www.saintefoy-ski.com/webcams", "picture": "https://app.webcam-hd.com/ste-foy-tarentaise/plan-bois", "approved": false, "at": { "lift": "Grand Plan", "end": "top" } },
+    { "name": "Aiguille summit", "page": "https://www.saintefoy-ski.com/webcams", "picture": "https://app.webcam-hd.com/ste-foy-tarentaise/sommet-aiguille", "approved": false, "at": { "lift": "Aiguille", "end": "top" } },
+    { "name": "La Marquise", "page": "https://www.saintefoy-ski.com/webcams", "picture": "https://app.webcam-hd.com/ste-foy-tarentaise/ts-de-la-marquise", "approved": false, "at": { "lift": "Marquise", "end": "top" } }
+  ],
   "baseMaps": [
     {
       "id": "satellite",
