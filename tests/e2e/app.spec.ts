@@ -1459,3 +1459,13 @@ test.describe('friends', () => {
     await expect(page).not.toHaveURL(/friends=/)
   })
 })
+
+test('leaves no ring on the menu button after a tap closes the menu', async ({ page, app }) => {
+  await page.goto(app.url)
+  await mapReady(page)
+  await page.locator('#open-about').click()
+  await expect(page.locator('#about')).toBeVisible()
+  await page.locator('#about .grab').click()
+  await expect(page.locator('#about')).toBeHidden()
+  await expect.poll(() => page.evaluate(() => document.activeElement?.id ?? '')).not.toBe('open-about')
+})
