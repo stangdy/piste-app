@@ -3,6 +3,7 @@ import { byId } from './dom.ts'
 import type { Platform } from './platform/types.ts'
 import { catalog } from './resorts.ts'
 import { load } from './saved.ts'
+import { setUp } from './setup.ts'
 
 const KEY = 'resort'
 const known = (id: unknown): id is string => typeof id === 'string' && catalog.some((resort) => resort.id === id)
@@ -50,27 +51,9 @@ export async function chooseResort(platform: Platform): Promise<{ id: string; ch
 
   let id = saved.get()
   if (!id) {
-    // Nothing to go back to yet, so it can't be closed.
-    byId('resorts-close').hidden = true
-    dialog.addEventListener('cancel', (event) => event.preventDefault())
-    id = await new Promise<string>((resolve) => {
-      let chosen = false
-      fill(null, (choice) => {
-        chosen = true
-        resolve(choice)
-      })
-      // Browsers may close it anyway, on a second press of Escape or the back gesture: it comes straight back.
-      const stay = () => {
-        if (chosen) return dialog.removeEventListener('close', stay)
-        // Not while it is still closing.
-        setTimeout(() => !chosen && !dialog.open && dialog.showModal(), 0)
-      }
-      dialog.addEventListener('close', stay)
-      dialog.showModal()
-    })
+    // The first time, a few simple screens; a link to a resort starts them on it.
+    id = (await setUp(platform, known(linked) ? linked : null)).resort
     await saved.set(id)
-    dialog.close()
-    byId('resorts-close').hidden = false
   }
   const current = id
   return {

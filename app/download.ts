@@ -44,6 +44,9 @@ export function resortTiles(pack: ResortPack, surroundings: Box, heights: Height
 
 const isList = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === 'string')
 
+/** Asked once, while setting up: save the maps as soon as the app starts. */
+export const savedMapsWanted = (platform: Platform) => load<boolean>(platform, 'save-maps-now', false, (value): value is boolean => typeof value === 'boolean')
+
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** Offers to store the satellite and topo maps until every tile is on the device. */
@@ -135,6 +138,12 @@ export async function setUpDownload(platform: Platform, sizes: Map<string, numbe
     if (running) running.abort()
     else void run()
   })
+  // They asked for them while setting up: once only.
+  const wanted = await savedMapsWanted(platform)
+  if (wanted.get()) {
+    await wanted.set(false)
+    if (missing.length) void run()
+  }
   platform.connectivity.watch((now) => {
     online = now
     show()

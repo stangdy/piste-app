@@ -108,7 +108,7 @@ button svg { display: block; width: 24px; height: 24px; fill: none; stroke: curr
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .glass:not(.gloves), .glass:not(.gloves) :is(#sheet, dialog) { --panel: #fff; --dark: rgb(16 36 63); }
 }
-button:not(.plain, .chip, .soft, .tinted, .x, .grab, .tile, .choice, #go, #grabber, #inset, #side *, #shortcuts *), .disc, .call { box-shadow: var(--gleam); }
+button:not(.plain, .chip, .soft, .tinted, .x, .grab, .tile, .choice, .setup-card, .levels *, #difficulty-pop *, #go, #grabber, #inset, #side *, #shortcuts *), .disc, .call { box-shadow: var(--gleam); }
 
 /* Along the top */
 #top {
@@ -218,9 +218,10 @@ body:not(.demo) #demo-badge { display: none; }
 .disc { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--disc); color: #fff; font-size: 17px; font-weight: 700; }
 .disc svg { width: 27px; height: 27px; }
 #home { --disc: #0071e3; }
-#food { --disc: #c2410c; }
-#toilets { --disc: #0f766e; }
-#max-run { --disc: var(--run, #e0202b); }
+#runs { --disc: #0f766e; }
+#lifts { --disc: #6b3fa0; }
+#difficulty { --disc: var(--run, #e0202b); }
+#shortcuts .divider { flex: none; width: 1.5px; height: 44px; margin: 6px 2px 0; border-radius: 1px; background: #c7c7cc; }
 #drop { --disc: #c9005f; }
 #download { width: 100%; margin-top: 12px; font-variant-numeric: tabular-nums; }
 /* Glove mode has no handle to bring them back with. */
@@ -547,7 +548,44 @@ dialog .choice { min-height: 50px; margin-bottom: 8px; padding: 8px 14px; border
 
 /* The hardest run they'll ski, in its colour */
 
-#max-run-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-#max-run-choices button { display: flex; align-items: center; justify-content: flex-start; gap: 12px; min-height: 64px; padding: 0 16px; border-radius: 16px; background: var(--fill); color: var(--ink); font-size: 18px; font-weight: 600; }
-#max-run-choices .run-dot { width: 26px; height: 26px; flex: none; border-radius: 50%; background: var(--run); }
-#max-run-choices button[aria-pressed='true'] { background: #fff; box-shadow: var(--gleam); }
+
+/* Difficulty: the colours they'll ski are lit, the harder ones greyed */
+#difficulty-pop { position: fixed; inset: auto; margin: 0; padding: 10px; border: none; border-radius: 40px; background: rgba(255,255,255,0.82); backdrop-filter: blur(20px) saturate(1.8); -webkit-backdrop-filter: blur(20px) saturate(1.8); box-shadow: 0 10px 30px rgba(0,0,0,0.22);
+  opacity: 0; translate: 0 12px; transition: opacity 0.22s, translate 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2), display 0.28s allow-discrete, overlay 0.28s allow-discrete; }
+#difficulty-pop:popover-open { display: grid; gap: 10px; opacity: 1; translate: 0 0; @starting-style { opacity: 0; translate: 0 12px; } }
+#difficulty-pop button, .levels button { width: 56px; height: 56px; min-height: 0; padding: 0; border-radius: 50%; background: var(--run); box-shadow: none; transition: filter 0.2s, opacity 0.2s, scale 0.2s; }
+:is(#difficulty-pop, .levels) button.off { filter: grayscale(1); opacity: 0.3; }
+:is(#difficulty-pop, .levels) button[aria-pressed='true'] { scale: 1.12; box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--run); }
+
+/* First-time set-up: a full page, a step at a time */
+#setup { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: max(14px, env(safe-area-inset-top)) 22px max(22px, env(safe-area-inset-bottom)); border: none; border-radius: 0; background: linear-gradient(#eef3fa, #fff 45%); color: var(--ink);
+  transition: opacity 0.3s, scale 0.3s; }
+#setup[open] { display: flex; flex-direction: column; }
+#setup.leaving { opacity: 0; scale: 1.04; }
+#setup::backdrop { background: #fff; }
+#setup-top { display: flex; align-items: center; min-height: 48px; }
+#setup-back { min-height: 48px; padding: 0 8px 0 0; background: none; color: var(--accent); font-size: var(--text); font-weight: 500; }
+#setup-dots { display: flex; gap: 6px; margin-left: auto; }
+#setup-dots i { width: 22px; height: 5px; border-radius: 3px; background: var(--line); transition: background 0.3s; }
+#setup-dots i.on { background: var(--accent); }
+#setup-body { flex: 1; overflow: auto; margin: 0 -8px; padding: 0 8px 8px; }
+.setup-step { animation: step-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.setup-step.backwards { animation-name: step-back; }
+@keyframes step-in { from { opacity: 0; translate: 40px 0; } }
+@keyframes step-back { from { opacity: 0; translate: -40px 0; } }
+.setup-step h1 { margin: 18px 0 8px; font-size: 32px; line-height: 1.15; letter-spacing: -0.02em; }
+.setup-step > p { margin: 0 0 24px; color: var(--soft-ink); font-size: var(--text); }
+.setup-list { display: grid; gap: 12px; }
+.setup-card { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 76px; padding: 12px 16px; border-radius: 20px; background: #fff; color: var(--ink); text-align: left; box-shadow: 0 0 0 1.5px var(--line); transition: box-shadow 0.2s; }
+.setup-card[aria-pressed='true'] { box-shadow: 0 0 0 3px var(--accent); }
+.setup-card img { width: 64px; height: 64px; flex: none; border-radius: 14px; object-fit: cover; }
+.setup-card span { display: grid; gap: 3px; }
+.setup-card b { font-size: 19px; }
+.setup-card small { color: var(--soft-ink); font-size: 15px; }
+.setup-levels { display: flex; align-items: center; gap: 26px; padding-left: 6px; }
+.levels { display: grid; gap: 14px; }
+.setup-levels .levels button { width: 64px; height: 64px; }
+.setup-level-words { display: grid; gap: 6px; }
+.setup-level-words b { font-size: 26px; }
+.setup-level-words small { color: var(--soft-ink); font-size: var(--text); }
+#setup-next { width: 100%; min-height: 56px; margin-top: 16px; border-radius: 28px; background: var(--accent); color: #fff; font-size: 19px; font-weight: 600; }

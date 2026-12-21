@@ -170,10 +170,10 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 
 ## Resort picker, hardest-run shortcut, sun mode (21 Dec 2026)
 
-- First run asks "Choose your resort" (Sainte Foy only for now). It can't be dismissed: if a back gesture closes it, it comes straight back. Menu → Switch resort reopens it, with the current one marked "You’re here"; picking another reloads into it. A pin or invitation link still opens straight away once a resort is chosen.
+- First run is a full-page set-up (`app/setup.ts`): resort, hardest run, save maps now or later, then Done opens the map. Each screen is one entry in `STEPS`, so new questions are a new entry. It can't be dismissed: if a back gesture closes it, it comes straight back. "Save them now" starts the download as soon as the map loads. Menu → Switch resort reopens it, with the current one marked "You’re here"; picking another reloads into it. A pin or invitation link still opens straight away once a resort is chosen.
 - Resorts come from `resorts/*/resort.json` via `catalog` in `app/resorts.ts`; nothing resort-specific in code.
 - Offline maps: each resort notes its own tile list (`tiles-<id>`), and clean-up keeps the union, so opening one resort no longer deletes another's saved maps.
-- The Lifts shortcut is replaced by the hardest run you'll ski, shown in its colour ("Up to red"). Tapping it opens four large colour choices. The choice is kept between visits and drives Where to?. Lifts are still in Where to? and search.
+- Bottom bar is now Home, Piste, Lift, Pin, a grey divider, then Difficulty. Difficulty's disc is the chosen colour; tapping it pops up a column of colours (chosen and easier lit, harder greyed); a tap lights the choice and the column goes. Kept between visits and drives Where to?. Food and toilets moved off the bar; they're in Where to? (with "nearest" buttons).
 - Focus rings now show only for keyboard use, never after a tap.
 - Sun mode hides the white glow round runs and piste areas, and lays the shade over them, so runs no longer look lit up.
 - Connections: OSM has runs at Villaroger and Aiguille Rouge (Les Arcs) 2.4 km+ from Sainte Foy's nearest run, with no lift or run linking them. So no connection signposts for Sainte Foy; the idea waits for a resort that does connect.

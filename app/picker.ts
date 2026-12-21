@@ -4,7 +4,7 @@ import type { Place, ResortPack } from '../core/resort.ts'
 import { byId, makeButton } from './dom.ts'
 import type { Pins } from './pins.ts'
 import type { Platform } from './platform/types.ts'
-import { load } from './saved.ts'
+import { light, savedHardest } from './difficulty.ts'
 import { COLOURS } from './views/layers.ts'
 import type { RouteGuide } from './route.ts'
 import { COLOUR_NAMES, sign } from './words.ts'
@@ -136,20 +136,20 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
     group.scrollIntoView({ block: 'center' })
   }
   byId('go').addEventListener('click', () => open())
-  byId('food').addEventListener('click', () => open('restaurant'))
+  byId('runs').addEventListener('click', () => open('run'))
+  byId('lifts').addEventListener('click', () => open('lift'))
 
   // The hardest run they'll ski: a shortcut shows it in its colour, and it is kept for next time.
   const limits = [...picker.querySelectorAll<HTMLInputElement>('input[name="hardest"]')]
-  const levels = limits.map((input) => input.value as Difficulty)
-  const kept = await load<Difficulty>(platform, 'hardest', 'intermediate', (value): value is Difficulty => levels.includes(value as Difficulty))
-  const chooser = byId('max-runs') as HTMLDialogElement
+  const kept = await savedHardest(platform)
+  const button = byId('difficulty')
+  const pop = byId('difficulty-pop')
+  const choices = [...pop.querySelectorAll<HTMLElement>('[data-hardest]')]
   const showLimit = () => {
     const level = limits.find((input) => input.checked)!.value as Difficulty
-    const button = byId('max-run')
     button.style.setProperty('--run', COLOURS[level])
-    byId('max-run-word').textContent = `Up to ${COLOUR_NAMES[level]}`
-    button.setAttribute('aria-label', `Hardest run: ${COLOUR_NAMES[level]}. Change it`)
-    for (const choice of chooser.querySelectorAll<HTMLElement>('[data-hardest]')) choice.setAttribute('aria-pressed', String(choice.dataset['hardest'] === level))
+    button.setAttribute('aria-label', `Difficulty: ${COLOUR_NAMES[level]}`)
+    light(choices, level)
   }
   for (const input of limits) {
     input.checked = input.value === kept.get()
@@ -158,16 +158,22 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
       showLimit()
     })
   }
-  for (const choice of chooser.querySelectorAll<HTMLElement>('[data-hardest]')) {
-    choice.style.setProperty('--run', COLOURS[choice.dataset['hardest'] as Difficulty])
+  // It opens just above the button.
+  pop.addEventListener('beforetoggle', (event) => {
+    if ((event as ToggleEvent).newState !== 'open') return
+    const { left, width, top } = button.getBoundingClientRect()
+    pop.style.left = `${left + width / 2 - 38}px`
+    pop.style.bottom = `${innerHeight - top + 8}px`
+  })
+  for (const choice of choices) {
     choice.addEventListener('click', () => {
       const input = limits.find(({ value }) => value === choice.dataset['hardest'])!
       input.checked = true
       input.dispatchEvent(new Event('change'))
-      chooser.close()
+      // A moment to see it light up, then it goes.
+      setTimeout(() => pop.hidePopover(), 350)
     })
   }
-  byId('max-run').addEventListener('click', () => chooser.showModal())
   showLimit()
   byId('picker-home').addEventListener('click', () => {
     picker.close()
@@ -184,12 +190,6 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
     byId(id).hidden = !all.some((to) => to.kind === kind)
     byId(id).addEventListener('click', () => goNearest(kind))
   }
-  // Nobody wants to compare toilets, so this goes straight to the nearest. The list opens only to say why not.
-  byId('toilets').hidden = !all.some((to) => to.kind === 'toilets')
-  byId('toilets').addEventListener('click', () => {
-    open()
-    goNearest('toilets')
-  })
   byId('picker-drop').addEventListener('click', () => {
     picker.close()
     pins.aim()
