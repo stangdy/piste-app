@@ -330,8 +330,8 @@ export function vehicle(kind: 'car' | 'bus', paint: Colour = COACH): ArrayBuffer
     // A large luxury off-roader, about 4.9 m long: a long flat bonnet, short overhangs,
     // a raked windscreen and tailgate, and tinted glass all round under a black floating roof.
     solid(shape, [
-      [-2.42, 0.42, 0.97], [2.36, 0.42, 0.97], [2.47, 0.58, 0.94], [2.47, 0.8, 0.92], [2.38, 0.95, 0.88],
-      [2.1, 1.0, 0.93], [0.95, 1.06, 0.98], [-2.22, 1.13, 0.96], [-2.44, 1.02, 0.95], [-2.48, 0.62, 0.96],
+      [-2.42, 0.42, 0.97], [2.36, 0.42, 0.97], [2.47, 0.58, 0.94], [2.47, 0.82, 0.92], [2.42, 0.98, 0.88],
+      [2.25, 1.03, 0.93], [0.72, 1.09, 0.98], [-2.22, 1.13, 0.96], [-2.44, 1.02, 0.95], [-2.48, 0.62, 0.96],
     ], paint)
     // Black cladding along the sills and both bumpers, and arches over the wheels.
     extrude(shape, [[-2.4, 0.3], [2.34, 0.3], [2.44, 0.46], [-2.46, 0.46]], -0.98, 0.98, TRIM)
@@ -342,8 +342,17 @@ export function vehicle(kind: 'car' | 'bus', paint: Colour = COACH): ArrayBuffer
       }
     }
     // Glass leaning in towards the roof, and the roof floating above it, black.
-    solid(shape, [[0.95, 1.06, 0.93], [-2.2, 1.13, 0.93], [-2.0, 1.56, 0.76], [-0.1, 1.62, 0.76]], TINT)
-    solid(shape, [[-2.05, 1.55, 0.78], [-0.06, 1.61, 0.78], [-0.12, 1.68, 0.76], [-2.1, 1.64, 0.76]], TRIM)
+    solid(shape, [[0.72, 1.09, 0.92], [-2.2, 1.13, 0.93], [-2.0, 1.56, 0.76], [0.02, 1.62, 0.76]], TINT)
+    solid(shape, [[-2.05, 1.55, 0.78], [0.06, 1.61, 0.78], [0.0, 1.68, 0.76], [-2.1, 1.64, 0.76]], TRIM)
+    // The bonnet: a raised middle, and a black line where it meets the windscreen.
+    solid(shape, [[2.2, 1.03, 0.55], [0.8, 1.09, 0.6], [0.8, 1.12, 0.52], [2.15, 1.06, 0.48]], paint)
+    shape.box([0.66, -0.92], [0.8, 0.92], 0, 1.08, 1.12, TRIM)
+    // Black pillars either side of the windscreen.
+    for (const y of [-1, 1]) {
+      const at = (x: number, half: number, z: number): Spot => [x, y * (half + 0.006), 0, z]
+      shape.square(at(0.74, 0.925, 1.09), at(0.56, 0.925, 1.09), at(-0.12, 0.765, 1.62), at(0.04, 0.765, 1.62), TRIM)
+      shape.square(at(0.04, 0.765, 1.62), at(-0.12, 0.765, 1.62), at(0.56, 0.925, 1.09), at(0.74, 0.925, 1.09), TRIM)
+    }
     // Snow on the roof, as on every car up a mountain in winter.
     solid(shape, [[-1.95, 1.64, 0.7], [-0.2, 1.68, 0.7], [-0.25, 1.73, 0.64], [-1.9, 1.7, 0.64]], SNOW)
     // Slim headlights wrapping round the nose, a dark grille, and a light bar across the tailgate.
