@@ -159,11 +159,13 @@ describe('routes', () => {
   })
 
   it('can reach the places to eat and the car parks from the village', () => {
-    for (const { kind, name, at } of pack.places) {
+    // Summits away from the runs only name the mountains: they are not places to ski to.
+    for (const { kind, name, at } of pack.places.filter(({ kind }) => kind !== 'peak')) {
       const goals = nearestRuns(graph, at, 400)
       expect(goals, name).not.toEqual([])
       if (kind !== 'col') expect(findRoute(graph, village, goals, upTo('intermediate')), name).not.toBeNull()
     }
+    expect(pack.places.filter(({ kind }) => kind === 'peak').length).toBeGreaterThan(0)
   })
 
   it('finds the quickest place of a kind, counting the walk from the run', () => {
