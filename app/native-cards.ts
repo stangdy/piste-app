@@ -349,6 +349,10 @@ export function useNativeCards(platform: Platform): void {
       element.dispatchEvent(new Event('input', { bubbles: true }))
       element.dispatchEvent(new Event('change', { bubbles: true }))
     }
+    // A switch's state is a property, which changes no attribute for the watchers to see: send both again,
+    // or the phone's switch springs back to how it was.
+    soon()
+    soonSheet()
   })
   send()
 }

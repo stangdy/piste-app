@@ -1,7 +1,7 @@
 import type { ExpressionSpecification } from 'maplibre-gl'
 import type { ResortPack } from '../../core/resort.ts'
 import type { Scenery } from '../../core/scenery.ts'
-import { ACCURACY_LAYER, directions, EDGE, pathLayers, byZoom, ROUTE_NAMES, routeLayers, stepBack, FONT, LIFT_COLOUR, resortSources, RUN_COLOUR } from './layers.ts'
+import { ACCURACY_LAYER, directions, EDGE, pathLayers, byZoom, ROUTE_NAMES, routeLayers, stepBack, FONT, GLOW, LIFT_COLOUR, resortSources, RUN_COLOUR } from './layers.ts'
 import type { Heights } from '../resorts.ts'
 import { heightSource, SKY, tiltable } from './heights.ts'
 import { createScaleView, type MapView, type Pose } from './map-view.ts'
@@ -82,8 +82,8 @@ export function createPisteMap(container: HTMLElement, pack: ResortPack, up: num
         paint: { 'line-color': '#8e98a6', 'line-width': metresWide(7, latitude) },
       },
       { id: 'areas', type: 'fill', source: 'areas', paint: { 'fill-color': '#fff', 'fill-opacity': 0.55 } },
-      ...pathLayers(9, 22),
-      { id: 'runs-casing', type: 'line', source: 'runs', layout: round, paint: { 'line-color': '#fff', 'line-opacity': 0.85, 'line-width': growing(7.5, 36), 'line-blur': growing(1, 8) } },
+      ...pathLayers(8, 17),
+      { id: 'runs-casing', type: 'line', source: 'runs', layout: round, paint: { 'line-color': '#fff', 'line-opacity': 0.9, 'line-width': growing(6.5, 18), 'line-blur': growing(0.6, 1.5) } },
       { id: 'runs', type: 'line', source: 'runs', layout: round, paint: { 'line-blur': EDGE, 'line-color': RUN_COLOUR, 'line-width': growing(4, 12) } },
       { id: 'lifts-casing', type: 'line', source: 'lifts', paint: { 'line-color': '#fff', 'line-width': byZoom(3.5, 5) } },
       { id: 'lifts', type: 'line', source: 'lifts', paint: { 'line-blur': EDGE / 2, 'line-color': CABLE_COLOUR, 'line-width': byZoom(2, 2.5) } },
@@ -111,14 +111,14 @@ export function createPisteMap(container: HTMLElement, pack: ResortPack, up: num
           'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': 13,
           'text-variable-anchor': ['top', 'bottom', 'left', 'right'], 'text-radial-offset': 0.8,
         },
-        paint: { 'text-color': ['match', ['get', 'kind'], 'toilets', TOILETS, '#9a3412'], 'text-halo-color': '#fff', 'text-halo-width': 2 },
+        paint: { 'text-color': ['match', ['get', 'kind'], 'toilets', TOILETS, '#9a3412'], ...GLOW },
       },
       // The mark stays on the summit, whatever room there is for its name, which goes underneath.
       {
         id: 'peak-marks', type: 'symbol', source: 'places', minzoom: 13.5,
         filter: ['in', ['get', 'kind'], ['literal', ['col', 'peak']]],
         layout: { 'text-field': '▲', 'text-font': FONT, 'text-size': 13, 'text-allow-overlap': true, 'text-ignore-placement': true, 'text-pitch-alignment': 'viewport' },
-        paint: { 'text-color': '#37445a', 'text-halo-color': '#fff', 'text-halo-width': 2 },
+        paint: { 'text-color': '#37445a', ...GLOW },
       },
       {
         id: 'peak-names', type: 'symbol', source: 'places', minzoom: 13.5,
@@ -128,7 +128,7 @@ export function createPisteMap(container: HTMLElement, pack: ResortPack, up: num
           'text-field': ['upcase', ['get', 'name']], 'text-font': FONT, 'text-size': 13, 'text-letter-spacing': 0.22,
           'text-anchor': 'top', 'text-offset': [0, 0.8], 'text-max-width': 12,
         },
-        paint: { 'text-color': '#28344a', 'text-halo-color': 'rgba(255,255,255,0.9)', 'text-halo-width': 2, 'text-halo-blur': 0.5 },
+        paint: { 'text-color': '#28344a', ...GLOW },
       },
       {
         id: 'run-names', type: 'symbol', source: 'runs', minzoom: 13,
@@ -136,15 +136,16 @@ export function createPisteMap(container: HTMLElement, pack: ResortPack, up: num
           'symbol-placement': 'line-center',
           'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': byZoom(12, 17), 'text-offset': [0, -1],
         },
-        paint: { 'text-color': RUN_COLOUR, 'text-halo-color': '#fff', 'text-halo-width': 2.6 },
+        paint: { 'text-color': RUN_COLOUR, ...GLOW },
       },
       {
         id: 'lift-names', type: 'symbol', source: 'lifts',
         layout: { 'text-pitch-alignment': 'viewport',
           'symbol-placement': 'line-center',
-          'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': byZoom(14, 18),
+          'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': byZoom(13, 17),
         },
-        paint: { 'text-color': '#fff', 'text-halo-color': LIFT_COLOUR, 'text-halo-width': 4 },
+        // Purple words with the same soft glow as the runs': easier to read than white on a purple band.
+        paint: { 'text-color': LIFT_COLOUR, ...GLOW },
       },
       ROUTE_NAMES(13, 19),
     ]),

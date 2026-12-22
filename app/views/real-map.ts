@@ -1,7 +1,7 @@
 import type { LayerSpecification, StyleSpecification } from 'maplibre-gl'
 import type { BaseMap, ResortPack } from '../../core/resort.ts'
 import planIgn from '../../styles/plan-ign.json'
-import { ACCURACY_LAYER, directions, EDGE, pathLayers, byZoom, ROUTE_NAMES, routeLayers, stepBack, FONT, LIFT_COLOUR, resortSources, RUN_COLOUR } from './layers.ts'
+import { ACCURACY_LAYER, directions, EDGE, pathLayers, byZoom, ROUTE_NAMES, routeLayers, stepBack, FONT, GLOW, LIFT_COLOUR, resortSources, RUN_COLOUR } from './layers.ts'
 import type { Heights } from '../resorts.ts'
 import { heightSource, SKY, tiltable } from './heights.ts'
 import { createScaleView, type MapView, type Pose } from './map-view.ts'
@@ -91,12 +91,12 @@ function realStyle(pack: ResortPack, heightTiles: Heights): StyleSpecification {
           'symbol-placement': 'line', 'symbol-spacing': 400,
           'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': 14,
         },
-        paint: { 'text-color': RUN_COLOUR, 'text-halo-color': '#fff', 'text-halo-width': 2.5 },
+        paint: { 'text-color': RUN_COLOUR, ...GLOW },
       },
       {
         id: 'lift-names', type: 'symbol', source: 'lifts',
         layout: { 'text-pitch-alignment': 'viewport', 'symbol-placement': 'line-center', 'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': 16 },
-        paint: { 'text-color': LIFT_COLOUR, 'text-halo-color': '#fff', 'text-halo-width': 2.5 },
+        paint: { 'text-color': LIFT_COLOUR, ...GLOW },
       },
       ROUTE_NAMES(14, 17),
     ]),
