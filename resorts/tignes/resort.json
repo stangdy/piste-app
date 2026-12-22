@@ -110,5 +110,21 @@
     "Rosolin II",
     "Termignon 1",
     "Termignon 2"
+  ],
+  "signs": [
+    {
+      "place": {
+        "osm": "way/1313042504: the middle of each short side of its outline; read facing south-west, over the lake",
+        "left": { "lat": 45.4674912, "lon": 6.9064866 },
+        "right": { "lat": 45.4675243, "lon": 6.906368 }
+      },
+      "pieces": [
+        { "text": "#", "tall": 2.5, "colour": "#26358c" },
+        { "text": "TIGNES", "tall": 2.5, "colour": "#d9332b" }
+      ],
+      "look": "painted",
+      "thick": 0.4,
+      "base": { "tall": 0.35, "deep": 1.0 }
+    }
   ]
 }
