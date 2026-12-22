@@ -260,3 +260,8 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - Menu buttons have space between them.
 - Mountain and pass names are spaced capitals in dark slate, and summits and passes are kept anywhere on the resort's map, not only inside the ski area. They are names only, not destinations. Tignes now names 43.
 - The e2e test "on a slow phone › stay in view in 3D" fails about half the time when repeated, on main too: it runs close to its time limit. Worth a look.
+
+## Ending a preview goes back to the route
+
+- Pressing End or Done in a preview now goes back to the route card (Start / Preview / Steps) with the route overview, instead of closing the route. The close button still closes it.
+- Removed a `node_modules` link that the roads-and-cars change committed by mistake, and made the ignore rule cover links too.

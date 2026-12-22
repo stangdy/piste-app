@@ -10,7 +10,7 @@ docs/brief.md
 !.env.example
 
 # Dependencies and build output
-node_modules/
+node_modules
 dist/
 coverage/
 test-results/

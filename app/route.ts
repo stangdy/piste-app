@@ -262,6 +262,28 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     beforePreview = null
   }
 
+  /** Ends a preview's play-through, back on the route as it was before it began, ready to start or play again. */
+  const replay = () => {
+    if (!trip || demo === null) return
+    cancelAnimationFrame(demo)
+    demo = null
+    document.body.classList.remove('demo')
+    letSleep?.()
+    letSleep = null
+    views.lower(false)
+    views.expect(null)
+    views.straighten()
+    Object.assign(trip, { follow: createFollower(trip.route.path), along: 0, told: false, arrived: false })
+    views.showRoute(trip.route.pieces)
+    setMode('preview')
+    // Back to their real position, which may plan the route afresh from there.
+    pretend(null)
+    if (!trip) return
+    draw()
+    beforePreview?.(true)
+    beforePreview = null
+  }
+
   const recentre = () => {
     follow()
     views.face()
@@ -336,7 +358,7 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
   byId('preview-start').addEventListener('click', () => start(false))
   byId('preview-play').addEventListener('click', () => start(true))
   byId('preview-close').addEventListener('click', () => close('back'))
-  byId('trip-end').addEventListener('click', () => close('ended'))
+  byId('trip-end').addEventListener('click', () => (demo === null ? close('ended') : replay()))
   byId('recentre').addEventListener('click', recentre)
   for (const id of ['preview-steps', 'banner']) byId(id).addEventListener('click', () => details.showModal())
 
