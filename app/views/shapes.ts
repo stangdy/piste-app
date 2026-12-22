@@ -1,5 +1,6 @@
 import { CABLE, hang, SIDE, wayAt, type Cable, type Spot } from '../../core/cable.ts'
 import type { LiftStyle } from '../../core/resort.ts'
+import { glyphFor, layOut, LETTER_GAP, pieceWidth, STROKE, type Sign } from '../../core/signs.ts'
 import { EIGHTH, FULL, type Scenery } from '../../core/scenery.ts'
 
 type Colour = [red: number, green: number, blue: number]
@@ -438,5 +439,167 @@ export function vehicle(kind: 'car' | 'bus', paint: Colour = COACH): ArrayBuffer
     shape.box([-4.4, -1.05], [4.4, 1.05], 0, 3.05, 3.15, SNOW)
     for (const x of [-2.9, 2.8]) shape.box([x - 0.5, -1.23], [x + 0.5, 1.23], 0, 0, 0.95, TYRE)
   }
+  return shape.finish()
+}
+
+/** Weathered larch, darker with age: one shade per piece, so they read as separate timbers. */
+const OLD_LARCH: Colour[] = [[0.3, 0.22, 0.16], [0.26, 0.19, 0.14], [0.34, 0.25, 0.18]]
+/** Words carved and painted pale on a plank. */
+const CARVED: Colour = [0.9, 0.88, 0.8]
+/** Snow lies on whatever faces up. */
+const DUSTING: Colour = [0.95, 0.97, 1]
+/** Checker plate, in two tones, and the paint of a small badge on it. */
+const PLATE: Colour[] = [[0.74, 0.76, 0.79], [0.62, 0.64, 0.67]]
+const BADGE: Colour = [0.85, 0.2, 0.17]
+
+const fromHex = (hex: string): Colour => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as Colour
+
+/**
+ * A bar between two points on the face of a sign, `wide` across, from `back` to `front`,
+ * with square ends. Faces pointing up get a dusting of snow. Corners are [along, up].
+ */
+function bar(shape: Shape, a: Flat, b: Flat, wide: number, back: number, front: number, colour: Colour, frontColour = colour): void {
+  const length = Math.hypot(b[0] - a[0], b[1] - a[1])
+  if (length === 0) return
+  const [ux, uz] = [(b[0] - a[0]) / length, (b[1] - a[1]) / length]
+  const [nx, nz] = [-uz, ux]
+  const [h, w] = [wide / 2, wide / 2]
+  const ring: Flat[] = [
+    [a[0] - ux * h - nx * w, a[1] - uz * h - nz * w],
+    [b[0] + ux * h - nx * w, b[1] + uz * h - nz * w],
+    [b[0] + ux * h + nx * w, b[1] + uz * h + nz * w],
+    [a[0] - ux * h + nx * w, a[1] - uz * h + nz * w],
+  ]
+  const at = ([x, z]: Flat, y: number): Spot => [x, y, 0, z]
+  // Wound so that every face points outwards, and is lit as it should be.
+  shape.square(at(ring[3]!, front), at(ring[2]!, front), at(ring[1]!, front), at(ring[0]!, front), frontColour)
+  shape.square(at(ring[0]!, back), at(ring[1]!, back), at(ring[2]!, back), at(ring[3]!, back), colour)
+  ring.forEach((p, i) => {
+    const q = ring[(i + 1) % 4]!
+    // Which way this side faces, in the sign's own upright plane.
+    const [ex, ez] = [q[0] - p[0], q[1] - p[1]]
+    const up = -ex / (Math.hypot(ex, ez) || 1)
+    shape.square(at(p, front), at(q, front), at(q, back), at(p, back), up > 0.6 ? DUSTING : colour)
+  })
+}
+
+/**
+ * A stroke along a line on the face of a sign, `wide` across, joined smoothly at its bends,
+ * with square ends unless it closes on itself. Faces pointing up get a dusting of snow.
+ */
+function stroke(shape: Shape, line: Flat[], wide: number, back: number, front: number, colour: Colour): void {
+  const closed = line.length > 2 && Math.hypot(line[0]![0] - line.at(-1)![0], line[0]![1] - line.at(-1)![1]) < 1e-6
+  const points = closed ? line.slice(0, -1) : line
+  const n = points.length
+  if (n < 2) return
+  const h = wide / 2
+  const normalOf = (a: Flat, b: Flat): Flat => {
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
+    return [-(b[1] - a[1]) / length, (b[0] - a[0]) / length]
+  }
+  const segments = closed ? n : n - 1
+  const normals = Array.from({ length: segments }, (_, i) => normalOf(points[i]!, points[(i + 1) % n]!))
+  const left: Flat[] = []
+  const right: Flat[] = []
+  points.forEach((p, i) => {
+    const before = closed ? normals[(i - 1 + n) % n]! : normals[Math.max(0, i - 1)]!
+    const after = closed ? normals[i % n]! : normals[Math.min(segments - 1, i)]!
+    const sum: Flat = [before[0] + after[0], before[1] + after[1]]
+    const length = Math.hypot(...sum) || 1
+    const miter: Flat = [sum[0] / length, sum[1] / length]
+    const reach = h / Math.max(0.5, miter[0] * after[0] + miter[1] * after[1])
+    let [x, z] = p
+    // Square ends: carried on half a width past the line's ends.
+    if (!closed && (i === 0 || i === n - 1)) {
+      const [nx, nz] = i === 0 ? normals[0]! : normals.at(-1)!
+      const out = i === 0 ? -1 : 1
+      x += nz * h * out
+      z += -nx * h * out
+    }
+    left.push([x + miter[0] * reach, z + miter[1] * reach])
+    right.push([x - miter[0] * reach, z - miter[1] * reach])
+  })
+  const at = ([x, z]: Flat, y: number): Spot => [x, y, 0, z]
+  const side = (p: Flat, q: Flat) => {
+    const [ex, ez] = [q[0] - p[0], q[1] - p[1]]
+    const up = -ex / (Math.hypot(ex, ez) || 1)
+    shape.square(at(p, front), at(q, front), at(q, back), at(p, back), up > 0.6 ? DUSTING : colour)
+  }
+  for (let i = 0; i < segments; i++) {
+    const j = (i + 1) % n
+    shape.square(at(left[i]!, front), at(left[j]!, front), at(right[j]!, front), at(right[i]!, front), colour)
+    shape.square(at(right[i]!, back), at(right[j]!, back), at(left[j]!, back), at(left[i]!, back), colour)
+    side(right[i]!, right[j]!)
+    side(left[j]!, left[i]!)
+  }
+  if (!closed) {
+    side(right[n - 1]!, left[n - 1]!)
+    side(left[0]!, right[0]!)
+  }
+}
+
+/**
+ * Big letters for photos, standing on the ground, as read from the front: along runs from
+ * left to right, the front faces +y, up is up. Metres, from the middle of its foot.
+ */
+export function photoSign(sign: Sign): ArrayBuffer {
+  const shape = new Shape()
+  const { starts, stretch, length } = layOut(sign)
+  const left = -length / 2
+  const [back, front] = [-sign.thick / 2, sign.thick / 2]
+  const lift = sign.base?.tall ?? 0
+
+  if (sign.base) {
+    // A plinth of checker plate, a little longer than the letters, with the badge at its left end.
+    const { tall, deep } = sign.base
+    const [from, to] = [left - 0.25, -left + 0.25]
+    const STEP = 0.25
+    for (let x = from; x < to - 1e-6; x += STEP) {
+      const next = Math.min(to, x + STEP)
+      const tone = PLATE[Math.round((x - from) / STEP) % 2]!
+      shape.square([x, deep / 2 + 0.005, 0, tall], [next, deep / 2 + 0.005, 0, tall], [next, deep / 2 + 0.005, 0, 0], [x, deep / 2 + 0.005, 0, 0], tone)
+    }
+    shape.box([from, -deep / 2], [to, deep / 2], 0, 0, tall, PLATE[1]!)
+    shape.box([from + 0.15, deep / 2], [from + 0.45, deep / 2 + 0.01], 0, 0.06, 0.26, BADGE)
+  }
+
+  sign.pieces.forEach((piece, i) => {
+    const x0 = left + starts[i]!
+    const wood = OLD_LARCH[i % OLD_LARCH.length]!
+    const paint = piece.colour ? fromHex(piece.colour) : wood
+    if (piece.plank) {
+      const wide = pieceWidth(piece) * stretch
+      // As tall as the letters beside it, top and bottom. A bar runs half its width past each end.
+      const margin = piece.tall * (STROKE / 2 - (sign.stroke ?? STROKE) / 2)
+      const [foot, top] = [lift + margin + wide / 2, lift + piece.tall - margin - wide / 2]
+      bar(shape, [x0 + wide / 2, foot], [x0 + wide / 2, Math.max(foot + 0.01, top)], wide, back, front, paint)
+      // The word up it, bottom to top, each letter turned a quarter to the left.
+      const letters = [...piece.text].map((letter) => glyphFor(letter)).filter((glyph) => glyph !== null)
+      const along = letters.reduce((sum, glyph) => sum + glyph.advance, 0) + LETTER_GAP * (letters.length - 1)
+      // As big as fits: most of the plank's width, and most of its height.
+      const size = Math.min(wide * 0.8, (piece.tall * 0.85) / along)
+      const run = along * size
+      const ink = piece.ink ? fromHex(piece.ink) : CARVED
+      let up = lift + piece.tall / 2 - run / 2
+      for (const glyph of letters) {
+        // A letter's x runs up the plank, and its height runs across it, right to left.
+        const place = ([gx, gz]: Flat): Flat => [x0 + wide / 2 + size / 2 - gz * size, up + gx * size]
+        for (const line of glyph.strokes) stroke(shape, line.map(place), (sign.stroke ?? STROKE) * size, front, front + 0.012, ink)
+        up += (glyph.advance + LETTER_GAP) * size
+      }
+      return
+    }
+    // Letters given a width of their own are spread or squeezed to it.
+    const across = stretch * (piece.wide === undefined ? 1 : piece.wide / pieceWidth({ ...piece, wide: undefined }))
+    const wide = (sign.stroke ?? STROKE) * piece.tall * Math.min(1, across)
+    let x = x0
+    for (const letter of piece.text) {
+      const glyph = glyphFor(letter)
+      if (!glyph) continue
+      const place = ([gx, gz]: Flat): Flat => [x + gx * piece.tall * across, lift + gz * piece.tall]
+      for (const line of glyph.strokes) stroke(shape, line.map(place), wide, back, front, paint)
+      x += (glyph.advance + LETTER_GAP) * piece.tall * across
+    }
+  })
   return shape.finish()
 }

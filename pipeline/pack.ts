@@ -1,6 +1,7 @@
 import { distance, insidePolygon } from '../core/geo.ts'
 import { buildGraph, reachable, type Difficulty, type Line, type Point } from '../core/graph.ts'
 import type { Area, Box, LiftStyle, Place, ResortConfig, ResortPack, Road } from '../core/resort.ts'
+import { placeSign } from '../core/signs.ts'
 import type { LatLon } from '../core/types.ts'
 import { matchOfficialMap, type OfficialMatch } from './official.ts'
 import { coordinateKey, positionOf, type OsmElement, type Source } from './source.ts'
@@ -119,6 +120,14 @@ export function buildPack(config: ResortConfig, source: Source, terrain: Box, of
     }
     return [{ ...camera, at: at.end === 'bottom' ? lift.path[0]! : lift.path.at(-1)! }]
   })
+  const signs = (config.signs ?? []).flatMap((sign) => {
+    const placed = placeSign(sign, (name, end) => {
+      const lift = graph.edges.find((edge) => edge.kind === 'lift' && edge.name === name)
+      return lift ? (end === 'bottom' ? lift.path[0]! : lift.path.at(-1)!) : null
+    })
+    if (!placed) problems.push(`a sign is placed by "${'lift' in sign.place ? sign.place.lift : ''}", which is not a lift`)
+    return placed ? [placed] : []
+  })
   for (const season of config.liftHours ?? []) {
     for (const name of Object.keys(season.lifts)) {
       if (!graph.edges.some((edge) => edge.kind === 'lift' && edge.name === name)) problems.push(`lift hours are given for "${name}", which is not a lift`)
@@ -147,6 +156,7 @@ export function buildPack(config: ResortConfig, source: Source, terrain: Box, of
       official: official && matchOfficialMap(official, graph),
       graph,
       roads,
+      signs,
     },
     warnings,
     problems,
@@ -230,7 +240,7 @@ function placeKind({ tags = {} }: OsmElement): Place['kind'] | null {
 
 /** Compact, stable JSON: about 10 cm for positions and heights. */
 export function serialise(pack: ResortPack): string {
-  const places: Record<string, number> = { lat: 6, lon: 6, ele: 1, length: 1, rise: 1, time: 0 }
+  const places: Record<string, number> = { lat: 6, lon: 6, ele: 1, length: 1, rise: 1, time: 0, reads: 1, wide: 2 }
   return (
     JSON.stringify(pack, (key, value) =>
       typeof value === 'number' && key in places ? Number(value.toFixed(places[key])) : value,

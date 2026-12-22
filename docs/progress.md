@@ -361,3 +361,10 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - Andy found the maps slower in the iPhone app than on the web. Cause: with no service worker, every tile went through the page's main thread (MapLibre `addProtocol`), with a Cache API look-up and copy each time.
 - Now `TileSchemeHandler.swift` answers `mapiste-tile://` addresses (registered in `MainViewController.webViewConfiguration`), so the map's own workers fetch tiles directly. Saved maps first (`Library/NoCloud/maps`, same names as `tileFileName`, checked to match), then tiles seen lately (`Library/Caches/seen-tiles`, up to 3,000), then the web.
 - Timed in the simulator, 8 jumps to new places on the satellite map: 13–20 s before, 9–14 s after. Jumps to places already seen: about 0.65 s each, before and after; that is the map's own drawing and fade.
+
+## Big letters for photos (22 Dec 2026, branch `resort-signs`)
+
+- Each resort can list its photo letters in `resort.json` (`signs`); the pack places them (`placeSign` in `core/signs.ts`) and the 3D map draws them in wood or painted metal (`photoSign` in `app/views/shapes.ts`), standing on the ground.
+- Tignes: #TIGNES by the lake, placed on its OpenStreetMap outline (way 1313042504, 9.9 m long). Blue #, red letters, on a steel base with chequer plate, as made by Aupied2lalettre. Letter height (about 2.5 m) and base (0.35 m) estimated from photos.
+- Sainte Foy: #FOY on the Plan Bois plateau (top of Grand Plan), with Mont Pourri behind it, from two photos Andy sent: five pieces all 2 m tall, dark steel, "ste" in white up a square panel. Not in OpenStreetMap; a travel blog's "photo spot in Grand Plan" and the photos' larches agree (the Marquise summit is above the trees). It stands 60 m south-south-west of the lift's top, on open snow clear of runs; trees in front of it are cleared (`clearing` in `core/signs.ts`). Move it in `resort.json` if the real spot differs.
+- `docs/adding-a-resort.md` now has a checklist of what makes a resort feel like itself (letters, landmarks such as the Aiguille Percée, photo spots). Landmarks are not built yet.
