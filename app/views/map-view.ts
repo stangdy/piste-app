@@ -309,28 +309,38 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
 
   const you = document.createElement('div')
   you.className = 'you'
-  you.setAttribute('role', 'img')
-  you.setAttribute('aria-label', t('Your position'))
+  you.setAttribute('aria-hidden', 'true')
   const beam = document.createElement('div')
   beam.className = 'beam'
+  you.append(beam)
+  const puck = document.createElement('div')
+  puck.className = 'puck'
+  puck.setAttribute('role', 'img')
+  puck.setAttribute('aria-label', t('Your position'))
   const dot = document.createElement('div')
   dot.className = 'position-dot'
-  you.append(beam, dot)
-  // Aligned with the map, so that the beam keeps pointing the right way when the map turns.
+  puck.append(dot)
+  // The beam lies on the map, so that it keeps pointing the right way when the map turns and tilts.
   // Always in full view: a ridge in front is no reason to lose sight of them.
   const marker = new Marker({ element: you, rotationAlignment: 'map', opacityWhenCovered: '1', subpixelPositioning: true })
+  // The puck stands up to face them, as on Apple Maps, leaning back a little as the map tilts.
+  const standing = new Marker({ element: puck, rotationAlignment: 'viewport', pitchAlignment: 'viewport', opacityWhenCovered: '1', subpixelPositioning: true })
   let placed = false
   let latest: Fix | null = null
   let heading: number | null = null
-  /** The puck turns back against the beam and the map, so its edge and shadow stay below it on screen. */
-  const levelPuck = () => void (dot.style.rotate = `${map.getBearing() - marker.getRotation()}deg`)
   const aimBeam = () => {
     beam.hidden = heading === null
     if (heading !== null && latest) marker.setRotation(projection.direction(latest, heading))
-    levelPuck()
   }
   aimBeam()
-  map.on('rotate', levelPuck)
+  // On the map, so that friends lean and deepen with it too.
+  const leanPuck = () => {
+    const tilt = Math.sin((map.getPitch() * Math.PI) / 180)
+    container.style.setProperty('--lean', (1 - 0.45 * tilt).toFixed(3))
+    container.style.setProperty('--depth', `${(5 + 6 * tilt).toFixed(1)}px`)
+  }
+  leanPuck()
+  map.on('pitch', leanPuck)
 
   const loaded = new Promise<void>((resolve) => {
     map.once('load', () => {
@@ -516,7 +526,7 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
       latest = fix
       heading = fix.course
       const dot = projection.dot(fix)
-      if (dot && placed) marker.setLngLat(position(dot.at))
+      if (dot && placed) for (const each of [marker, standing]) each.setLngLat(position(dot.at))
       aimBeam()
     },
     turn(bearing, over = 0) {
@@ -529,9 +539,11 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
       latest = fix
       aimBeam()
       const dot = fix && projection.dot(fix)
-      if (dot) marker.setLngLat(position(dot.at))
-      if (dot && !placed) marker.addTo(map)
-      if (!dot) marker.remove()
+      for (const each of [marker, standing]) {
+        if (dot) each.setLngLat(position(dot.at))
+        if (dot && !placed) each.addTo(map)
+        if (!dot) each.remove()
+      }
       placed = dot !== null
       void loaded.then(() => {
         const ring = dot ? circle(dot.at, dot.radius).map(position) : []
