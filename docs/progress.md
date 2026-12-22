@@ -331,3 +331,11 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - Barometer: the app's own `AltimeterPlugin` gives metres climbed; `core/height.ts` ties it to the map's heights whenever it's clear which run someone is on, and `locate` then prefers runs and lifts at the right height. The simulator has no barometer: try on a phone.
 - Also translated "Your route starts there", which had been left in English.
 - Swift plugins are registered in `MainViewController.swift`. New files must be added to `project.pbxproj` by hand (objectVersion 60).
+
+## Motion in set-up, trees cleared along routes, first install on Andy's iPhone (22 Dec 2026, branch `motion-setup`)
+
+- Motion & Fitness is asked on the set-up "Allow access" screen (iPhone app only, `platform.altimeter.requestPermission`). `AltimeterPlugin.start` no longer asks by itself. The pop-up text now speaks of heights, not the compass.
+- While a route is shown, trees within 30 m of it are taken away (`treesAlong` in `core/scenery.ts`), so none stands in front of it on a tilted map. Redone only when the route changes, not at every step.
+- Installed on Andy's iPhone with his free Apple ID (lasts 7 days). His signing team is in `ios/App/team.local` (gitignored); build with `DEVELOPMENT_TEAM=$(cat ios/App/team.local)` and `-allowProvisioningUpdates`, then `xcrun devicectl device install app`.
+- Xcode is now 27.3 with the iOS 27.3 simulator (iPhone 18 Pro); the iOS 26 simulator was removed.
+- Flaky once: iPhone e2e "give the map back as it was when closed" (passed 4 of 4 on re-run).
