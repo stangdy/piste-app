@@ -19,8 +19,15 @@ const CREDIT = 24
 let panelTop: number | null = null
 export const setPanelTop = (top: number) => void (panelTop = top)
 
+/**
+ * While the phone's own panel is about to change to another card, and so another height, where its top
+ * will be: the map is framed for that at once, in one move, rather than for the old card and again after.
+ */
+let coming: () => number | null = () => null
+export const setPanelComing = (where: () => number | null) => void (coming = where)
+
 /** How much of the map is covered at the top and bottom of the screen, in pixels. */
 export const freeSpace = () => ({
   top: Math.max(40, byId('top').getBoundingClientRect().bottom),
-  bottom: innerHeight - (panelTop ?? byId('sheet').getBoundingClientRect().top) + CREDIT,
+  bottom: innerHeight - (coming() ?? panelTop ?? byId('sheet').getBoundingClientRect().top) + CREDIT,
 })

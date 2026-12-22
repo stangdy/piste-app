@@ -133,8 +133,10 @@ export function createPisteMap(container: HTMLElement, pack: ResortPack, up: num
       {
         id: 'run-names', type: 'symbol', source: 'runs', minzoom: 13,
         layout: { 'text-pitch-alignment': 'viewport',
-          'symbol-placement': 'line-center',
-          'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': byZoom(12, 17), 'text-offset': [0, -1],
+          // As Apple Maps names its roads: on the line itself, along its bends, again every so often, so a
+          // name stays in sight as the map moves.
+          'symbol-placement': 'line', 'symbol-spacing': 350, 'text-max-angle': 35,
+          'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': byZoom(11, 15),
         },
         paint: { 'text-color': RUN_COLOUR, ...GLOW },
       },
@@ -142,7 +144,8 @@ export function createPisteMap(container: HTMLElement, pack: ResortPack, up: num
         id: 'lift-names', type: 'symbol', source: 'lifts',
         layout: { 'text-pitch-alignment': 'viewport',
           'symbol-placement': 'line-center',
-          'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': byZoom(13, 17),
+          // In capitals, a little spaced, as Apple Maps names its roads: lifts stand apart from runs.
+          'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': byZoom(11, 14), 'text-transform': 'uppercase', 'text-letter-spacing': 0.08,
         },
         // Purple words with the same soft glow as the runs': easier to read than white on a purple band.
         paint: { 'text-color': LIFT_COLOUR, ...GLOW },

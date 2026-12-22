@@ -381,3 +381,9 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - Runs have their corners rounded off as the resort loads (`core/smooth.ts`, Chaikin's way, ends kept so junctions still meet, cuts at most 10 m from a corner). The run edges get a crisp thin white edge, and the glow under the run you're on is softer.
 - Fixed: the glove mode switch in the native menu sprang back. A switch's state changes no attribute, so the panel and sheet are now sent again after every change.
 - The set-up screens stay as the page draws them (`data-card="web"`): Andy prefers them. A native version was tried and dropped.
+
+## Map labels, panel and framing tidy (22 Dec 2026, branch `native-cards`)
+
+- Run names follow the run's line, as road names do in Apple Maps, and are a little smaller. Lift names are in capitals with a little letter spacing.
+- iPhone: switching resort or language closes any open sheet first; the panel and map buttons slide away while the opening veil shows, and come back once the map is ready (`veiled()` in `app/native-cards.ts`, and `pagehide`).
+- iPhone: choosing a run or lift used to frame the map twice (once for the old card, again when the new one settled), a visible jump. Now it frames once, for where the new card will stop (`setPanelComing` in `app/dom.ts`), and only again if it stopped somewhere else. A framed line also keeps clear of the buttons on the right.

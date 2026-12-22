@@ -1,5 +1,5 @@
 import { toCard, type Part, type Piece } from '../core/card.ts'
-import { byId, setPanelTop } from './dom.ts'
+import { byId, setPanelComing, setPanelTop } from './dom.ts'
 import { mode } from './mode.ts'
 import type { Banner, CardEvent, Controls, Platform } from './platform/types.ts'
 
@@ -133,7 +133,24 @@ export function useNativeCards(platform: Platform): void {
   /** A new card makes the panel grow or shrink; once it has settled, the map fits what the card is about into the room left. */
   let refit = false
   let settling: ReturnType<typeof setTimeout> | undefined
+  let lastTop: number | null = null
+  const settled = () => {
+    if (!refit) return
+    refit = false
+    // Framed already for where it was going to stop: only again if it stopped somewhere else.
+    const near = predicted !== null && lastTop !== null && Math.abs(lastTop - predicted) < 40
+    predicted = null
+    if (!near) dispatchEvent(new Event('panelsettled'))
+  }
   let shown = true
+  // A card for another mode is on its way: a long one opens to just under half the screen (as
+  // CardPanelPlugin.swift's half way, less the home bar's gap), which is where most are seen.
+  let predicted: number | null = null
+  setPanelComing(() => {
+    if (!shown || mode() === 'browse' || (mode() === sentName && !refit)) return null
+    predicted = innerHeight * 0.55 - 30
+    return predicted
+  })
   const send = () => {
     const holder = byId(CARDS[mode()] ?? 'browse')
     const part = read(holder)
@@ -142,7 +159,12 @@ export function useNativeCards(platform: Platform): void {
     const json = JSON.stringify(card)
     if (json === sent) return
     sent = json
-    if (card.name !== sentName) refit = true
+    if (card.name !== sentName) {
+      refit = true
+      // Framed once the panel stops moving; or soon, if it doesn't move at all.
+      clearTimeout(settling)
+      settling = setTimeout(settled, 400)
+    }
     sentName = card.name
     cards.show(card)
   }
@@ -163,6 +185,9 @@ export function useNativeCards(platform: Platform): void {
   // A panel on the page, such as the menu, opens as the phone's own sheet over the panel, drawn the same way
   // from the page's dialog, which stays hidden. One marked `data-card="web"` stays on the page, and the
   // phone's panel steps aside for it.
+  // A sheet left up from before the page last loaded, as after switching resort or language, which reload
+  // it: the phone's sheet isn't part of the page, so it would stay, showing what was.
+  cards.dismiss()
   const dialogs = [...document.querySelectorAll('dialog')]
   let up: HTMLDialogElement | null = null
   let upSent = ''
@@ -178,7 +203,8 @@ export function useNativeCards(platform: Platform): void {
   }
   const step = () => {
     const open = dialogs.filter((dialog) => dialog.open)
-    const web = open.some((dialog) => dialog.dataset['card'] === 'web')
+    // Also while the opening logo still covers the page: the panel slides up once the map is there.
+    const web = open.some((dialog) => dialog.dataset['card'] === 'web') || veiled()
     const native = web ? null : (open.at(-1) ?? null)
     for (const dialog of dialogs) dialog.classList.toggle('native-sheet', dialog === native)
     if (native !== up) {
@@ -196,6 +222,14 @@ export function useNativeCards(platform: Platform): void {
       send()
     } else cards.hide()
   }
+  const veiled = () => {
+    const veil = document.getElementById('veil')
+    return veil !== null && !veil.classList.contains('gone')
+  }
+  const veil = document.getElementById('veil')
+  if (veil) new MutationObserver(() => stepSoon()).observe(veil, { attributes: true, attributeFilter: ['class'] })
+  // Reloading, as on switching resort or language: the panel slides away now, and back with the new map.
+  addEventListener('pagehide', () => cards.hide())
   let stepping = false
   const stepSoon = () => {
     if (stepping) return
@@ -317,15 +351,12 @@ export function useNativeCards(platform: Platform): void {
   cards.listen((event: CardEvent) => {
     if (event.type === 'top') {
       setPanelTop(event.top)
+      lastTop = event.top
       // Set on the few things that sit above the panel, not the whole page, so each move is quick to draw.
       const height = `${Math.max(0, innerHeight - event.top)}px`
       for (const element of document.querySelectorAll<HTMLElement>(ABOVE)) element.style.setProperty('--sheet', height)
       clearTimeout(settling)
-      settling = setTimeout(() => {
-        if (!refit) return
-        refit = false
-        dispatchEvent(new Event('panelsettled'))
-      }, 150)
+      settling = setTimeout(settled, 150)
       return
     }
     if (event.type === 'dismissed') {
@@ -354,5 +385,5 @@ export function useNativeCards(platform: Platform): void {
     soon()
     soonSheet()
   })
-  send()
+  step()
 }

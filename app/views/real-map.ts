@@ -95,7 +95,7 @@ function realStyle(pack: ResortPack, heightTiles: Heights): StyleSpecification {
       },
       {
         id: 'lift-names', type: 'symbol', source: 'lifts',
-        layout: { 'text-pitch-alignment': 'viewport', 'symbol-placement': 'line-center', 'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': 16 },
+        layout: { 'text-pitch-alignment': 'viewport', 'symbol-placement': 'line-center', 'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': 13, 'text-transform': 'uppercase', 'text-letter-spacing': 0.08 },
         paint: { 'text-color': LIFT_COLOUR, ...GLOW },
       },
       ROUTE_NAMES(14, 17),
