@@ -573,7 +573,7 @@ test.describe('runs and lifts', () => {
     await expect(page.locator('#line')).toBeHidden()
   })
 
-  test('make way for a pin, and a double tap only zooms', async ({ page, app }) => {
+  test('make way for a pin, and a double tap only zooms', async ({ page, app, isMobile }) => {
     await page.goto(app.url)
     await mapReady(page)
     await expect(page.locator('#here')).toBeVisible()
@@ -582,6 +582,14 @@ test.describe('runs and lifts', () => {
     await page.mouse.dblclick(width / 2, height / 2)
     await page.waitForTimeout(600)
     await expect(page.locator('#line')).toBeHidden()
+    // Nor does a double tap with a finger, a little slower.
+    if (isMobile) {
+      await page.touchscreen.tap(width / 2, height / 2)
+      await page.waitForTimeout(150)
+      await page.touchscreen.tap(width / 2, height / 2)
+      await page.waitForTimeout(800)
+      await expect(page.locator('#line')).toBeHidden()
+    }
     await page.mouse.click(width / 2, height / 2)
     await expect(page.locator('#line')).toBeVisible()
     await page.waitForTimeout(800)
