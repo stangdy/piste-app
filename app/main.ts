@@ -33,6 +33,7 @@ import { createPisteMap } from './views/piste-map.ts'
 import { createRealMap } from './views/real-map.ts'
 import { createSwitcher } from './views/switcher.ts'
 import { serveStoredMaps } from './views/stored-maps.ts'
+import { createHeightGauge } from '../core/height.ts'
 
 const platform = await createPlatform()
 if (platform.offlineMaps.load) serveStoredMaps(platform.offlineMaps.load)
@@ -75,7 +76,10 @@ const pisteMap = createPisteMap(byId('piste-map'), pack, up, terrainUrl, heights
 const realMap = createRealMap(byId('real-map'), pack, up, heights)
 const views = createSwitcher(pisteMap, realMap, pack.bbox, () => position.onUserMove())
 const heading = setUpHeading(platform, (degrees) => views.showHeading(degrees))
-const here = setUpHere(pack, views)
+// The barometer, where the phone lets the app read it, sharpens which run or lift they're on.
+const gauge = platform.altimeter ? createHeightGauge() : null
+if (gauge) platform.altimeter!.watch((climbed) => gauge.reading(climbed))
+const here = setUpHere(pack, views, gauge)
 const say = (text: string) => notice(text, true)
 const route = setUpRoute({ platform, pack, views, here, heading, follow: () => position.follow(), pretend: (fix) => position.pretend(fix), glide: (fix, seconds) => position.glide(fix, seconds), say })
 const pins = await setUpPins({ platform, pack, views, here, route, release: () => position.onUserMove(), say })

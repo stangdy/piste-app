@@ -1,6 +1,7 @@
 import { bearing, nearestOnPath, pathLength } from './geo.ts'
 import type { Edge, Graph } from './graph.ts'
 import { turnBetween } from './heading.ts'
+import { heightAlong } from './height.ts'
 import type { Fix, LatLon } from './types.ts'
 
 /** A place on the network of runs and lifts. */
@@ -23,14 +24,20 @@ const MOVING = 1.5
 const WRONG_WAY = 45
 const STANDING_AT_A_LIFT = 12
 const CHANGE_OF_LINE = 10
+/** Heights this close to the map's count as the same: chairs hang above the ground, and maps aren't exact. Metres. */
+const HEIGHT_SLACK = 15
+/** Beyond the slack, each metre of height that doesn't fit counts as this many metres of distance, up to the most. */
+const PER_METRE_HIGH = 1.5
+const MOST_FOR_HEIGHT = 60
 
 const sameLine = (a: Edge, b: Edge) => a.kind === b.kind && (a.name !== null ? a.name === b.name : a.line === b.line)
 
 /**
  * The run or lift someone is on, or null if they are near none. Where lines run
- * close together, it prefers the one that fits their direction, then the one they were on.
+ * close together, it prefers the one that fits their direction and, if known, their height
+ * above the sea, then the one they were on.
  */
-export function locate(graph: Graph, fix: Fix, previous: Spot | null = null): Spot | null {
+export function locate(graph: Graph, fix: Fix, previous: Spot | null = null, height: number | null = null): Spot | null {
   const reach = WIDTH + Math.min(fix.accuracy, MOST_DOUBT)
   const course = (fix.speed ?? 0) >= MOVING ? fix.course : null
   const before = previous && graph.edges[previous.edge]!
@@ -45,6 +52,10 @@ export function locate(graph: Graph, fix: Fix, previous: Spot | null = null): Sp
       score += (WRONG_WAY * Math.max(0, off - 30)) / 150
     } else if (edge.kind === 'lift') score += STANDING_AT_A_LIFT
     if (before && !sameLine(before, edge)) score += CHANGE_OF_LINE
+    if (height !== null) {
+      const off = Math.abs(height - heightAlong(edge.path, near.segment, near.t))
+      score += Math.min(MOST_FOR_HEIGHT, Math.max(0, off - HEIGHT_SLACK) * PER_METRE_HIGH)
+    }
     if (best && score >= best.score) return
     const along = pathLength([...edge.path.slice(0, near.segment + 1), near.point])
     best = { edge: index, along: Math.min(along, edge.length), away: near.distance, score }

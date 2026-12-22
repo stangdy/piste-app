@@ -29,6 +29,10 @@ export interface Platform {
      */
     watchAlways?(metres: number, onFix: (fix: Fix) => void, onError: (reason: Failure) => void): Stop
   }
+  /** Only where the phone has a barometer the app can read, as in the iPhone app: metres climbed since it started. */
+  altimeter?: {
+    watch(onClimb: (metres: number) => void): Stop
+  }
   compass: {
     /** Call from a tap: iOS only asks for permission in response to one. */
     requestPermission(): Promise<Result>

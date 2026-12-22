@@ -44,6 +44,14 @@ const fixOf = ({ coords, timestamp }: Position): Fix => ({
 /** Keeps location coming with the app out of sight. Its own code is all on the phone's side. */
 const Background = registerPlugin<BackgroundGeolocationPlugin>('BackgroundGeolocation')
 
+/** The barometer: the app's own small plugin, in ios/App/App/AltimeterPlugin.swift. */
+interface AltimeterPlugin {
+  start(): Promise<void>
+  stop(): Promise<void>
+  addListener(event: 'change', onChange: (reading: { metres: number }) => void): Promise<{ remove(): Promise<void> }>
+}
+const Altimeter = registerPlugin<AltimeterPlugin>('Altimeter')
+
 const fixFrom = (location: Location): Fix => ({
   lat: location.latitude,
   lon: location.longitude,
@@ -151,6 +159,19 @@ export function createNativePlatform(win: Window = window): Platform {
         void Haptics.impact({ style: ImpactStyle.Heavy }).catch(done)
         setTimeout(() => void Haptics.impact({ style: ImpactStyle.Heavy }).catch(done), TURN_GAP)
       }
+    },
+    altimeter: {
+      watch(onClimb) {
+        let stopped = false
+        const listening = Altimeter.addListener('change', ({ metres }) => !stopped && onClimb(metres))
+        // A phone without a barometer just never reports.
+        void Altimeter.start().catch(() => {})
+        return () => {
+          stopped = true
+          void listening.then((listener) => listener.remove())
+          void Altimeter.stop().catch(() => {})
+        }
+      },
     },
     keepAwake: {
       async start() {

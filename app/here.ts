@@ -1,5 +1,6 @@
 import { distance } from '../core/geo.ts'
 import { t } from './i18n.ts'
+import { heightAt, type HeightGauge } from '../core/height.ts'
 import { locate, wholeLine, type Spot } from '../core/locate.ts'
 import type { ResortPack } from '../core/resort.ts'
 import { mainLifts, nextLift } from '../core/route.ts'
@@ -14,7 +15,10 @@ const AT_THE_LIFT = 40
 export type Here = ReturnType<typeof setUpHere>
 
 /** Says which run or lift the skier is on and where the next lift is, and highlights the run. */
-export function setUpHere(pack: ResortPack, views: Switcher) {
+/** Closer than this to a run, with GPS this good, it is clear which run someone is on. Metres. */
+const TIED_WITHIN = 10
+
+export function setUpHere(pack: ResortPack, views: Switcher, gauge: HeightGauge | null = null) {
   const { graph } = pack
   let spot: Spot | null = null
   let highlighted: string | null = null
@@ -54,7 +58,11 @@ export function setUpHere(pack: ResortPack, views: Switcher) {
     /** Call with each position, or null when they are not at the resort. */
     onFix(fix: Fix | null) {
       latest = fix
-      spot = fix && locate(graph, fix, spot)
+      spot = fix && locate(graph, fix, spot, gauge?.height() ?? null)
+      // Clearly on a run: the barometer is tied to the map's height there.
+      if (gauge && fix && spot && spot.away < TIED_WITHIN && fix.accuracy <= TIED_WITHIN && graph.edges[spot.edge]!.kind === 'run') {
+        gauge.tie(heightAt(graph.edges[spot.edge]!.path, spot.along))
+      }
       draw()
     },
     yield(on: boolean) {
