@@ -1,14 +1,28 @@
 import { KeepAwake } from '@capacitor-community/keep-awake'
-import { registerPlugin } from '@capacitor/core'
+import { Capacitor, registerPlugin } from '@capacitor/core'
+import { Directory, Filesystem } from '@capacitor/filesystem'
 import type { BackgroundGeolocationPlugin, Location } from '@capacitor-community/background-geolocation'
 import { Geolocation, type Position } from '@capacitor/geolocation'
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics'
+import { tileFileName } from '../../core/tiles'
 import type { Fix } from '../../core/types'
 import type { Platform } from './types'
-import { MAP_STORE, SEEN_STORE, createWebPlatform } from './web'
+import { SEEN_STORE, createWebPlatform } from './web'
 
 /** Maps seen while browsing are kept up to this many, oldest dropped first, like the service worker on the web. */
 const SEEN_LIMIT = 3000
+/** Saved maps live in the app's own files: not backed up, and never cleared by the phone for space. */
+const KEPT = Directory.LibraryNoCloud
+const MAPS = 'maps'
+
+/** Files are written as text, in base 64. */
+const toBase64 = (buffer: ArrayBuffer) => {
+  const bytes = new Uint8Array(buffer)
+  let text = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(text)
+}
+
 /** Between the two knocks for a turn coming up. Milliseconds. */
 const TURN_GAP = 180
 /** How often to check that limit, in tiles kept. */
@@ -52,6 +66,21 @@ export function createNativePlatform(win: Window = window): Platform {
     return /^https?:$/.test(address.protocol) && address.origin !== win.location.origin
   }
   let keptSince = 0
+
+  /** Names of the stored tiles, read once and then kept up to date. */
+  let names: Set<string> | null = null
+  const storedNames = async () => {
+    if (names) return names
+    try {
+      names = new Set((await Filesystem.readdir({ path: MAPS, directory: KEPT })).files.map((file) => file.name))
+    } catch {
+      // No folder yet: nothing stored.
+      names = new Set()
+    }
+    return names
+  }
+  let folderUri: string | null = null
+  const folder = async () => (folderUri ??= (await Filesystem.getUri({ path: MAPS, directory: KEPT })).uri)
 
   const keepSeen = async (url: string, response: Response) => {
     const store = await win.caches.open(SEEN_STORE)
@@ -135,19 +164,51 @@ export function createNativePlatform(win: Window = window): Platform {
       },
     },
     offlineMaps: {
-      ...web.offlineMaps,
-      missing: async (urls) => web.offlineMaps.missing(urls.filter(fromWeb)),
-      save: async (url, signal) => (fromWeb(url) ? web.offlineMaps.save(url, signal) : { ok: true, value: undefined }),
+      async missing(urls) {
+        try {
+          const stored = await storedNames()
+          return { ok: true, value: urls.filter(fromWeb).filter((url) => !stored.has(tileFileName(url))) }
+        } catch {
+          return { ok: false, reason: 'failed' }
+        }
+      },
+      async save(url, signal) {
+        if (!fromWeb(url)) return { ok: true, value: undefined }
+        try {
+          const response = await win.fetch(url, { signal, cache: 'no-store' })
+          if (response.status !== 200) throw new Error(`${response.status} for ${url}`)
+          const name = tileFileName(url)
+          await Filesystem.writeFile({ path: `${MAPS}/${name}`, data: toBase64(await response.arrayBuffer()), directory: KEPT, recursive: true })
+          names?.add(name)
+          return { ok: true, value: undefined }
+        } catch (error) {
+          return { ok: false, reason: /space|full|quota/i.test(String(error)) ? 'full' : 'failed' }
+        }
+      },
+      async keepOnly(urls) {
+        try {
+          const wanted = new Set(urls.map(tileFileName))
+          const extra = [...(await storedNames())].filter((name) => !wanted.has(name))
+          await Promise.all(extra.map((name) => Filesystem.deleteFile({ path: `${MAPS}/${name}`, directory: KEPT })))
+          for (const name of extra) names?.delete(name)
+          return { ok: true, value: undefined }
+        } catch {
+          return { ok: false, reason: 'failed' }
+        }
+      },
       async load(url, signal) {
-        const stored =
-          (await (await win.caches.open(MAP_STORE)).match(url, { ignoreVary: true })) ??
-          (await (await win.caches.open(SEEN_STORE)).match(url, { ignoreVary: true }))
-        if (stored) return stored
+        const name = tileFileName(url)
+        if ((await storedNames().catch(() => new Set<string>())).has(name)) {
+          const stored = await win.fetch(Capacitor.convertFileSrc(`${await folder()}/${name}`), { signal }).catch(() => null)
+          if (stored?.ok) return stored
+        }
+        const seen = await (await win.caches.open(SEEN_STORE)).match(url, { ignoreVary: true })
+        if (seen) return seen
         const response = await win.fetch(url, { signal })
         if (response.status === 200) void keepSeen(url, response.clone()).catch(() => {})
         return response
       },
-      // Stored app data is the app's own and isn't cleared for space.
+      // Kept in the app's own files, which the phone doesn't clear for space.
       protect: async () => ({ ok: true, value: undefined }),
     },
     device: { ...web.device, installed: () => true },

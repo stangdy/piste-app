@@ -38,3 +38,20 @@ export function coveredBy(tiles: readonly Tile[]): Box {
 /** Fills in an address with {z}, {x} and {y}, exactly as the map does. */
 export const tileUrl = (template: string, { z, x, y }: Tile): string =>
   template.replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y))
+
+/**
+ * A short file name for a stored tile, the same every time for the same address.
+ * Two 32-bit hashes, so that thousands of tiles are very unlikely to share one.
+ */
+export function tileFileName(url: string): string {
+  let a = 0x811c9dc5
+  let b = 0x01000193 ^ url.length
+  for (let i = 0; i < url.length; i++) {
+    const code = url.charCodeAt(i)
+    a = Math.imul(a ^ code, 0x01000193)
+    b = Math.imul(b ^ code, 0x5bd1e995)
+    b ^= b >>> 15
+  }
+  const hex = (n: number) => (n >>> 0).toString(16).padStart(8, '0')
+  return `${hex(a)}${hex(b)}.tile`
+}
