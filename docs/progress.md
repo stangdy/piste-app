@@ -321,3 +321,13 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - Wording in the app says "even with your phone locked" (not "closed": swiping the app away stops it).
 - Tried in the simulator against a local copy of the relay: started a group, allowed Always, moved 400 m in the background and the relay got the new position; with sharing off, nothing was sent.
 - Needs publishing before the app can use the live relay. Then try on two real phones.
+
+## iPhone: lock screen, haptics, saved maps in files, barometer (22 Dec 2026, branch `iphone-native`)
+
+- Lock screen and Dynamic Island while navigating: next step, distance, arrival time and minutes left, in Ma Piste blue. A widget extension target (`ios/App/Widgets`, bundle `com.mapiste.app.widgets`) and the app's own `LiveActivityPlugin`; `NavigationActivity.swift` is shared by both. Fed from `drawNavigation` through `platform.glance`.
+- While really navigating, positions carry on with the screen locked (`platform.location.watchOnTheWay`), with only "While Using" permission; iPhone shows a blue sign. Tried in the simulator: the lock screen updated and re-planned while locked.
+- Haptics (`platform.feel`): a light tap on buttons, two firm knocks before a turn, a warning buzz when off route, a success buzz on arrival. Android web buzzes for turns, warnings and arrival.
+- Saved maps in the iPhone app are files in `Library/NoCloud/maps` (not backed up, not cleared by the phone), named by `tileFileName` in `core/tiles.ts`. Tried: 1,500 files, 29 MB.
+- Barometer: the app's own `AltimeterPlugin` gives metres climbed; `core/height.ts` ties it to the map's heights whenever it's clear which run someone is on, and `locate` then prefers runs and lifts at the right height. The simulator has no barometer: try on a phone.
+- Also translated "Your route starts there", which had been left in English.
+- Swift plugins are registered in `MainViewController.swift`. New files must be added to `project.pbxproj` by hand (objectVersion 60).

@@ -3,7 +3,7 @@ import type { Failure, Platform, Result } from './types'
 
 const fail = (reason: Failure): { ok: false; reason: Failure } => ({ ok: false, reason })
 /** Also named in vite.config.ts, where the service worker reads it. */
-export const MAP_STORE = 'offline-maps'
+const MAP_STORE = 'offline-maps'
 /** Where the service worker keeps maps seen while browsing. Also named in vite.config.ts. */
 export const SEEN_STORE = 'map-tiles'
 
@@ -13,6 +13,9 @@ const fileUrl = (key: string) => `https://files.invalid/${encodeURIComponent(key
 
 /** A device with no compass stays silent, so this is how long to wait for one. Milliseconds. */
 const COMPASS_PATIENCE = 3000
+
+/** Buzzes, in milliseconds on and off, where the browser can buzz at all. Taps are left alone: a buzz is too coarse for them. */
+const BUZZES = { tap: [], turn: [80, 60, 80], warning: [250], arrived: [60, 40, 60, 40, 160] } as const
 
 /** Phones with less than this struggle with 3D scenery. Gigabytes. */
 const ENOUGH_MEMORY = 4
@@ -169,6 +172,11 @@ export function createWebPlatform(win: Window = window): Platform {
       // iPhones keep this to themselves.
       modest: () => ((nav as Navigator & { deviceMemory?: number }).deviceMemory ?? Infinity) < ENOUGH_MEMORY,
       installed: () => false,
+    },
+
+    feel(kind) {
+      const buzz = BUZZES[kind]
+      if (buzz.length && 'vibrate' in nav) nav.vibrate([...buzz])
     },
 
     keepAwake: {

@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest'
-import { coveredBy, tilesCovering, tileUrl } from '../../core/tiles'
+import { describe, expect, it } from 'vitest'
+import { coveredBy, tileFileName, tilesCovering, tileUrl } from '../../core/tiles'
 
 it('finds the tile holding a point', () => {
   // Greenwich, from the OpenStreetMap wiki's tile formula: x = 2^z / 2 on the meridian.
@@ -26,4 +26,18 @@ it('knows the box that tiles cover, touching no others', () => {
   expect(west).toBeLessThanOrEqual(6.85)
   expect(north).toBeGreaterThanOrEqual(45.62)
   expect(east).toBeGreaterThanOrEqual(6.98)
+})
+
+describe('tileFileName', () => {
+  it('is the same for the same address, and short', () => {
+    const url = 'https://tiles.example/wmts?LAYER=x&TILEMATRIX=15&TILEROW=11688&TILECOL=17004'
+    expect(tileFileName(url)).toBe(tileFileName(url))
+    expect(tileFileName(url)).toMatch(/^[0-9a-f]{16}\.tile$/)
+  })
+
+  it('differs across thousands of neighbouring tiles', () => {
+    const names = new Set<string>()
+    for (let x = 0; x < 80; x++) for (let y = 0; y < 80; y++) names.add(tileFileName(`https://tiles.example/17/${66000 + x}/${46000 + y}.pbf`))
+    expect(names.size).toBe(6400)
+  })
 })

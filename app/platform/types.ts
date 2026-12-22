@@ -9,6 +9,21 @@ export interface PickedFile {
   data: Blob
 }
 
+/** The next turn, at a glance, while navigating. All in words already, in their language. */
+export interface Glance {
+  destination: string
+  way: 'straight' | 'left' | 'right' | 'lift' | 'arrived'
+  /** Such as "In 120 m". */
+  far: string
+  /** Such as "Left onto Plan Bois". */
+  now: string
+  /** Such as "Then Grand Plan". */
+  next: string
+  /** When they'll arrive, by the resort's clocks. */
+  arrival: string
+  minutes: number
+}
+
 /**
  * Everything the app may ask of the device. Each platform supplies one
  * implementation; a feature it lacks reports 'unsupported' and never throws.
@@ -28,6 +43,20 @@ export interface Platform {
      * location all the time, and the phone shows that it is in use.
      */
     watchAlways?(metres: number, onFix: (fix: Fix) => void, onError: (reason: Failure) => void): Stop
+    /**
+     * Only where the app can keep running out of sight: keeps reporting with the screen locked,
+     * as long as it started on screen, without asking for more permission. The phone shows it is in use.
+     */
+    watchOnTheWay?(onFix: (fix: Fix) => void, onError: (reason: Failure) => void): Stop
+  }
+  /** Only where the phone can show it, as on iPhones: the next turn on the lock screen and in the Dynamic Island. */
+  glance?: {
+    show(state: Glance): void
+    end(): void
+  }
+  /** Only where the phone has a barometer the app can read, as in the iPhone app: metres climbed since it started. */
+  altimeter?: {
+    watch(onClimb: (metres: number) => void): Stop
   }
   compass: {
     /** Call from a tap: iOS only asks for permission in response to one. */
@@ -72,6 +101,8 @@ export interface Platform {
     /** Whether the app's own files came installed, as from an app store, so need no service worker. */
     installed(): boolean
   }
+  /** A feel in the hand: a light tap, a turn coming up, something wrong, or arrived. Silent where the device can't. */
+  feel(kind: 'tap' | 'turn' | 'warning' | 'arrived'): void
   keepAwake: {
     /** Keeps the screen on until the returned function is called, including after a trip to another app. */
     start(): Promise<Result<Stop>>

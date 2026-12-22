@@ -247,6 +247,7 @@ export default {
   "There’s no way to one from here.": "Aucun moyen d’en rejoindre un d’ici.",
   "There’s no way to {place} from here.": "Aucun moyen de rejoindre {place} d’ici.",
   "There’s often no signal on the mountain. Best done on Wi-Fi.": "Il y a souvent peu de réseau en montagne. De préférence en Wi-Fi.",
+  "Your route starts there": "Votre itinéraire commence là",
   "They see you, even with your phone locked.": "Ils vous voient, même téléphone verrouillé.",
   "They see you while this app is open.": "Ils vous voient tant que l’app est ouverte.",
   "This app can’t tell which lifts, runs, restaurants and toilets are open. Check the resort’s boards.": "Cette app ne sait pas quelles remontées, pistes, restaurants et toilettes sont ouverts. Consultez les panneaux de la station.",

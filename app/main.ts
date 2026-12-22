@@ -33,9 +33,14 @@ import { createPisteMap } from './views/piste-map.ts'
 import { createRealMap } from './views/real-map.ts'
 import { createSwitcher } from './views/switcher.ts'
 import { serveStoredMaps } from './views/stored-maps.ts'
+import { createHeightGauge } from '../core/height.ts'
 
 const platform = await createPlatform()
 if (platform.offlineMaps.load) serveStoredMaps(platform.offlineMaps.load)
+// Every button answers with a light tap in the hand, where the phone can.
+document.addEventListener('click', (event) => {
+  if ((event.target as Element | null)?.closest('button, [role="switch"], input[type="checkbox"]')) platform.feel('tap')
+})
 // Before anything is shown: the language they chose, or else their phone's.
 const chosenLanguage = await savedLanguage(platform)
 setLanguage(chosenLanguage.get())
@@ -71,9 +76,12 @@ const pisteMap = createPisteMap(byId('piste-map'), pack, up, terrainUrl, heights
 const realMap = createRealMap(byId('real-map'), pack, up, heights)
 const views = createSwitcher(pisteMap, realMap, pack.bbox, () => position.onUserMove())
 const heading = setUpHeading(platform, (degrees) => views.showHeading(degrees))
-const here = setUpHere(pack, views)
+// The barometer, where the phone lets the app read it, sharpens which run or lift they're on.
+const gauge = platform.altimeter ? createHeightGauge() : null
+if (gauge) platform.altimeter!.watch((climbed) => gauge.reading(climbed))
+const here = setUpHere(pack, views, gauge)
 const say = (text: string) => notice(text, true)
-const route = setUpRoute({ platform, pack, views, here, heading, follow: () => position.follow(), pretend: (fix) => position.pretend(fix), glide: (fix, seconds) => position.glide(fix, seconds), say })
+const route = setUpRoute({ platform, pack, views, here, heading, follow: () => position.follow(), pretend: (fix) => position.pretend(fix), glide: (fix, seconds) => position.glide(fix, seconds), onTheWay: (on) => position.onTheWay(on), say })
 const pins = await setUpPins({ platform, pack, views, here, route, release: () => position.onUserMove(), say })
 // Runs harder than they ski, and lifts that lead only to them, are greyed back.
 await setUpPicker(platform, pack, route, pins, (level) => views.showReach(level, liftsBeyond(pack.graph, level)))

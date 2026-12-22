@@ -94,11 +94,13 @@ interface Surroundings {
   /** Shows a made-up position, until called with null. */
   pretend: (fix: Fix | null) => void
   glide: (fix: Fix, seconds: number) => void
+  /** On while really navigating, so readings carry on with the screen locked. */
+  onTheWay: (on: boolean) => void
   say: (text: string) => void
 }
 
 /** Finds the way to a lift, run, place or pin, shows it, and guides the skier there. Works with no signal. */
-export function setUpRoute({ platform, pack, views, here, heading, follow, pretend, glide, say }: Surroundings) {
+export function setUpRoute({ platform, pack, views, here, heading, follow, pretend, glide, onTheWay, say }: Surroundings) {
   const { graph } = pack
   const places = destinations(pack)
   const details = byId('steps') as HTMLDialogElement
@@ -170,9 +172,16 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     drawSteps(route.steps)
   }
 
+  /** Steps left when they were last told, by a feel, of a turn coming up. */
+  let feltAt = -1
   const drawNavigation = ({ to, route, along, length, arrived }: Trip) => {
     const left = remaining(route, along)
     const [now, next] = left.steps
+    // A turn coming up is felt once, in the pocket, as well as shown.
+    if (!arrived && next && now && now.metres < SOON && feltAt !== left.steps.length) {
+      feltAt = left.steps.length
+      platform.feel('turn')
+    }
     const start = along === 0 ? origin() : null
     let way: keyof typeof SIGNS = now?.kind === 'lift' ? 'lift' : 'straight'
     let [far, title, after]: [string, (string | Node)[], string] = ['', [], '']
@@ -183,7 +192,7 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     } else if (start && start.away > OFF_PISTE) {
       far = metres(start.away)
       title = [sign(now), t('Get to {place}', { place: called(now) })]
-      after = 'Your route starts there'
+      after = t('Your route starts there')
     } else if (next && now.metres < SOON) {
       far = t('In {distance}', { distance: metres(now.metres) })
       title = [sign(next), instruction(next)]
@@ -195,6 +204,15 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
       after = t('Then {place}', { place: next ? called(next) : to.name })
     }
     byId('banner-way').querySelector('path')!.setAttribute('d', SIGNS[way])
+    platform.glance?.show({
+      destination: to.name,
+      way,
+      far,
+      now: title.map((part) => (typeof part === 'string' ? part : part.textContent ?? '')).join(' ').trim(),
+      next: after,
+      arrival: clockIn(pack.timeZone, Date.now() + left.seconds * 1000),
+      minutes: Math.max(1, Math.round(left.seconds / 60)),
+    })
     byId('banner-far').textContent = far
     byId('banner-now').replaceChildren(...title)
     byId('banner-next').textContent = after
@@ -228,6 +246,7 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     const easier = find(to, preferred)
     const route = 'text' in easier && limit !== preferred ? find(to, limit) : easier
     if ('text' in route) return route
+    feltAt = -1
     trip = { to, preferred, hardest: limit, stretched: route !== easier, route, follow: createFollower(route.path), length: pathLength(route.path), along: 0, told: false, arrived: false, onClose }
     views.showPath([])
     views.showRoute(route.pieces)
@@ -254,6 +273,8 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     if (mode() === 'navigate') {
       letSleep?.()
       letSleep = null
+      onTheWay(false)
+      platform.glance?.end()
       views.lower(false)
       views.expect(null)
       views.straighten()
@@ -354,6 +375,7 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     recentre()
     // Asks for the compass, which most phones allow only straight after a tap.
     if (real) void heading.ask()
+    if (real) onTheWay(true)
     void platform.keepAwake.start().then((lock) => {
       if (!lock.ok) return
       if (trip && mode() === 'navigate' && !letSleep) letSleep = lock.value
@@ -430,11 +452,15 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
       if (!next) return
       const progress = trip.follow(next)
       trip.along = progress.along
-      if (progress.state === 'arrived') trip.arrived = true
+      if (progress.state === 'arrived') {
+        trip.arrived = true
+        platform.feel('arrived')
+      }
       else if (progress.state === 'off') {
         // With no way found, keep the old route on screen: it may be a short detour.
         const { told } = trip
         const trouble = plan(trip.to, trip.preferred, trip.hardest, trip.onClose)
+        if (!told && (!trouble || trouble.harder)) platform.feel('warning')
         if (!told && !trouble) say(t('You left the route, so here’s a new one.'))
         else if (!told && trouble?.harder) say(t('You left the route. The only way from here has a {run}. To take it, tap End and choose again.', { run: runName(trouble.harder) }))
         if (!trouble || trouble.harder) trip.told = true
