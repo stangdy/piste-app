@@ -1485,6 +1485,11 @@ test.describe('friends', () => {
     await expect(page.locator('#piste-map .friend', { hasText: 'Alex' })).toBeVisible()
     await page.waitForTimeout(400)
     await page.screenshot({ path: testInfo.outputPath('friends-map.png') })
+    // Close up, to see them as pucks.
+    for (const [name, what] of [['friend-puck', page.locator('#piste-map .friend', { hasText: 'Alex' })], ['position-puck', page.locator('#piste-map .position-dot')]] as const) {
+      const box = await what.boundingBox()
+      if (box) await page.screenshot({ path: testInfo.outputPath(`${name}.png`), clip: { x: box.x - 30, y: box.y - 30, width: box.width + 60, height: box.height + 60 } })
+    }
     await page.locator('#piste-map .friend', { hasText: 'Alex' }).click()
     await expect(page.locator('#pin-title')).toHaveText('Alex')
     await expect(page.locator('#pin-go')).toBeVisible()
