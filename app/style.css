@@ -357,7 +357,8 @@ body:not([data-mode='aim']) :is(#aim-card, #aim-pin),
   border-radius: 50%;
   /* A puck, as on Apple Maps: a domed middle lit from above, in a white rim that shades away below. */
   background: radial-gradient(circle at 38% 30%, #6fb8ff, #0a84ff 50%, #0063d6) padding-box, linear-gradient(#fff 35%, #d5dbe3) border-box;
-  box-shadow: inset 0 1px 2px rgb(0 0 0 / 30%), 0 0 0 0.75px rgb(16 36 63 / 45%), 0 1px 1.5px rgb(0 0 0 / 35%), 0 4px 9px rgb(0 0 0 / 35%);
+  /* Its edge shows below the rim, as a puck's thickness. */
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 30%), 0 0 0 0.75px rgb(16 36 63 / 45%), 0 3px 0 #a9b3bf, 0 3px 0 0.75px rgb(16 36 63 / 40%), 0 6px 10px rgb(0 0 0 / 40%);
 }
 
 /* Bigger panels slide up over the map. */
@@ -545,7 +546,7 @@ dialog .choice { min-height: 50px; margin-bottom: 8px; padding: 8px 14px; border
 .friend span {
   border-color: transparent;
   background: radial-gradient(circle at 38% 30%, #a774f0, #7d3cdc 50%, #5d22b3) padding-box, linear-gradient(#fff 35%, #d5dbe3) border-box;
-  box-shadow: inset 0 1px 2px rgb(0 0 0 / 30%), 0 0 0 0.75px rgb(40 16 70 / 45%), 0 1px 1.5px rgb(0 0 0 / 35%), 0 4px 9px rgb(0 0 0 / 35%);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 30%), 0 0 0 0.75px rgb(40 16 70 / 45%), 0 3px 0 #a9b3bf, 0 3px 0 0.75px rgb(40 16 70 / 40%), 0 6px 10px rgb(0 0 0 / 40%);
   text-shadow: 0 1px 1px rgb(0 0 0 / 35%);
 }
 .friend.old { opacity: 0.6; }

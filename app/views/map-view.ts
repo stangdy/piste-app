@@ -322,11 +322,15 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
   let placed = false
   let latest: Fix | null = null
   let heading: number | null = null
+  /** The puck turns back against the beam and the map, so its edge and shadow stay below it on screen. */
+  const levelPuck = () => void (dot.style.rotate = `${map.getBearing() - marker.getRotation()}deg`)
   const aimBeam = () => {
     beam.hidden = heading === null
     if (heading !== null && latest) marker.setRotation(projection.direction(latest, heading))
+    levelPuck()
   }
   aimBeam()
+  map.on('rotate', levelPuck)
 
   const loaded = new Promise<void>((resolve) => {
     map.once('load', () => {
