@@ -109,6 +109,12 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
   let letSleep: Stop | null = null
   /** The next frame of a demo, if one is playing. */
   let demo: number | null = null
+  /** Whether the trip under way is a preview, set before anything about it is drawn. */
+  let previewing = false
+  /** A buzz in the pocket, only on a real trip: a preview is only to look at. */
+  const feel = (kind: Parameters<Platform['feel']>[0]) => {
+    if (!previewing) platform.feel(kind)
+  }
 
   /** Where to start from: their run or lift, the nearest run, or the bottom of the resort if they are away. */
   const origin = (): Spot | null => {
@@ -180,7 +186,7 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     // A turn coming up is felt once, in the pocket, as well as shown.
     if (!arrived && next && now && now.metres < SOON && feltAt !== left.steps.length) {
       feltAt = left.steps.length
-      platform.feel('turn')
+      feel('turn')
     }
     const start = along === 0 ? origin() : null
     let way: keyof typeof SIGNS = now?.kind === 'lift' ? 'lift' : 'straight'
@@ -204,7 +210,8 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
       after = t('Then {place}', { place: next ? called(next) : to.name })
     }
     byId('banner-way').querySelector('path')!.setAttribute('d', SIGNS[way])
-    platform.glance?.show({
+    // A preview is only to look at: nothing on the lock screen or in the Dynamic Island.
+    if (!previewing) platform.glance?.show({
       destination: to.name,
       way,
       far,
@@ -368,6 +375,7 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     // They may have moved since the route was planned. If that leaves no way, the old one will do.
     if (real) plan(trip.to, trip.preferred, trip.hardest, trip.onClose)
     if (!real) beforePreview = views.remember()
+    previewing = !real
     setMode('navigate')
     if (!real) startDemo(trip.route)
     views.lower(true)
@@ -454,13 +462,13 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
       trip.along = progress.along
       if (progress.state === 'arrived') {
         trip.arrived = true
-        platform.feel('arrived')
+        feel('arrived')
       }
       else if (progress.state === 'off') {
         // With no way found, keep the old route on screen: it may be a short detour.
         const { told } = trip
         const trouble = plan(trip.to, trip.preferred, trip.hardest, trip.onClose)
-        if (!told && (!trouble || trouble.harder)) platform.feel('warning')
+        if (!told && (!trouble || trouble.harder)) feel('warning')
         if (!told && !trouble) say(t('You left the route, so here’s a new one.'))
         else if (!told && trouble?.harder) say(t('You left the route. The only way from here has a {run}. To take it, tap End and choose again.', { run: runName(trouble.harder) }))
         if (!trouble || trouble.harder) trip.told = true

@@ -390,6 +390,12 @@ test.describe('routes', () => {
   test('can be tried from home', async ({ page, context, app }, testInfo) => {
     test.setTimeout(120_000)
     await context.setGeolocation(LONDON)
+    // A preview is only to look at: it never buzzes the phone.
+    await page.addInitScript(() => {
+      const buzzes = ((window as unknown as { buzzes: number }).buzzes = 0)
+      void buzzes
+      navigator.vibrate = () => (((window as unknown as { buzzes: number }).buzzes += 1), true)
+    })
     await page.goto(app.url)
     await mapReady(page)
     await expect(page.locator('#message')).toContainText('km from')
@@ -423,6 +429,7 @@ test.describe('routes', () => {
     await speed.fill('4.5')
     await expect(speed).toHaveAttribute('aria-valuetext', 'Very fast')
     await expect(page.locator('#banner')).toContainText('You’ve arrived at Les Brevettes', { timeout: 90_000 })
+    expect(await page.evaluate(() => (window as unknown as { buzzes: number }).buzzes)).toBe(0)
     // The pretend position goes, the real one is back, and so is the route, ready to play again.
     await page.getByRole('button', { name: 'Done' }).click()
     await expect(page.locator('#demo-badge')).toBeHidden()
