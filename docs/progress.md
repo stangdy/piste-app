@@ -361,3 +361,12 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - Andy found the maps slower in the iPhone app than on the web. Cause: with no service worker, every tile went through the page's main thread (MapLibre `addProtocol`), with a Cache API look-up and copy each time.
 - Now `TileSchemeHandler.swift` answers `mapiste-tile://` addresses (registered in `MainViewController.webViewConfiguration`), so the map's own workers fetch tiles directly. Saved maps first (`Library/NoCloud/maps`, same names as `tileFileName`, checked to match), then tiles seen lately (`Library/Caches/seen-tiles`, up to 3,000), then the web.
 - Timed in the simulator, 8 jumps to new places on the satellite map: 13–20 s before, 9–14 s after. Jumps to places already seen: about 0.65 s each, before and after; that is the map's own drawing and fade.
+
+## Native cards in the iPhone app (22 Dec 2026, branch `native-cards`)
+
+- Andy asked for every card to be the phone's own, done one standard way. The bottom cards (browse, run and lift, pin, route, navigation) are now drawn by `CardPanelPlugin.swift` (SwiftUI in a sheet that stays up, with the map usable behind it). Web and Android keep the page's cards.
+- The standard way: each card is still written once, as page HTML. `app/native-cards.ts` reads it into parts, `core/card.ts` turns them into a short list of standard blocks (title, text, search, shortcuts, buttons, figures, list, toggle, slider, chart), and the phone draws those. Taps and changes go back to the page's own elements, so the logic stays in one place. Hints in the HTML: `data-card` (search, shortcuts, skip), `data-symbol` (an SF Symbol), `data-tone="warning"`, `data-chart` (the height chart's data, as JSON).
+- Sizes like Apple Maps: folded to the search bar, half way for long cards (the map then fits the run above it), and full. Pulling a card with a close button down to folded closes it.
+- The height chart is Apple's Charts, with sliding along it moving the dot on the map.
+- Words with colour marks (a route's runs, "from the top" lists) keep their dots and lift squares natively: `pieces` on text and list blocks.
+- Still web cards in the app: the menu, SOS, friends, languages, resorts, webcams, map layers and the set-up screens. The panel steps aside while one is open. Those are next.

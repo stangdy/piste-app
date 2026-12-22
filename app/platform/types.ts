@@ -1,3 +1,4 @@
+import type { Card } from '../../core/card.ts'
 import type { Fix } from '../../core/types'
 
 export type Failure = 'unsupported' | 'denied' | 'failed'
@@ -26,6 +27,9 @@ export interface SheetSection {
   title: string
   rows: SheetRow[]
 }
+
+/** What happens in the phone's own panel: a press, a switch or slider moved, or the panel moved. */
+export type CardEvent = { type: 'tap'; id: string } | { type: 'change'; id: string; value: number } | { type: 'top'; top: number }
 
 /** Everything the search sheet shows. Rows are found by `searchable` titles as they type. */
 export interface SearchSheet {
@@ -89,6 +93,13 @@ export interface Platform {
      * as long as it started on screen, without asking for more permission. The phone shows it is in use.
      */
     watchOnTheWay?(onFix: (fix: Fix) => void, onError: (reason: Failure) => void): Stop
+  }
+  /** Only in the iPhone app: the phone's own sliding panel, which shows the cards along the bottom (app/native-cards.ts). */
+  cards?: {
+    show(card: Card): void
+    /** Out of the way, while a panel on the page is open. */
+    hide(): void
+    listen(listener: (event: CardEvent) => void): void
   }
   /** Only in the iPhone app: the phone's own sliding sheet for "Where to?". */
   searchSheet?: {

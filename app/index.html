@@ -74,17 +74,17 @@
             <p id="here-name" class="card-title"></p>
             <p id="here-lift"></p>
           </div>
-          <div class="find">
+          <div class="find" data-card="search">
             <button id="go" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7" /><path d="m16 16 5 5" /></svg>Where to?</button>
-            <button id="open-about" class="soft" type="button" aria-label="Menu and SOS"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" /></svg></button>
+            <button id="open-about" class="soft" type="button" aria-label="Menu and SOS" data-symbol="line.3.horizontal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" /></svg></button>
           </div>
-          <div id="shortcuts">
-            <button id="home" type="button"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8M6 9v11h12V9M10 20v-6h4v6" /></svg></span>Home</button>
-            <button id="runs" type="button"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3c6 2-5 6 2 9s-3 6 4 9M14 4l6 16" /></svg></span>Piste</button>
-            <button id="lifts" type="button"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7 21 3M12 5v5M7 10h10v3H7zM8 13v4h9" /></svg></span>Lift</button>
-            <button id="drop" type="button" popovertarget="pins-pop" aria-label="Your pins"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-7.5 7-13a7 7 0 0 0-14 0c0 5.5 7 13 7 13z" /><circle cx="12" cy="9" r="2.3" /></svg></span>Pin</button>
+          <div id="shortcuts" data-card="shortcuts">
+            <button id="home" type="button" data-symbol="house.fill"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8M6 9v11h12V9M10 20v-6h4v6" /></svg></span>Home</button>
+            <button id="runs" type="button" data-symbol="figure.skiing.downhill"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3c6 2-5 6 2 9s-3 6 4 9M14 4l6 16" /></svg></span>Piste</button>
+            <button id="lifts" type="button" data-symbol="cablecar.fill"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7 21 3M12 5v5M7 10h10v3H7zM8 13v4h9" /></svg></span>Lift</button>
+            <button id="drop" type="button" popovertarget="pins-pop" aria-label="Your pins" data-symbol="mappin"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-7.5 7-13a7 7 0 0 0-14 0c0 5.5 7 13 7 13z" /><circle cx="12" cy="9" r="2.3" /></svg></span>Pin</button>
             <span class="divider" aria-hidden="true"></span>
-            <button id="difficulty" type="button" popovertarget="difficulty-pop" aria-label="Difficulty: red"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 19 6-10 4 6 3-4 5 8z" /></svg></span>Difficulty</button>
+            <button id="difficulty" type="button" popovertarget="difficulty-pop" aria-label="Difficulty: red" data-symbol="mountain.2.fill"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 19 6-10 4 6 3-4 5 8z" /></svg></span>Difficulty</button>
           </div>
           <button id="download" class="tinted" type="button" hidden></button>
         </section>
@@ -115,7 +115,7 @@
             <dl id="line-figures"></dl>
             <div class="group">
               <div id="line-chart" role="slider" tabindex="0" aria-label="Height along the way" aria-valuemin="0"></div>
-              <p id="line-scale"><span id="line-start"></span><span id="line-read"></span><span id="line-end"></span></p>
+              <p id="line-scale" data-card="skip"><span id="line-start"></span><span id="line-read"></span><span id="line-end"></span></p>
             </div>
             <div id="line-sun" class="group" hidden>
               <p id="line-sun-say"></p>
@@ -131,7 +131,7 @@
           <div class="heading"><p id="preview-title" class="card-title" role="status"></p><button id="preview-close" class="x" type="button" aria-label="Close route"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button></div>
           <p id="preview-total"></p>
           <p id="preview-way"></p>
-          <p id="preview-warning" hidden></p>
+          <p id="preview-warning" data-tone="warning" hidden></p>
           <p id="preview-note"></p>
           <label class="toggle">Glove mode<input class="glove switch" type="checkbox" role="switch" /></label>
           <div class="actions">
@@ -145,7 +145,7 @@
           <p class="figure"><b id="trip-clock"></b> <small>arrive</small></p>
           <p class="figure"><b id="trip-time"></b> <small>min</small></p>
           <p class="figure"><b id="trip-far"></b> <small id="trip-unit"></small></p>
-          <button id="trip-menu" class="soft" type="button" aria-label="Menu and SOS"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" /></svg></button>
+          <button id="trip-menu" class="soft" type="button" aria-label="Menu and SOS" data-symbol="line.3.horizontal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" /></svg></button>
           <button id="trip-end" type="button">End</button>
         </section>
       </div>
@@ -176,7 +176,7 @@
 
     <div id="pins-pop" popover aria-label="Your pins">
       <div id="pins-list"></div>
-      <button id="drop-pin" type="button"><span class="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></span>Drop a pin</button>
+      <button id="drop-pin" type="button" data-symbol="plus"><span class="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></span>Drop a pin</button>
     </div>
 
     <dialog id="picker" aria-labelledby="picker-title">

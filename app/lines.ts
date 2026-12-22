@@ -1,5 +1,6 @@
 import { distance, nearestOnPath } from '../core/geo.ts'
 import type { LatLon } from '../core/types.ts'
+import type { Chart } from '../core/card.ts'
 import type { Edge } from '../core/graph.ts'
 import type { Spot } from '../core/locate.ts'
 import { lineAt, lineDetails, liftAfter, liftTo, progress, runsFrom, slopeAt, type LineDetails } from '../core/line-details.ts'
@@ -168,6 +169,20 @@ export function setUpLines({ pack, views, here, route, sun, liftsOpen, follow }:
     byId('line-read').textContent = picked
       ? lift ? height(picked.ele) : t('{height}, {percent} steep', { height: height(picked.ele), percent: percent(slopeAt(samples, chosen!).slope) })
       : t('Slide along the chart')
+    // The same, for the phone's own panel to draw (core/card.ts).
+    const chartData: Chart = {
+      points: samples.map(({ along, ele }) => [Math.round(along), Math.round(ele)]),
+      floor: low,
+      ceiling: low + (tall - 2 * EDGE) / up,
+      colour,
+      ...(!lift && steepest.slope >= FLAT && { steep: [steepest.from, steepest.to] as [number, number] }),
+      ...(away !== null && { skier: away }),
+      ...(chosen !== null && { picked: chosen }),
+      start: byId('line-start').textContent!,
+      end: byId('line-end').textContent!,
+      read: byId('line-read').textContent!,
+    }
+    chart.dataset['chart'] = JSON.stringify(chartData)
     chart.setAttribute('aria-valuemax', String(samples.length - 1))
     chart.setAttribute('aria-valuenow', String(chosen ?? 0))
     chart.setAttribute('aria-valuetext', byId('line-read').textContent!)
@@ -270,6 +285,8 @@ export function setUpLines({ pack, views, here, route, sun, liftsOpen, follow }:
   pad.addEventListener('pointermove', (event) => {
     if (event.pointerType === 'mouse' || pad.hasPointerCapture(event.pointerId)) slide(event)
   })
+  // Slid along in the phone's own panel.
+  chart.addEventListener('cardchange', (event) => pick((event as CustomEvent<number>).detail))
   chart.addEventListener('keydown', (event) => {
     const step = { ArrowRight: 1, ArrowLeft: -1, ArrowUp: 1, ArrowDown: -1 }[event.key]
     if (!step) return

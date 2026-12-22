@@ -687,3 +687,7 @@ dialog .choice { min-height: 50px; margin-bottom: 8px; padding: 8px 14px; border
 /* …but not while the first-time set-up is in front: the logo waits behind it for the map. */
 body:has(#setup[open]) #veil { animation-play-state: paused; }
 @keyframes veil-safety { to { opacity: 0; visibility: hidden; } }
+
+/* Where the phone shows the cards in its own panel (app/native-cards.ts), the page's own is kept, out of sight, to be read. */
+.native-cards #sheet { position: fixed; inset: 100dvh 0 auto; margin: 0; visibility: hidden; pointer-events: none; }
+.native-cards #controls { bottom: calc(var(--sheet, 0px) + 8px); }

@@ -45,7 +45,10 @@ export function setUpSheet(): void {
 
   const [sheet, grabber] = [byId('sheet'), byId('grabber')]
   // Things that float above it need to know how much of the screen it takes.
-  new ResizeObserver(() => document.body.style.setProperty('--sheet', `${innerHeight - sheet.getBoundingClientRect().top}px`)).observe(sheet)
+  // Where the phone shows the cards in its own panel, that panel says how much it takes instead.
+  new ResizeObserver(() => {
+    if (!document.body.classList.contains('native-cards')) document.body.style.setProperty('--sheet', `${innerHeight - sheet.getBoundingClientRect().top}px`)
+  }).observe(sheet)
   // The on-screen keyboard covers the bottom of the page without making it any shorter, so panels are told how tall it is.
   const viewport = window.visualViewport
   const keyboard = () => {
