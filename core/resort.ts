@@ -115,10 +115,12 @@ export interface Place {
 
 /** What a lift looks like, to draw it. */
 export interface LiftStyle {
-  /** A train is a funicular: it runs on rails, mostly in a tunnel. */
+  /** A train is a funicular: it runs on rails, in the open or in a tunnel. */
   type: 'chair' | 'cabin' | 'drag' | 'carpet' | 'train'
   /** Chairs with a windshield that closes over them. */
   bubble: boolean
+  /** Runs in a tunnel, as a funicular may. */
+  underground?: boolean
   /** Metres between one chair or cabin and the next. */
   apart: number
 }

@@ -185,6 +185,7 @@ function liftStyles(elements: OsmElement[], graph: ResortPack['graph']): Record<
       return [edge.name!, {
         type: liftType(tags) ?? 'chair',
         bubble: tags['aerialway:bubble'] === 'yes',
+        ...(tags['tunnel'] === 'yes' || Number(tags['layer']) < 0 ? { underground: true } : {}),
         apart: Math.round(Math.max(CLOSEST, Math.min(FURTHEST, apart))),
       }]
     }),

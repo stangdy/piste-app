@@ -1,9 +1,9 @@
-import { MercatorCoordinate, type CustomLayerInterface, type Map } from 'maplibre-gl'
-import { hangOn, type Cable, type Spot } from '../../core/cable.ts'
+import { MercatorCoordinate, type CustomLayerInterface, type GeoJSONSource, type Map } from 'maplibre-gl'
+import { carsOn, hangOn, shuttle, track, type Cable, type Spot } from '../../core/cable.ts'
 import type { ResortPack } from '../../core/resort.ts'
 import { EIGHTH, FULL, shareOf, type Scenery } from '../../core/scenery.ts'
 import { fleet, loop, placeOn, type Loop, type Place, type Vehicle } from '../../core/traffic.ts'
-import { CAR_PAINT, chalets, CORNER, hanging, liftWorks, tree, vehicle } from './shapes.ts'
+import { CAR_PAINT, chalets, CORNER, funicularCar, hanging, liftWorks, tree, vehicle } from './shapes.ts'
 
 /** Something extra to draw on a map, among its own layers. */
 export interface Drawing {
@@ -47,6 +47,11 @@ const SHORTEST_ROAD = 120
 const TYRES_UP = 0.3
 /** The lifts rest this long after the last touch, to spare the battery. Milliseconds. */
 const REST = 60_000
+/** A funicular's cars wait this long at each end. Seconds. */
+const FUNICULAR_WAIT = 25
+/** A tunnel's cars show as lights on the map, moved this often. Milliseconds. */
+const LIGHTS_EVERY = 100
+const LIGHTS = 'tunnel-lights'
 
 const FRAGMENT = `#version 300 es
 precision mediump float;
@@ -247,6 +252,29 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
         }]
       })
 
+      // Funiculars: two cars that pass each other, seen in the open, or as lights over a tunnel.
+      const car = funicularCar()
+      const trains = lifts.flatMap(({ name, style, speed, line }) => {
+        if (style.type !== 'train') return []
+        const [buffer, spots] = [store(car), store(null)]
+        return [{
+          name, speed, rails: track(line), spots, count: car.byteLength / CORNER, underground: style.underground === true,
+          ran: 0,
+          shape: arrange(() => {
+            attach(moving, buffer, CORNERS)
+            attach(moving, spots, [['at', 4, 'float', 24, 0, 1], ['way', 2, 'float', 24, 16, 1]])
+          }),
+        }]
+      })
+      // A light on the map for each car in a tunnel, the same size however far away, glowing.
+      if (trains.some((train) => train.underground) && !map.getSource(LIGHTS)) {
+        map.addSource(LIGHTS, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
+        map.addLayer({ id: `${LIGHTS}-glow`, type: 'circle', source: LIGHTS, paint: { 'circle-radius': 17, 'circle-color': '#ffd34d', 'circle-opacity': 0.7, 'circle-blur': 1, 'circle-pitch-alignment': 'viewport' } })
+        map.addLayer({ id: LIGHTS, type: 'circle', source: LIGHTS, paint: { 'circle-radius': 6.5, 'circle-color': '#fff3c4', 'circle-stroke-color': '#5b1a8b', 'circle-stroke-width': 2, 'circle-pitch-alignment': 'viewport' } })
+      }
+      let lit = 0
+      const toLngLat = (x: number, y: number) => new MercatorCoordinate(corner.x + x * metre, corner.y + y * metre).toLngLat()
+
       draw = (_, matrix, lifted) => {
         gl.enable(gl.DEPTH_TEST)
         gl.depthFunc(gl.LEQUAL)
@@ -304,6 +332,31 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
           gl.drawArraysInstanced(gl.TRIANGLES, 0, count, out.length / 6)
         }
 
+        const lights: [number, number][] = []
+        for (const train of trains) {
+          const { name, speed, rails, spots, count, shape, underground } = train
+          if (!stopped.has(name)) train.ran += step
+          if (!seen && rails.spots.some(([x, y, ground]) => scaleAt([x, y, ground], 60) > VISIBLE)) seen = true
+          const out: number[] = []
+          carsOn(rails, shuttle(rails.along.at(-1)!, speed, FUNICULAR_WAIT, train.ran), out)
+          if (underground) {
+            for (let i = 0; i < out.length; i += 6) {
+              const { lng, lat } = toLngLat(out[i]!, out[i + 1]!)
+              lights.push([lng, lat])
+            }
+            continue
+          }
+          gl.bindVertexArray(shape)
+          gl.bindBuffer(gl.ARRAY_BUFFER, spots)
+          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(out), gl.DYNAMIC_DRAW)
+          gl.drawArraysInstanced(gl.TRIANGLES, 0, count, 2)
+        }
+
+        if (lights.length > 0 && now - lit > LIGHTS_EVERY) {
+          lit = now
+          map.getSource<GeoJSONSource>(LIGHTS)?.setData({ type: 'FeatureCollection', features: lights.map((coordinates) => ({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates } })) })
+        }
+
         driven += step
         use(driving)
         const out: number[][] = vehicles.map(() => [])
@@ -330,6 +383,8 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
     },
     onRemove(removed) {
       clearTimeout(next)
+      for (const id of [LIGHTS, `${LIGHTS}-glow`]) if (removed.getLayer(id)) removed.removeLayer(id)
+      if (removed.getSource(LIGHTS)) removed.removeSource(LIGHTS)
       for (const kind of ['touchstart', 'mousedown', 'wheel'] as const) removed.getContainer().removeEventListener(kind, wake, { capture: true })
     },
     render(gl, { defaultProjectionData }) {

@@ -234,6 +234,25 @@ function belt(shape: Shape, a: Spot, b: Spot): void {
   for (const side of [-1, 1]) shape.square(beside(a, side, -1), beside(b, side, -1), beside(b, side, 1.6), beside(a, side, 1.6), SEAT)
 }
 
+const ROOF: Colour = [0.93, 0.94, 0.96]
+
+/**
+ * A funicular car on the ground, facing uphill towards +x. It is built in steps, as real ones
+ * are, so that each part stays level on the slope.
+ */
+export function funicularCar(): ArrayBuffer {
+  const shape = new Shape()
+  for (const step of [-1, 0, 1]) {
+    const [front, back] = [step * 3.2 + 1.6, step * 3.2 - 1.6]
+    const floor = 0.5 + step * 0.9
+    shape.box([back, -0.9], [front, 0.9], 0, 0, floor, DARK)
+    shape.box([back, -1.15], [front, 1.15], 0, floor, floor + 1, SEAT)
+    shape.box([back + 0.05, -1.12], [front - 0.05, 1.12], 0, floor + 1, floor + 1.9, GLASS)
+    shape.box([back, -1.15], [front, 1.15], 0, floor + 1.9, floor + 2.15, ROOF)
+  }
+  return shape.finish()
+}
+
 /** What hangs from a lift's cable, which is above its middle. It travels towards +x. */
 export function hanging({ type, bubble }: LiftStyle): ArrayBuffer {
   const shape = new Shape()

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { CABLE, hang, hangOn, SIDE, type Spot } from '../../core/cable'
+import { CABLE, carsOn, hang, hangOn, PASSING, shuttle, SIDE, track, type Spot } from '../../core/cable'
 
 // Going east for 200 m, up 60 m, over a pylon half-way.
 const PYLONS: Spot[] = [[0, 0, 1500, 0], [100, 0, 1530, 0], [200, 0, 1560, 0]]
@@ -41,4 +41,32 @@ it('spaces the chairs evenly all the way round, and carries them along with no g
     if (near(chair[1]!, SIDE)) expect(chair[4]).toBeCloseTo(1)
     if (near(chair[1]!, -SIDE)) expect(chair[4]).toBeCloseTo(-1)
   }
+})
+
+it('runs a funicular\'s two cars against each other: up and down, passing halfway, waiting at the ends', () => {
+  // 300 m at 10 m a second, waiting 20 seconds at each end.
+  expect(shuttle(300, 10, 20, 0)).toEqual([0, 300])
+  expect(shuttle(300, 10, 20, 19)).toEqual([0, 300])
+  expect(shuttle(300, 10, 20, 35)).toEqual([150, 150])
+  expect(shuttle(300, 10, 20, 50)).toEqual([300, 0])
+  expect(shuttle(300, 10, 20, 69)).toEqual([300, 0])
+  expect(shuttle(300, 10, 20, 85)).toEqual([150, 150])
+  // Round again after both trips and both waits.
+  expect(shuttle(300, 10, 20, 100 + 35)).toEqual([150, 150])
+})
+
+it('puts a funicular\'s cars either side of its track, facing uphill', () => {
+  const rails = track(PYLONS)
+  expect(rails.spots.every((spot) => spot[3] === 0)).toBe(true)
+  const out: number[] = []
+  carsOn(rails, [50, 150], out)
+  expect(out).toHaveLength(12)
+  const [x0, y0, z0, , dx0, dy0] = out
+  expect(near(x0!, 50 * Math.cos(Math.atan2(30, 100)))).toBe(true)
+  expect(y0).toBeCloseTo(PASSING)
+  expect(z0).toBeCloseTo(1500 + 50 * Math.sin(Math.atan2(30, 100)))
+  expect([dx0, dy0]).toEqual([1, 0])
+  // The other car, on the other side, still facing uphill.
+  expect(out[7]).toBeCloseTo(-PASSING)
+  expect([out[10], out[11]]).toEqual([1, 0])
 })

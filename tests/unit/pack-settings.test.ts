@@ -78,4 +78,15 @@ describe('resort settings for imperfect map data', () => {
     ]
     expect(build({ baseMaps }).pack.baseMaps[0]!.names).toBe('drawn')
   })
+
+  it('tells a funicular in a tunnel from one in the open', () => {
+    const withTrain = (tags: Record<string, string>) => {
+      const changed = elements.map((e) => (e.id === 11 ? way(11, [1, 2], { railway: 'funicular', name: 'Alpha', ...tags }) : e))
+      return buildPack(config({}), { ...source, elements: changed }, config({}).bbox, null).pack.liftStyles['Alpha']!
+    }
+    expect(withTrain({ tunnel: 'yes' })).toMatchObject({ type: 'train', underground: true })
+    expect(withTrain({ layer: '-2' })).toMatchObject({ type: 'train', underground: true })
+    expect(withTrain({}).underground).toBeUndefined()
+    expect(build({}).pack.liftStyles['Beta']!.underground).toBeUndefined()
+  })
 })

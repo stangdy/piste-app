@@ -279,3 +279,10 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 
 - Tapping Where to? now puts the cursor in the search box at once, so the keyboard comes up with the card. The shortcuts stay until they type.
 - Fixed the reduced-motion style rule, which a past change had broken.
+
+## Funiculars move
+
+- A funicular's two cars run against each other: one goes up as the other comes down, they pass halfway and wait 25 s at each end (`core/cable.ts`: `track`, `shuttle`, `carsOn`).
+- In a tunnel (OSM `tunnel=yes` or a layer below ground, kept as `underground` in the pack's lift styles), each car shows as a glowing light on the map that stays the same size at any zoom. In the open, each is a stepped 3D car.
+- Tignes' Perce-Neige is underground. No resort so far has an open-air funicular, so the 3D car is only checked by a quick test of the shape.
+- Perce-Neige's time in the pack (about 22 min) looks too slow for a funicular; worth checking against the resort.
