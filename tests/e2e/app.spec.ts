@@ -1485,6 +1485,15 @@ test.describe('friends', () => {
     await page.getByRole('button', { name: 'Menu and SOS' }).filter({ visible: true }).click()
     await page.getByRole('button', { name: 'Friends' }).click()
     await expect(page.locator('#friends')).toBeVisible()
+    // The code box and its Join button stand level, the same height.
+    const [box, join] = await Promise.all([page.locator('#friends-code').boundingBox(), page.locator('#friends-join').boundingBox()])
+    expect(Math.abs(box!.height - join!.height)).toBeLessThan(1)
+    expect(Math.abs(box!.y - join!.y)).toBeLessThan(1)
+    // Nothing in it is wider than the panel, so it never scrolls sideways.
+    expect(await page.locator('#friends').evaluate((panel) => panel.scrollWidth - panel.clientWidth)).toBeLessThanOrEqual(0)
+    await page.locator('#friends .join').scrollIntoViewIfNeeded()
+    await page.waitForTimeout(800)
+    await page.screenshot({ path: testInfo.outputPath('friends-join.png') })
     await page.getByRole('button', { name: 'Start a group' }).click()
     await expect(page.locator('#friends-note')).toContainText('Add your name')
     await page.getByLabel('Your name').fill('Sam')
