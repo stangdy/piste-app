@@ -1,12 +1,12 @@
 import { KeepAwake } from '@capacitor-community/keep-awake'
-import { Capacitor, registerPlugin } from '@capacitor/core'
+import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core'
 import { Directory, Filesystem } from '@capacitor/filesystem'
 import type { BackgroundGeolocationPlugin, Location } from '@capacitor-community/background-geolocation'
 import { Geolocation, type Position } from '@capacitor/geolocation'
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics'
 import { tileFileName } from '../../core/tiles'
 import type { Fix } from '../../core/types'
-import type { Failure, Glance, Platform } from './types'
+import type { Failure, Glance, Platform, SearchSheet, SheetListener, SheetRow } from './types'
 import { SEEN_STORE, createWebPlatform } from './web'
 
 /** Maps seen while browsing are kept up to this many, oldest dropped first, like the service worker on the web. */
@@ -75,6 +75,23 @@ function outOfSight(options: { requestPermissions: boolean; distanceFilter?: num
     })
   }
 }
+
+/** The phone's own sliding sheet for "Where to?": the app's own small plugin, in ios/App/App/SearchSheetPlugin.swift. */
+interface SearchSheetPlugin {
+  open(content: SearchSheet): Promise<void>
+  trouble(options: { text: string | null; anyway: SheetRow | null }): Promise<void>
+  close(): Promise<void>
+  addListener(event: 'pick' | 'remove', listener: (data: { id: string }) => void): Promise<PluginListenerHandle>
+  addListener(event: 'paste', listener: (data: { text: string }) => void): Promise<PluginListenerHandle>
+  addListener(event: 'closed', listener: () => void): Promise<PluginListenerHandle>
+}
+const Sheet = registerPlugin<SearchSheetPlugin>('SearchSheet')
+/** Whoever opened the sheet last hears what happens in it. */
+let sheetListener: SheetListener | null = null
+void Sheet.addListener('pick', ({ id }) => sheetListener?.pick(id))
+void Sheet.addListener('remove', ({ id }) => sheetListener?.remove(id))
+void Sheet.addListener('paste', ({ text }) => sheetListener?.paste(text))
+void Sheet.addListener('closed', () => sheetListener?.closed())
 
 /** The lock screen and Dynamic Island: the app's own small plugin, in ios/App/App/LiveActivityPlugin.swift. */
 const LiveActivity = registerPlugin<{ show(state: Glance): Promise<void>; end(): Promise<void> }>('LiveActivity')
@@ -159,6 +176,18 @@ export function createNativePlatform(win: Window = window): Platform {
       watchAlways: (metres, onFix, onError) => outOfSight({ requestPermissions: true, distanceFilter: metres }, onFix, onError),
       // Started on screen, iPhones carry on with only "while using" permission, showing a blue sign.
       watchOnTheWay: (onFix, onError) => outOfSight({ requestPermissions: false }, onFix, onError),
+    },
+    searchSheet: {
+      open(content, listener) {
+        sheetListener = listener
+        void Sheet.open(content).catch(() => {})
+      },
+      trouble(text, anyway) {
+        void Sheet.trouble({ text, anyway }).catch(() => {})
+      },
+      close() {
+        void Sheet.close().catch(() => {})
+      },
     },
     glance: {
       show(state) {

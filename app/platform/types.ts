@@ -9,6 +9,47 @@ export interface PickedFile {
   data: Blob
 }
 
+/** One line in the search sheet: a place, a shortcut, a pin or a friend. Words already in their language. */
+export interface SheetRow {
+  id: string
+  title: string
+  detail?: string
+  /** The round badge's colour, and what is on it: an SF Symbol's name, or a letter. */
+  colour: string
+  symbol?: string
+  letter?: string
+  /** Can be swiped away, as saved pins can. */
+  removable?: boolean
+}
+
+export interface SheetSection {
+  title: string
+  rows: SheetRow[]
+}
+
+/** Everything the search sheet shows. Rows are found by `searchable` titles as they type. */
+export interface SearchSheet {
+  placeholder: string
+  cancel: string
+  remove: string
+  nothing: string
+  caution: string
+  nearbyTitle: string
+  nearby: SheetRow[]
+  sections: SheetSection[]
+  searchable: SheetRow[]
+  /** At most this many found. */
+  most: number
+}
+
+export interface SheetListener {
+  pick(id: string): void
+  remove(id: string): void
+  /** A pin link they pasted. */
+  paste(text: string): void
+  closed(): void
+}
+
 /** The next turn, at a glance, while navigating. All in words already, in their language. */
 export interface Glance {
   destination: string
@@ -48,6 +89,13 @@ export interface Platform {
      * as long as it started on screen, without asking for more permission. The phone shows it is in use.
      */
     watchOnTheWay?(onFix: (fix: Fix) => void, onError: (reason: Failure) => void): Stop
+  }
+  /** Only in the iPhone app: the phone's own sliding sheet for "Where to?". */
+  searchSheet?: {
+    open(content: SearchSheet, listener: SheetListener): void
+    /** Something in the way of where they chose, and perhaps a way round it, shown at the top. */
+    trouble(text: string | null, anyway: SheetRow | null): void
+    close(): void
   }
   /** Only where the phone can show it, as on iPhones: the next turn on the lock screen and in the Dynamic Island. */
   glance?: {

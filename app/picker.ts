@@ -9,12 +9,45 @@ import type { Platform } from './platform/types.ts'
 import { light, savedHardest } from './difficulty.ts'
 import { COLOURS } from './views/layers.ts'
 import type { RouteGuide } from './route.ts'
-import { colourName, runName, sign } from './words.ts'
+import { colourName, metres, runName, sign } from './words.ts'
+import { findByName, remember } from '../core/search.ts'
+import { distance, nearestOnPath } from '../core/geo.ts'
+import type { Fix } from '../core/types.ts'
+import type { SearchSheet, SheetRow } from './platform/types.ts'
+import { load } from './saved.ts'
+import { LIFT_COLOUR, UNGRADED } from './views/layers.ts'
 
 /** Enough to choose from without scrolling far. */
 const MOST_FOUND = 20
-/** For comparing names however people type them: "col de l'aiguille" finds "Col de l’Aiguille". */
-const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/’/g, "'").toLowerCase()
+/** Where they went lately. */
+const RECENT = 5
+const isKeys = (value: unknown): value is string[] => Array.isArray(value) && value.every((each) => typeof each === 'string')
+/** A badge for each kind of place, as on Apple Maps: its colour and an SF Symbol. */
+const BADGES: Record<Exclude<Destination['kind'], 'lift' | 'run'>, [colour: string, symbol: string]> = {
+  restaurant: ['#ff9f0a', 'fork.knife'],
+  toilets: ['#30b0c7', 'toilet.fill'],
+  parking: ['#0a84ff', 'parkingsign'],
+  settlement: ['#8e8e93', 'house.fill'],
+  col: ['#a2845e', 'mountain.2.fill'],
+  peak: ['#a2845e', 'mountain.2.fill'],
+  pin: ['#d6246e', 'mappin'],
+}
+const KIND_WORDS: Record<Exclude<Destination['kind'], 'run'>, string> = {
+  lift: en('Lift'),
+  restaurant: en('Restaurant'),
+  toilets: en('Toilets'),
+  parking: en('Car park'),
+  settlement: en('Village'),
+  col: en('Pass'),
+  peak: en('Peak'),
+  pin: en('Pin'),
+}
+/** Someone else in their group, for the sheet. */
+export interface Member {
+  id: string
+  name: string
+  detail: string
+}
 
 const GROUPS: [title: string, kinds: Destination['kind'][]][] = [
   [en('Lifts'), ['lift']],
@@ -29,7 +62,10 @@ const NEAREST: [id: string, kind: Place['kind']][] = [['nearest-toilets', 'toile
 
 /** "Where to?": everywhere the app can guide people to. */
 /** `onHardest` hears the hardest run they'll ski, at the start and whenever it changes. */
-export async function setUpPicker(platform: Platform, pack: ResortPack, route: RouteGuide, pins: Pins, onHardest: (level: Difficulty) => void = () => {}) {
+export async function setUpPicker(platform: Platform, pack: ResortPack, route: RouteGuide, pins: Pins, real: () => Fix | null, onHardest: (level: Difficulty) => void = () => {}) {
+  const sheet = platform.searchSheet
+  const recent = await load<string[]>(platform, `recent-${pack.id}`, [], isKeys)
+  let group: { members: () => Member[]; goTo: (id: string) => void } | null = null
   const picker = byId('picker') as HTMLDialogElement
   const problem = byId('picker-problem')
   const pasted = byId('pasted') as HTMLInputElement
@@ -52,14 +88,17 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
         anyway.textContent = t('Show with a {run}', { run: runName(harder) })
         goAnyway = () => choose(to, harder)
       }
+      sheet?.trouble(trouble.text, harder ? { id: 'anyway', title: anyway.textContent, colour: COLOURS[harder], symbol: 'arrow.triangle.turn.up.right.diamond.fill' } : null)
       return byId('picker-trouble').scrollIntoView({ block: 'center' })
     }
+    if (to.kind !== 'pin') void recent.set(remember(recent.get(), keyOf(to), RECENT))
     pins.clear()
     picker.close()
+    sheet?.close()
   }
 
   const drawPins = () => {
-    byId('picker-home').textContent = t(pins.home() ? 'Take me home' : 'Set your home')
+    byId('picker-home').setAttribute('aria-label', t(pins.home() ? 'Take me home' : 'Set your home'))
     byId('saved-pins').hidden = pins.saved().length === 0
     byId('saved-list').replaceChildren(
       ...pins.saved().map((pin) => {
@@ -99,11 +138,10 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
   search.addEventListener('focus', () => search.closest('dialog')!.classList.add('typing'))
   search.closest('dialog')!.addEventListener('close', (event) => (event.currentTarget as HTMLElement).classList.remove('searching', 'typing'))
   const find = () => {
-    const wanted = plain(search.value.trim())
+    const wanted = search.value.trim()
     picker.classList.toggle('searching', wanted !== '')
-    // Names that start with it come first.
-    const found = wanted ? all.filter((to) => plain(to.name).includes(wanted)).sort((a, b) => Number(plain(b.name).startsWith(wanted)) - Number(plain(a.name).startsWith(wanted))) : []
-    byId('found').replaceChildren(...found.slice(0, MOST_FOUND).map(choice), ...(wanted && found.length === 0 ? [t('Nothing here has that name.')] : []))
+    const found = findByName(all, wanted, MOST_FOUND)
+    byId('found').replaceChildren(...found.map(choice), ...(wanted && found.length === 0 ? [t('Nothing here has that name.')] : []))
   }
   search.addEventListener('input', find)
   byId('picker-list').replaceChildren(
@@ -123,12 +161,103 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
   )
 
   anyway.addEventListener('click', () => goAnyway())
+  byId('search-cancel').addEventListener('click', () => picker.close())
   // A different limit may make it possible after all.
   for (const limit of picker.querySelectorAll('input[name="hardest"]')) limit.addEventListener('change', () => explain(null))
+  const keyOf = (to: Destination) => `${to.kind}:${to.name}`
+  /** How far, in a straight line: to the foot of a lift, or the nearest part of anything else. */
+  const away = (to: Destination) => {
+    const fix = real()
+    if (!fix || to.goals.length === 0) return ''
+    const metresAway = Math.min(
+      ...to.goals.map(({ edge }) => {
+        const path = pack.graph.edges[edge]!.path
+        return to.kind === 'lift' ? distance(fix, path[0]!) : (nearestOnPath(fix, path)?.distance ?? Infinity)
+      }),
+    )
+    return Number.isFinite(metresAway) ? metres(metresAway) : ''
+  }
+  const rowOf = (to: Destination): SheetRow => {
+    const words = to.kind === 'run' ? (to.difficulty ? runName(to.difficulty) : t('Run')) : t(KIND_WORDS[to.kind])
+    const kind = words.charAt(0).toUpperCase() + words.slice(1)
+    const far = away(to)
+    const detail = far ? `${kind} · ${far}` : kind
+    const id = `to:${all.indexOf(to)}`
+    if (to.kind === 'lift') return { id, title: to.name, detail, colour: LIFT_COLOUR, symbol: 'cablecar.fill' }
+    if (to.kind === 'run') return { id, title: to.name, detail, colour: to.difficulty ? COLOURS[to.difficulty] : UNGRADED, symbol: 'figure.skiing.downhill' }
+    const [colour, symbol] = BADGES[to.kind]
+    return { id, title: to.name, detail, colour, symbol }
+  }
+  const recents = () => recent.get().flatMap((key) => all.filter((to) => keyOf(to) === key).slice(0, 1))
+
+  /** Everything the phone's own sheet shows, with one group of places first if that is what they asked for. */
+  const content = (kind?: Destination['kind']): SearchSheet => {
+    const nearby: SheetRow[] = [
+      { id: 'home', title: t('Home'), detail: t(pins.home() ? 'Take me home' : 'Set your home'), colour: '#0a84ff', symbol: 'house.fill' },
+      ...NEAREST.filter(([, kind]) => all.some((to) => to.kind === kind)).map(([id, kind]): SheetRow => ({ id, title: t(kind === 'toilets' ? 'Toilets' : 'Food'), colour: BADGES[kind][0], symbol: BADGES[kind][1] })),
+      { id: 'drop', title: t('Drop a pin'), colour: BADGES.pin[0], symbol: 'mappin.and.ellipse' },
+    ]
+    const browse = GROUPS.flatMap(([title, kinds]) => {
+      const rows = all.filter((to) => kinds.includes(to.kind)).map(rowOf)
+      return rows.length === 0 ? [] : [{ title: t(title), rows, first: kind !== undefined && kinds.includes(kind) }]
+    })
+    const members = group?.members() ?? []
+    return {
+      placeholder: t('Run, lift, restaurant…'),
+      cancel: t('Cancel'),
+      remove: t('Remove'),
+      nothing: t('Nothing here has that name.'),
+      caution: t('This app can’t tell which lifts, runs, restaurants and toilets are open. Check the resort’s boards.'),
+      nearbyTitle: t('Find nearby'),
+      nearby,
+      sections: [
+        ...browse.filter(({ first }) => first),
+        ...(recents().length > 0 ? [{ title: t('Recents'), rows: recents().map(rowOf) }] : []),
+        ...(pins.saved().length > 0
+          ? [{ title: t('Your pins'), rows: pins.saved().map((pin): SheetRow => ({ id: `pin:${pin.name}`, title: pin.name, colour: BADGES.pin[0], symbol: 'mappin', removable: true })) }]
+          : []),
+        ...(members.length > 0 ? [{ title: t('Your group'), rows: members.map((member): SheetRow => ({ id: `friend:${member.id}`, title: member.name, detail: member.detail, colour: '#7d3cdc', letter: [...member.name][0]!.toUpperCase() })) }] : []),
+        ...browse.filter(({ first }) => !first),
+        { title: t('More'), rows: [{ id: 'paste', title: t('Open a pin link'), detail: t('Pastes the link you copied'), colour: '#8e8e93', symbol: 'link' }] },
+      ].map(({ title, rows }) => ({ title, rows })),
+      searchable: all.map(rowOf),
+      most: MOST_FOUND,
+    }
+  }
+  /** What a row in the phone's own sheet does. */
+  const act = (id: string) => {
+    const [what, ...rest] = id.split(':')
+    const value = rest.join(':')
+    if (what === 'anyway') return goAnyway()
+    if (what === 'nearest-toilets' || what === 'nearest-restaurant') return goNearest(what === 'nearest-toilets' ? 'toilets' : 'restaurant')
+    if (what === 'to') return choose(all[Number(value)]!)
+    sheet?.close()
+    if (what === 'home') return pins.home() ? pins.goHome() : pins.aim(true)
+    if (what === 'drop') return pins.aim()
+    if (what === 'pin') {
+      const pin = pins.saved().find(({ name }) => name === value)
+      if (pin) pins.show(pin)
+    }
+    if (what === 'friend') group?.goTo(value)
+  }
+
   /** Opens the list, at one group of places if that is what they asked for. */
   const open = (kind?: Destination['kind']) => {
     explain(null)
+    if (sheet) {
+      return sheet.open(content(kind), {
+        pick: act,
+        remove: (id) => pins.remove(id.slice('pin:'.length)),
+        paste(text) {
+          const trouble = pins.open(text)
+          if (trouble) sheet.trouble(trouble, null)
+          else sheet.close()
+        },
+        closed: () => explain(null),
+      })
+    }
     drawPins()
+    drawRecents()
     search.value = ''
     find()
     picker.showModal()
@@ -139,10 +268,50 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
     group.open = true
     group.scrollIntoView({ block: 'center' })
   }
+
+  /** In the web page's own panel: where they went lately, and their group. */
+  const webRow = (row: SheetRow, sign: HTMLElement, onClick: () => void) => {
+    const button = makeButton('row')
+    const words = document.createElement('span')
+    const title = document.createElement('b')
+    title.textContent = row.title
+    words.append(title)
+    if (row.detail) {
+      const detail = document.createElement('small')
+      detail.textContent = row.detail
+      words.append(detail)
+    }
+    button.append(sign, words)
+    button.addEventListener('click', onClick)
+    return button
+  }
+  const badge = (row: SheetRow) => {
+    const element = document.createElement('i')
+    element.className = 'badge'
+    element.style.setProperty('--badge', row.colour)
+    element.textContent = row.letter ?? ''
+    return element
+  }
+  const drawRecents = () => {
+    const found = recents()
+    byId('recents').hidden = found.length === 0
+    byId('recent-list').replaceChildren(...found.map((to) => webRow(rowOf(to), to.kind === 'lift' || to.kind === 'run' ? sign({ ...to, kind: to.kind }) : badge(rowOf(to)), () => choose(to))))
+    const members = group?.members() ?? []
+    byId('picker-group').hidden = members.length === 0
+    byId('group-list').replaceChildren(
+      ...members.map((member) => {
+        const row: SheetRow = { id: member.id, title: member.name, detail: member.detail, colour: '#7d3cdc', letter: [...member.name][0]!.toUpperCase() }
+        return webRow(row, badge(row), () => {
+          picker.close()
+          group?.goTo(member.id)
+        })
+      }),
+    )
+  }
   byId('go').addEventListener('click', () => {
     open()
     // Straight away, while the tap still counts, or phones won't bring up the keyboard.
-    search.focus({ preventScroll: true })
+    if (!sheet) search.focus({ preventScroll: true })
   })
   byId('runs').addEventListener('click', () => open('run'))
   byId('lifts').addEventListener('click', () => open('lift'))
@@ -182,10 +351,11 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
     if (pins.home()) pins.goHome()
     else pins.aim(true)
   })
-  const goNearest = (kind: Place['kind']) => {
+  function goNearest(kind: Place['kind']) {
     const found = route.nearest(kind)
     if (typeof found !== 'string') return choose(found)
     explain(found)
+    sheet?.trouble(found, null)
     byId('picker-trouble').scrollIntoView({ block: 'center' })
   }
   for (const [id, kind] of NEAREST) {
@@ -204,4 +374,10 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
     pasted.value = ''
     picker.close()
   })
+  return {
+    /** The group, once it is set up, to list its members. */
+    useGroup(members: () => Member[], goTo: (id: string) => void) {
+      group = { members, goTo }
+    },
+  }
 }

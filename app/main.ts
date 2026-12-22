@@ -85,7 +85,7 @@ const say = (text: string) => notice(text, true)
 const route = setUpRoute({ platform, pack, views, here, heading, follow: () => position.follow(), pretend: (fix) => position.pretend(fix), glide: (fix, seconds) => position.glide(fix, seconds), onTheWay: (on) => position.onTheWay(on), say })
 const pins = await setUpPins({ platform, pack, views, here, route, release: () => position.onUserMove(), say })
 // Runs harder than they ski, and lifts that lead only to them, are greyed back.
-await setUpPicker(platform, pack, route, pins, (level) => views.showReach(level, liftsBeyond(pack.graph, level)))
+const picker = await setUpPicker(platform, pack, route, pins, () => position.real(), (level) => views.showReach(level, liftsBeyond(pack.graph, level)))
 const sun = setUpSun(pack, heights, views, () => !detail.rich())
 setUpWebcams(platform, pack)
 const liftsOpen = setUpLiftsOpen(platform, pack, () => lines.redraw())
@@ -118,6 +118,7 @@ const ready = (map: HTMLElement) =>
   })
 liftVeil(Promise.all([ready(byId('piste-map')), ready(byId('real-map'))]).then(() => {}), firstFix)
 const friends = await setUpFriends({ platform, pack, views, real: position.real, show: pins.show, say })
+picker.useGroup(() => friends.members(), (id) => friends.goTo(id))
 
 void setUpDownload(platform, resortTiles(pack, surroundings(pack), heights), pack.id, catalog.map(({ id }) => id).filter((id) => id !== pack.id))
 

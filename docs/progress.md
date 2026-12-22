@@ -345,3 +345,13 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - A double tap only zooms. A single tap waits 350 ms (iPhone's own double-tap window) and is forgotten if a finger comes down again or the map starts zooming; the second tap's click is ignored. The e2e test now taps with a finger, which the old code failed every time.
 - When their position is inside another resort's area (`otherResortAt` in `core/resort.ts`), a bar offers "You're in Tignes. Switch". Closing it keeps it away until the app next starts. The catalogue now carries each resort's `bbox`.
 - Flaky under full load, passing alone: iPhone "give the map back as it was when closed" (tapping the dot) and small-Android "however late the mountain's shape arrives".
+
+## 3D puck for you and friends (22 Dec 2026, branch `puck`)
+
+- The blue dot and friends' purple dots are raised pucks, like Apple Maps. Your position is two markers: the beam lies on the map, the puck stands upright and looks deeper as the map tilts (`leanPuck` in `map-view.ts`). Andy chose the depth.
+ (22 Dec 2026, branch `search-sheet`)
+
+- In the iPhone app, "Where to?" opens the phone's own sliding sheet (`SearchSheetPlugin.swift`, SwiftUI in a page sheet), like Apple Maps: search with the keyboard up, Cancel, "Find nearby" (home, toilets, food, drop a pin), Recents, your pins (swipe to remove), your group, then lifts, runs and the rest, each with how far away. The page sends everything already translated (`content()` in `app/picker.ts`) and hears back the row's id.
+- On the web the same panel is now grey with white rounded groups and round "Find nearby" buttons. The difficulty choice moved below Recents.
+- Recents: the last 5 places chosen, per resort (`remember` in `core/search.ts`). Searching ignores accents and case, names that start with it first (`findByName`), in both versions.
+- Not yet tried on a real phone: pasting a pin link from the native sheet.

@@ -180,8 +180,35 @@
     </div>
 
     <dialog id="picker" aria-labelledby="picker-title">
-      <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><h1 id="picker-title">Where to?</h1></form>
-      <input id="search" type="search" autocomplete="off" aria-label="Search for a place" placeholder="Run, lift, restaurant…" />
+      <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><h1 id="picker-title" class="sr">Where to?</h1></form>
+      <div id="search-bar">
+        <input id="search" type="search" autocomplete="off" aria-label="Search for a place" placeholder="Run, lift, restaurant…" />
+        <button id="search-cancel" class="link" type="button">Cancel</button>
+      </div>
+      <div id="picker-trouble" hidden>
+        <p id="picker-problem" class="problem" role="alert"></p>
+        <button id="picker-anyway" type="button"></button>
+      </div>
+      <h2 id="nearby-title">Find nearby</h2>
+      <div id="quick" class="group">
+        <button id="picker-home" type="button"><i style="--badge: #0a84ff"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7M6.5 9.5V20h11V9.5" /></svg></i><span>Home</span></button>
+        <button id="nearest-restaurant" type="button" aria-label="Nearest restaurant"><i style="--badge: #ff9f0a"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3v18M5 3v5a3 3 0 0 0 6 0V3M17 21V3c-2 1-3 4-3 8h3" /></svg></i><span>Food</span></button>
+        <button id="nearest-toilets" type="button" aria-label="Nearest toilet"><i style="--badge: #30b0c7"><b>WC</b></i><span>Toilets</span></button>
+        <button id="picker-drop" type="button" aria-label="Drop a pin on the map"><i style="--badge: #d6246e"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-6.2-6-11a6 6 0 0 1 12 0c0 4.8-6 11-6 11Z" /><circle cx="12" cy="10" r="2.2" /></svg></i><span>Drop a pin</span></button>
+      </div>
+      <div id="found" class="group"></div>
+      <div id="recents" hidden>
+        <h2>Recents</h2>
+        <div id="recent-list" class="group"></div>
+      </div>
+      <div id="saved-pins" hidden>
+        <h2>Your pins</h2>
+        <div id="saved-list"></div>
+      </div>
+      <div id="picker-group" hidden>
+        <h2>Your group</h2>
+        <div id="group-list" class="group"></div>
+      </div>
       <fieldset id="limit">
         <legend>Hardest run you’ll ski</legend>
         <label><input type="radio" name="hardest" value="novice" />Green</label>
@@ -189,21 +216,6 @@
         <label><input type="radio" name="hardest" value="intermediate" checked />Red</label>
         <label><input type="radio" name="hardest" value="advanced" />Black</label>
       </fieldset>
-      <div id="picker-trouble" hidden>
-        <p id="picker-problem" class="problem" role="alert"></p>
-        <button id="picker-anyway" type="button"></button>
-      </div>
-      <div id="quick">
-        <button id="picker-home" type="button"></button>
-        <button id="nearest-toilets" type="button">Nearest toilet</button>
-        <button id="nearest-restaurant" type="button">Nearest restaurant</button>
-      </div>
-      <div id="saved-pins" hidden>
-        <h2>Your pins</h2>
-        <div id="saved-list"></div>
-      </div>
-      <button id="picker-drop" class="tinted" type="button">Drop a pin on the map</button>
-      <div id="found"></div>
       <div id="picker-list"></div>
       <details>
         <summary>Open a pin link</summary>
