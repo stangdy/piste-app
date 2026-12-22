@@ -170,9 +170,16 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     drawSteps(route.steps)
   }
 
+  /** Steps left when they were last told, by a feel, of a turn coming up. */
+  let feltAt = -1
   const drawNavigation = ({ to, route, along, length, arrived }: Trip) => {
     const left = remaining(route, along)
     const [now, next] = left.steps
+    // A turn coming up is felt once, in the pocket, as well as shown.
+    if (!arrived && next && now && now.metres < SOON && feltAt !== left.steps.length) {
+      feltAt = left.steps.length
+      platform.feel('turn')
+    }
     const start = along === 0 ? origin() : null
     let way: keyof typeof SIGNS = now?.kind === 'lift' ? 'lift' : 'straight'
     let [far, title, after]: [string, (string | Node)[], string] = ['', [], '']
@@ -228,6 +235,7 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     const easier = find(to, preferred)
     const route = 'text' in easier && limit !== preferred ? find(to, limit) : easier
     if ('text' in route) return route
+    feltAt = -1
     trip = { to, preferred, hardest: limit, stretched: route !== easier, route, follow: createFollower(route.path), length: pathLength(route.path), along: 0, told: false, arrived: false, onClose }
     views.showPath([])
     views.showRoute(route.pieces)
@@ -430,11 +438,15 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
       if (!next) return
       const progress = trip.follow(next)
       trip.along = progress.along
-      if (progress.state === 'arrived') trip.arrived = true
+      if (progress.state === 'arrived') {
+        trip.arrived = true
+        platform.feel('arrived')
+      }
       else if (progress.state === 'off') {
         // With no way found, keep the old route on screen: it may be a short detour.
         const { told } = trip
         const trouble = plan(trip.to, trip.preferred, trip.hardest, trip.onClose)
+        if (!told && (!trouble || trouble.harder)) platform.feel('warning')
         if (!told && !trouble) say(t('You left the route, so here’s a new one.'))
         else if (!told && trouble?.harder) say(t('You left the route. The only way from here has a {run}. To take it, tap End and choose again.', { run: runName(trouble.harder) }))
         if (!trouble || trouble.harder) trip.told = true

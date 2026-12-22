@@ -36,6 +36,10 @@ import { serveStoredMaps } from './views/stored-maps.ts'
 
 const platform = await createPlatform()
 if (platform.offlineMaps.load) serveStoredMaps(platform.offlineMaps.load)
+// Every button answers with a light tap in the hand, where the phone can.
+document.addEventListener('click', (event) => {
+  if ((event.target as Element | null)?.closest('button, [role="switch"], input[type="checkbox"]')) platform.feel('tap')
+})
 // Before anything is shown: the language they chose, or else their phone's.
 const chosenLanguage = await savedLanguage(platform)
 setLanguage(chosenLanguage.get())

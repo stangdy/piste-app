@@ -72,6 +72,8 @@ export interface Platform {
     /** Whether the app's own files came installed, as from an app store, so need no service worker. */
     installed(): boolean
   }
+  /** A feel in the hand: a light tap, a turn coming up, something wrong, or arrived. Silent where the device can't. */
+  feel(kind: 'tap' | 'turn' | 'warning' | 'arrived'): void
   keepAwake: {
     /** Keeps the screen on until the returned function is called, including after a trip to another app. */
     start(): Promise<Result<Stop>>

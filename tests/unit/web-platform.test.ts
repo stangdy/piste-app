@@ -243,3 +243,21 @@ describe('device', () => {
     expect(createWebPlatform(fakeWindow({ deviceMemory })).device.modest()).toBe(modest)
   })
 })
+
+describe('feel', () => {
+  it('buzzes for turns, trouble and arriving where it can, but not for taps', () => {
+    const vibrate = vi.fn(() => true)
+    const platform = createWebPlatform(fakeWindow({ vibrate }))
+    platform.feel('tap')
+    expect(vibrate).not.toHaveBeenCalled()
+    platform.feel('turn')
+    platform.feel('warning')
+    platform.feel('arrived')
+    expect(vibrate).toHaveBeenCalledTimes(3)
+    expect(vibrate.mock.calls[0]).toEqual([[80, 60, 80]])
+  })
+
+  it('stays silent where it can’t buzz', () => {
+    expect(() => createWebPlatform(fakeWindow({})).feel('turn')).not.toThrow()
+  })
+})

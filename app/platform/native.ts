@@ -2,12 +2,15 @@ import { KeepAwake } from '@capacitor-community/keep-awake'
 import { registerPlugin } from '@capacitor/core'
 import type { BackgroundGeolocationPlugin, Location } from '@capacitor-community/background-geolocation'
 import { Geolocation, type Position } from '@capacitor/geolocation'
+import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics'
 import type { Fix } from '../../core/types'
 import type { Platform } from './types'
 import { MAP_STORE, SEEN_STORE, createWebPlatform } from './web'
 
 /** Maps seen while browsing are kept up to this many, oldest dropped first, like the service worker on the web. */
 const SEEN_LIMIT = 3000
+/** Between the two knocks for a turn coming up. Milliseconds. */
+const TURN_GAP = 180
 /** How often to check that limit, in tiles kept. */
 const SEEN_CHECK_EVERY = 200
 
@@ -108,6 +111,17 @@ export function createNativePlatform(win: Window = window): Platform {
           })
         }
       },
+    },
+    feel(kind) {
+      const done = () => {}
+      if (kind === 'tap') void Haptics.impact({ style: ImpactStyle.Light }).catch(done)
+      else if (kind === 'warning') void Haptics.notification({ type: NotificationType.Warning }).catch(done)
+      else if (kind === 'arrived') void Haptics.notification({ type: NotificationType.Success }).catch(done)
+      else {
+        // Two firm knocks: easy to tell from anything else in a pocket.
+        void Haptics.impact({ style: ImpactStyle.Heavy }).catch(done)
+        setTimeout(() => void Haptics.impact({ style: ImpactStyle.Heavy }).catch(done), TURN_GAP)
+      }
     },
     keepAwake: {
       async start() {
