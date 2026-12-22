@@ -98,3 +98,37 @@ export function hangOn({ spots, along }: Cable, { apart }: Pick<LiftStyle, 'apar
     out.push(...([0, 1, 2, 3] as const).map((k) => a[k] + (b[k] - a[k]) * t), ...way(a, b))
   }
 }
+
+/** A funicular's two cars sit this far either side of the track's middle, to pass each other. Metres. */
+export const PASSING = 1.8
+
+/** A funicular's track: its spots at ground level, measured from the bottom. */
+export const track = (line: readonly Spot[]): Cable => measured(line.map(([x, y, ground]): Spot => [x, y, ground, 0]))
+
+/**
+ * How far up the track each of a funicular's two cars is, in metres from the bottom, once it has run
+ * this many seconds. One goes up as the other comes down, they pass halfway, and both wait at the ends.
+ */
+export function shuttle(length: number, speed: number, wait: number, seconds: number): [number, number] {
+  const trip = length / speed
+  const cycle = 2 * (trip + wait)
+  const t = ((seconds % cycle) + cycle) % cycle
+  const up = t < wait ? 0 : t < wait + trip ? (t - wait) * speed : t < 2 * wait + trip ? length : length - (t - 2 * wait - trip) * speed
+  return [up, length - up]
+}
+
+/**
+ * Adds a funicular's two cars, six numbers each: their spot, set to one side of the track, and the way
+ * up it, so that a car always faces uphill. The first car keeps left going up, the second right.
+ */
+export function carsOn({ spots, along }: Cable, places: readonly [number, number], out: number[]): void {
+  places.forEach((at, car) => {
+    let i = 1
+    while (i < along.length - 1 && along[i]! < at) i++
+    const [a, b] = [spots[i - 1]!, spots[i]!]
+    const t = Math.max(0, Math.min(1, (at - along[i - 1]!) / (along[i]! - along[i - 1]! || 1)))
+    const [dx, dy] = way(a, b)
+    const side = car === 0 ? PASSING : -PASSING
+    out.push(a[0] + (b[0] - a[0]) * t - dy * side, a[1] + (b[1] - a[1]) * t + dx * side, a[2] + (b[2] - a[2]) * t, 0, dx, dy)
+  })
+}

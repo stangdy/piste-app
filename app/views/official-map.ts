@@ -74,6 +74,7 @@ export function createOfficialMap(container: HTMLElement, pack: ResortPack, offi
         },
         path: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
         route: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+        'route-glow': { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, lineMetrics: true },
         accuracy: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       },
       layers: stepBack([

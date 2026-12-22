@@ -30,6 +30,8 @@ const AHEAD = 60
 /** The demo moves with every frame, but the instructions keep up at this pace, or after this far. Milliseconds and metres. */
 const DEMO_STEP = 250
 const DEMO_STRIDE = 30
+/** How long the map has to move to a route before a glow runs along it. Milliseconds. */
+const GLOW_AFTER = 700
 /** After a pause, the demo carries on instead of catching up. Seconds. */
 const LONGEST_FRAME = 0.1
 const LIMITS: Difficulty[] = ['novice', 'easy', 'intermediate', 'advanced']
@@ -229,7 +231,18 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     trip = { to, preferred, hardest: limit, stretched: route !== easier, route, follow: createFollower(route.path), length: pathLength(route.path), along: 0, told: false, arrived: false, onClose }
     views.showPath([])
     views.showRoute(route.pieces)
+    // A pin of their own is already there.
+    views.showDestination(to.kind === 'pin' ? null : (route.path.at(-1) ?? null))
     return null
+  }
+
+  /** Shows which way a route goes, once the map has moved to it. */
+  let glowing: ReturnType<typeof setTimeout> | undefined
+  const glow = () => {
+    clearTimeout(glowing)
+    glowing = setTimeout(() => {
+      if (trip && mode() === 'preview') views.glow(trip.route.path)
+    }, GLOW_AFTER)
   }
 
   /** Where the map was before a preview began, to go back to when it ends. */
@@ -247,6 +260,7 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     }
     trip = null
     views.showRoute()
+    views.showDestination(null)
     setMode('browse')
     draw()
     if (wasDemo) {
@@ -260,6 +274,29 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     // However far the preview went, and wherever the map was moved meanwhile.
     beforePreview?.(true)
     beforePreview = null
+  }
+
+  /** Ends a preview's play-through, back on the route as it was before it began, ready to start or play again. */
+  const replay = () => {
+    if (!trip || demo === null) return
+    cancelAnimationFrame(demo)
+    demo = null
+    document.body.classList.remove('demo')
+    letSleep?.()
+    letSleep = null
+    views.lower(false)
+    views.expect(null)
+    views.straighten()
+    Object.assign(trip, { follow: createFollower(trip.route.path), along: 0, told: false, arrived: false })
+    views.showRoute(trip.route.pieces)
+    setMode('preview')
+    // Back to their real position, which may plan the route afresh from there.
+    pretend(null)
+    if (!trip) return
+    draw()
+    beforePreview?.(true)
+    beforePreview = null
+    glow()
   }
 
   const recentre = () => {
@@ -336,7 +373,7 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
   byId('preview-start').addEventListener('click', () => start(false))
   byId('preview-play').addEventListener('click', () => start(true))
   byId('preview-close').addEventListener('click', () => close('back'))
-  byId('trip-end').addEventListener('click', () => close('ended'))
+  byId('trip-end').addEventListener('click', () => (demo === null ? close('ended') : replay()))
   byId('recentre').addEventListener('click', recentre)
   for (const id of ['preview-steps', 'banner']) byId(id).addEventListener('click', () => details.showModal())
 
@@ -369,6 +406,7 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
       setMode('preview')
       draw()
       fit()
+      glow()
       return null
     },
     fit,

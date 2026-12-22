@@ -63,6 +63,8 @@ export function resortSources(pack: ResortPack): Record<string, GeoJSONSourceSpe
     ),
     path: geojson([]),
     route: geojson([]),
+    // Measured along its length, for a glow to run from start to finish.
+    'route-glow': { ...geojson([]), lineMetrics: true },
     accuracy: geojson([]),
   }
 }
@@ -86,7 +88,19 @@ export const routeLayers = (far: number, near: number): LayerSpecification[] => 
     { id: 'route-edge', type: 'line', source: 'route', layout, paint: { 'line-color': '#0a1628', 'line-width': byZoom(far + 4, near + 7) } },
     { id: 'route-casing', type: 'line', source: 'route', layout, paint: { 'line-color': '#fff', 'line-width': byZoom(far + 2.5, near + 5) } },
     { id: 'route', type: 'line', source: 'route', layout, paint: { 'line-color': colour, 'line-width': byZoom(far, near) } },
+    { id: 'route-glow', type: 'line', source: 'route-glow', layout, paint: { 'line-width': byZoom(far + 3, near + 6), 'line-blur': 2, 'line-gradient': glowAt(-1) } },
   ]
+}
+
+/** How far behind its brightest point a glow fades out, and how sharply its front ends, as shares of the route. */
+const GLOW_TAIL = 0.3
+const GLOW_FRONT = 0.02
+/** A glow along a route, brightest at `head` (0 at the start, 1 at the finish), fading out behind. */
+export function glowAt(head: number): ExpressionSpecification {
+  const tail = head - GLOW_TAIL
+  const strength = (x: number) => (x < tail || x > head + GLOW_FRONT ? 0 : x <= head ? (x - tail) / GLOW_TAIL : 1 - (x - head) / GLOW_FRONT)
+  const stops = [...new Set([0, tail, head, head + GLOW_FRONT, 1].map((x) => Math.min(1, Math.max(0, x))))].sort((a, b) => a - b)
+  return ['interpolate', ['linear'], ['line-progress'], ...stops.flatMap((x) => [x, `rgba(255, 255, 255, ${(0.95 * strength(x)).toFixed(3)})`])] as ExpressionSpecification
 }
 
 /** Goes over every other name. */

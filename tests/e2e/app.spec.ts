@@ -136,10 +136,11 @@ test('switches between satellite and topo', async ({ page, app, tiles }) => {
   await mapReady(page)
   await choose(page, 'Satellite')
   await expect.poll(() => tiles.some((url) => url.includes('ORTHOPHOTOS'))).toBe(true)
-  expect(tiles.some((url) => url.includes('PLAN.IGN'))).toBe(false)
+  // The topo map's data comes too, for the place names drawn over the photo.
+  await expect.poll(() => tiles.some((url) => url.includes('PLAN.IGN'))).toBe(true)
 
   await choose(page, 'Topo')
-  await expect.poll(() => tiles.some((url) => url.includes('PLAN.IGN'))).toBe(true)
+  await expect(page.locator('#map-tiles').locator('[aria-pressed=true]')).toHaveText('Topo')
   await expect(page.locator('#real-map')).not.toHaveClass(/inset/)
   // The small map now leads back, and remembers which of the real maps it came from.
   await expect(page.locator('#inset-name')).toHaveText('Piste map')
@@ -266,6 +267,9 @@ test.describe('routes', () => {
   test.use({ permissions: ['geolocation'], geolocation: ON_LIFT })
   async function goTo(page: Page, group: string, name: string) {
     await page.getByRole('button', { name: 'Where to?' }).click()
+    // Ready to type, with the shortcuts still there.
+    await expect(page.locator('#search')).toBeFocused()
+    await expect(page.locator('summary', { hasText: group })).toBeVisible()
     await page.locator('summary', { hasText: group }).click()
     await page.locator('#picker').getByRole('button', { name, exact: true }).click()
   }
@@ -367,6 +371,7 @@ test.describe('routes', () => {
     await expect(page.locator('#message')).toContainText('km from')
     await goTo(page, 'Food', 'Les Brevettes')
     await expect(page.locator('#preview')).toContainText('From the Grand Plan lift')
+    await expect(page.getByRole('img', { name: 'Destination' }).first()).toBeVisible()
     await expect(page.getByRole('button', { name: 'Start' })).toBeHidden()
     await page.getByRole('button', { name: 'Steps' }).click()
     await expect(page.locator('#steps-list')).toContainText('Ride Grand Plan')
@@ -394,10 +399,21 @@ test.describe('routes', () => {
     await speed.fill('4.5')
     await expect(speed).toHaveAttribute('aria-valuetext', 'Very fast')
     await expect(page.locator('#banner')).toContainText('You’ve arrived at Les Brevettes', { timeout: 90_000 })
-    // The pretend position goes, and the real one is back.
+    // The pretend position goes, the real one is back, and so is the route, ready to play again.
     await page.getByRole('button', { name: 'Done' }).click()
     await expect(page.locator('#demo-badge')).toBeHidden()
     await expect(page.locator('#here')).toBeHidden()
+    await expect(page.locator('#preview')).toBeVisible()
+    await expect(page.locator('#preview-title')).toContainText('Les Brevettes')
+    await page.waitForTimeout(1500)
+    await page.screenshot({ path: testInfo.outputPath('after-preview.png') })
+    await page.getByRole('button', { name: 'Preview', exact: true }).click()
+    await expect(page.locator('#demo-badge')).toBeVisible()
+    await page.getByRole('button', { name: 'End' }).click()
+    await expect(page.locator('#preview')).toBeVisible()
+    await page.getByRole('button', { name: 'Close route' }).click()
+    await expect(page.locator('#preview')).toBeHidden()
+    await expect(page.getByRole('img', { name: 'Destination' })).toHaveCount(0)
     await expect(page.locator('#message')).toContainText('km from')
   })
 })

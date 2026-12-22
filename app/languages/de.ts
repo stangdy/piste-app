@@ -164,6 +164,7 @@ export default {
   "Ma Piste": "Ma Piste",
   "Piste map": "Pistenplan",
   "Preparing for offline use…": "Wird für die Offline-Nutzung vorbereitet…",
+  "Destination": "Ziel",
   "Preview": "Vorschau",
   "Preview: not your real position": "Vorschau: nicht deine echte Position",
   "Re-centre": "Zentrieren",

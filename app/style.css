@@ -234,9 +234,7 @@ body.folded:not(.gloves) #shortcuts { display: none; }
 /* Scrolls inside the panel, as Chrome draws a patch over the map when a rounded panel scrolls itself. */
 #line-body { max-height: calc(48dvh - 64px); overflow-y: auto; overscroll-behavior: contain; }
 @keyframes slide-up { from { translate: 0 100%; } }
-@media (prefers-reduced-motion: reduce) { #sheet > section, /* While searching, as tall as it can be, so the search box stays put above the keyboard as the list gets shorter. */
-dialog.searching { height: calc(100dvh - var(--keyboard, 0px) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px); }
-dialog[open] { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { #sheet > section, dialog[open] { animation: none !important; } }
 #line-kind { color: var(--soft-ink); font-size: 16px; }
 #line-kind .sign { width: 13px; height: 13px; margin-right: 6px; vertical-align: -1px; }
 #line-figures { display: flex; justify-content: space-between; gap: 8px; margin: 10px 0; }
@@ -274,6 +272,9 @@ dialog[open] { animation: none !important; } }
 .pin { width: 40px; height: 53px; filter: drop-shadow(0 2px 3px rgb(0 0 0 / 60%)); }
 .pin path { fill: #d6006c; stroke: #fff; stroke-width: 2; }
 .pin circle { fill: #fff; }
+/* Where a route ends: dark, so it stands apart from their own pin. */
+.pin.destination path { fill: #14213d; }
+.pin.destination { pointer-events: none; }
 .inset .pin { width: 20px; height: 27px; }
 #aim-pin { position: fixed; z-index: 2; top: 50%; left: 50%; translate: -50% -100%; pointer-events: none; }
 /* The run's colour as a sign at its edge would show it. Its name is always written beside it. */
@@ -368,7 +369,7 @@ dialog {
   box-shadow: var(--rim), var(--shadow);
 }
 /* While searching, as tall as it can be, so the search box stays put above the keyboard as the list gets shorter. */
-dialog.searching { height: calc(100dvh - var(--keyboard, 0px) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px); }
+dialog:is(.searching, .typing) { height: calc(100dvh - var(--keyboard, 0px) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px); }
 dialog[open] { animation: slide-up 0.32s cubic-bezier(0.2, 0.9, 0.3, 1); }
 dialog[open]::backdrop { animation: fade-in 0.32s ease-out; }
 dialog::backdrop { background: rgb(0 0 0 / 16%); }

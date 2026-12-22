@@ -260,3 +260,36 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - Menu buttons have space between them.
 - Mountain and pass names are spaced capitals in dark slate, and summits and passes are kept anywhere on the resort's map, not only inside the ski area. They are names only, not destinations. Tignes now names 43.
 - The e2e test "on a slow phone › stay in view in 3D" fails about half the time when repeated, on main too: it runs close to its time limit. Worth a look.
+
+## Ending a preview goes back to the route
+
+- Pressing End or Done in a preview now goes back to the route card (Start / Preview / Steps) with the route overview, instead of closing the route. The close button still closes it.
+- Removed a `node_modules` link that the roads-and-cars change committed by mistake, and made the ignore rule cover links too.
+
+## Place names on satellite
+
+- The satellite view now shows the topo map's place names (villages, hamlets, peaks, lakes, rivers, woods) in white over the photo. Set per resort with `"names": "topo"` on the satellite base map. Works offline, as the topo tiles are already saved with the maps.
+
+## Destination pin and route glow
+
+- A dark pin marks where a route ends, on every view, from the route card through navigation (left off when the destination is their own pin).
+- On the route card, a white glow runs once along the route from start to finish, to show the way it goes. It runs again when a preview ends.
+
+## Keyboard straight away in Where to?
+
+- Tapping Where to? now puts the cursor in the search box at once, so the keyboard comes up with the card. The shortcuts stay until they type.
+- Fixed the reduced-motion style rule, which a past change had broken.
+
+## Funiculars move
+
+- A funicular's two cars run against each other: one goes up as the other comes down, they pass halfway and wait 25 s at each end (`core/cable.ts`: `track`, `shuttle`, `carsOn`).
+- In a tunnel (OSM `tunnel=yes` or a layer below ground, kept as `underground` in the pack's lift styles), each car shows as a glowing light on the map that stays the same size at any zoom. In the open, each is a stepped 3D car.
+- Tignes' Perce-Neige is underground. No resort so far has an open-air funicular, so the 3D car is only checked by a quick test of the shape.
+- Perce-Neige's time in the pack (about 22 min) looks too slow for a funicular; worth checking against the resort.
+
+## Cards settle into the panel when pulled down
+
+- Pulled down, a card on the bottom panel (a run, a lift, a pin, a route) now shrinks towards the panel, its top staying in view, instead of sliding off the screen. The main panel does the same when folding.
+- Panels that open over it ("Where to?", the menu, the steps) slide down only as far as the panel along the bottom and fade into it.
+- Fixed: pulling a card down far enough never closed it, as the pull's own tap-blocking swallowed the close.
+- The satellite test now expects the topo data to load with satellite, for the place names.
