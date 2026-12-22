@@ -1,3 +1,4 @@
+import { rounded } from '../core/smooth.ts'
 import type { Box, ResortPack } from '../core/resort.ts'
 import { unpackScenery, type Scenery } from '../core/scenery.ts'
 
@@ -57,5 +58,8 @@ export async function loadResort(id: string): Promise<Resort> {
   const shelf = file.replace('pack.json', 'pictures/')
   const pictures = new Map(Object.entries(pictureFiles).filter(([path]) => path.startsWith(shelf)).map(([path, address]) => [path.slice(shelf.length).replace('.webp', ''), address]))
   const scenery = async () => unpackScenery(await (await fetch(sceneries[file.replace('pack.json', 'scenery.bin')]!)).arrayBuffer())
-  return { pack: await response.json(), terrainUrl: new URL(terrain, location.href).href, heights, scenery, pictures }
+  const pack = (await response.json()) as ResortPack
+  // Runs with their corners rounded off, as drawn and followed: smoother lines, the same download.
+  pack.graph.edges = pack.graph.edges.map((edge) => (edge.kind === 'run' ? { ...edge, path: rounded(edge.path) } : edge))
+  return { pack, terrainUrl: new URL(terrain, location.href).href, heights, scenery, pictures }
 }

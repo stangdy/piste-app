@@ -14,5 +14,6 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(AltimeterPlugin())
         bridge?.registerPluginInstance(LiveActivityPlugin())
         bridge?.registerPluginInstance(SearchSheetPlugin())
+        bridge?.registerPluginInstance(CardPanelPlugin())
     }
 }

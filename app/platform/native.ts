@@ -6,7 +6,8 @@ import { Geolocation, type Position } from '@capacitor/geolocation'
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics'
 import { tileFileName } from '../../core/tiles'
 import type { Fix } from '../../core/types'
-import type { Failure, Glance, Platform, SearchSheet, SheetListener, SheetRow } from './types'
+import type { Card } from '../../core/card.ts'
+import type { Banner, Controls, Failure, Glance, Platform, SearchSheet, SheetListener, SheetRow } from './types'
 import { createWebPlatform } from './web'
 
 /** Saved maps live in the app's own files: not backed up, and never cleared by the phone for space. */
@@ -89,6 +90,22 @@ void Sheet.addListener('remove', ({ id }) => sheetListener?.remove(id))
 void Sheet.addListener('paste', ({ text }) => sheetListener?.paste(text))
 void Sheet.addListener('closed', () => sheetListener?.closed())
 
+/** The phone's own sliding panel for the cards: the app's own small plugin, in ios/App/App/CardPanelPlugin.swift. */
+interface CardPanelPlugin {
+  show(card: Card): Promise<void>
+  hide(): Promise<void>
+  present(card: Card): Promise<void>
+  dismiss(): Promise<void>
+  controls(state: Controls): Promise<void>
+  banner(state: Banner): Promise<void>
+  addListener(event: 'input', listener: (data: { id: string; value: string }) => void): Promise<PluginListenerHandle>
+  addListener(event: 'dismissed', listener: () => void): Promise<PluginListenerHandle>
+  addListener(event: 'tap', listener: (data: { id: string }) => void): Promise<PluginListenerHandle>
+  addListener(event: 'change', listener: (data: { id: string; value: number }) => void): Promise<PluginListenerHandle>
+  addListener(event: 'top', listener: (data: { top: number }) => void): Promise<PluginListenerHandle>
+}
+const Panel = registerPlugin<CardPanelPlugin>('CardPanel')
+
 /** The lock screen and Dynamic Island: the app's own small plugin, in ios/App/App/LiveActivityPlugin.swift. */
 const LiveActivity = registerPlugin<{ show(state: Glance): Promise<void>; end(): Promise<void> }>('LiveActivity')
 
@@ -160,6 +177,33 @@ export function createNativePlatform(win: Window = window): Platform {
       watchAlways: (metres, onFix, onError) => outOfSight({ requestPermissions: true, distanceFilter: metres }, onFix, onError),
       // Started on screen, iPhones carry on with only "while using" permission, showing a blue sign.
       watchOnTheWay: (onFix, onError) => outOfSight({ requestPermissions: false }, onFix, onError),
+    },
+    cards: {
+      show(card) {
+        void Panel.show(card).catch(() => {})
+      },
+      hide() {
+        void Panel.hide().catch(() => {})
+      },
+      present(card) {
+        void Panel.present(card).catch(() => {})
+      },
+      dismiss() {
+        void Panel.dismiss().catch(() => {})
+      },
+      controls(state) {
+        void Panel.controls(state).catch(() => {})
+      },
+      banner(state) {
+        void Panel.banner(state).catch(() => {})
+      },
+      listen(listener) {
+        void Panel.addListener('tap', ({ id }) => listener({ type: 'tap', id }))
+        void Panel.addListener('change', ({ id, value }) => listener({ type: 'change', id, value }))
+        void Panel.addListener('top', ({ top }) => listener({ type: 'top', top }))
+        void Panel.addListener('input', ({ id, value }) => listener({ type: 'input', id, value }))
+        void Panel.addListener('dismissed', () => listener({ type: 'dismissed' }))
+      },
     },
     searchSheet: {
       open(content, listener) {

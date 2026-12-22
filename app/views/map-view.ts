@@ -17,6 +17,9 @@ import type { Difficulty } from '../../core/graph.ts'
 // Bundled with the app so that the map also works offline.
 setWorkerUrl(workerUrl)
 
+
+/** Room kept on the right when fitting something in view, for the buttons there. Pixels. */
+const SIDE = 84
 export interface Camera {
   centre: LatLon
   zoom: number
@@ -625,7 +628,8 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
       const points = paths.flatMap((path) => projection.line(path)).map(position)
       if (points.length === 0) return
       if (tilted) {
-        const room = { top: top + 24, bottom: bottom + 24, left: 40, right: 40 }
+        // Clear of the buttons down the right.
+        const room = { top: top + 24, bottom: bottom + 24, left: 40, right: SIDE }
         // Leaning back less if a mountain in front would hide the run.
         const fit = frameInView(spotsOf(points), tiltedView(), room, Math.min(maxZoom, 16), groundAt)
         if (!fit) return
@@ -636,7 +640,7 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
       }
       const [lons, lats] = [points.map(([lon]) => lon), points.map(([, lat]) => lat)]
       const camera = map.cameraForBounds([Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)], {
-        padding: { top: top + 24, bottom: bottom + 24, left: 40, right: 40 },
+        padding: { top: top + 24, bottom: bottom + 24, left: 40, right: SIDE },
         maxZoom: Math.min(maxZoom, 16),
         bearing: upright,
       })

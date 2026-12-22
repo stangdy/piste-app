@@ -35,7 +35,9 @@ public class SearchSheetPlugin: CAPPlugin, CAPBridgedPlugin, UIAdaptivePresentat
             self.model.typed = ""
             self.model.trouble = nil
             self.model.anyway = nil
-            guard self.shown == nil, let parent = self.bridge?.viewController else { return call.resolve() }
+            guard self.shown == nil, var parent = self.bridge?.viewController else { return call.resolve() }
+            // Over the panel of cards, where that is up.
+            while let above = parent.presentedViewController, !above.isBeingDismissed { parent = above }
             let host = UIHostingController(rootView: SearchSheetView(model: self.model))
             host.overrideUserInterfaceStyle = .light
             host.view.backgroundColor = .systemGroupedBackground

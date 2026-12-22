@@ -107,7 +107,7 @@ export function glowAt(head: number): ExpressionSpecification {
 export const ROUTE_NAMES = (far: number, near: number): LayerSpecification => ({
   id: 'route-names', type: 'symbol', source: 'route', minzoom: 13, filter: ['!', ['get', 'done']],
   layout: { 'text-pitch-alignment': 'viewport', 'symbol-placement': 'line', 'symbol-spacing': 300, 'text-field': ['coalesce', ['get', 'name'], ''], 'text-font': FONT, 'text-size': byZoom(far, near), 'text-offset': [0, -1.1] },
-  paint: { 'text-color': ['case', ['==', ['get', 'kind'], 'lift'], LIFT_COLOUR, RUN_COLOUR] as unknown as ExpressionSpecification, 'text-halo-color': '#fff', 'text-halo-width': 3 },
+  paint: { 'text-color': ['case', ['==', ['get', 'kind'], 'lift'], LIFT_COLOUR, RUN_COLOUR] as unknown as ExpressionSpecification, ...GLOW },
 })
 
 /**
@@ -162,12 +162,12 @@ export function fadeOf(layer: LayerSpecification, faded: boolean): [property: Op
   })
 }
 
-/** A glow under the run or lift they are on. White edges keep it clear of what is behind. */
+/** A soft glow under the run or lift they are on, as Apple Maps marks a chosen street: no hard edge. */
 export const pathLayers = (far: number, near: number): LayerSpecification[] => {
   const layout = { 'line-cap': 'round', 'line-join': 'round' } as const
   return [
-    { id: 'path-edge', type: 'line', source: 'path', layout, paint: { 'line-color': '#fff', 'line-width': byZoom(far + 3, near + 5) } },
-    { id: 'path', type: 'line', source: 'path', layout, paint: { 'line-color': '#7cc0ff', 'line-width': byZoom(far, near) } },
+    { id: 'path-edge', type: 'line', source: 'path', layout, paint: { 'line-color': '#fff', 'line-opacity': 0.6, 'line-width': byZoom(far + 2, near + 3), 'line-blur': 2 } },
+    { id: 'path', type: 'line', source: 'path', layout, paint: { 'line-color': '#7cc0ff', 'line-opacity': 0.55, 'line-width': byZoom(far, near), 'line-blur': 3 } },
   ]
 }
 
@@ -190,5 +190,8 @@ export const ACCURACY_LAYER: LayerSpecification = {
   paint: { 'fill-color': '#0a84ff', 'fill-opacity': 0.2 },
 }
 
-/** The phone's own fonts: no font server is set, so labels work offline. */
-export const FONT = ['sans-serif']
+/** The phone's own font, as its apps use (San Francisco on an iPhone, Roboto on Android): no font server is set, so labels work offline. */
+export const FONT = ['system-ui']
+
+/** As Apple Maps: a thin, soft white glow round dark words, rather than a hard outline. */
+export const GLOW = { 'text-halo-color': 'rgba(255, 255, 255, 0.85)', 'text-halo-width': 1.6, 'text-halo-blur': 1 } as const

@@ -29,6 +29,7 @@ import { setUpLiftsOpen } from './lifts-open.ts'
 import { setUpWebcams } from './webcams.ts'
 import { surroundings } from './views/map-view.ts'
 import { setUpSheet } from './sheet.ts'
+import { useNativeCards } from './native-cards.ts'
 import { setUpSos } from './sos.ts'
 import { createPisteMap } from './views/piste-map.ts'
 import { createRealMap } from './views/real-map.ts'
@@ -59,6 +60,12 @@ for (const id of ['open-about', 'trip-menu']) byId(id).addEventListener('click',
 setUpOffline(platform.device.installed())
 void setUpGlove(platform)
 setUpSheet()
+useNativeCards(platform)
+// The phone's own panel settles after a new card, later than the page's would: what the card is about is fitted again.
+addEventListener('panelsettled', () => {
+  route.fit()
+  lines.fit()
+})
 
 let noticeTimer: ReturnType<typeof setTimeout> | undefined
 

@@ -16,6 +16,8 @@ export function light(buttons: Iterable<HTMLElement>, hardest: Difficulty) {
   for (const button of buttons) {
     const level = button.dataset['hardest'] as Difficulty
     button.style.setProperty('--run', COLOURS[level])
+    // For the phone's own list (app/native-cards.ts).
+    button.dataset['colour'] = COLOURS[level]
     button.classList.toggle('off', LEVELS.indexOf(level) > LEVELS.indexOf(hardest))
     button.setAttribute('aria-pressed', String(level === hardest))
   }

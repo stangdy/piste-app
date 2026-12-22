@@ -13,6 +13,7 @@ const PATIENCE = 3500
 export function setUpCompass(views: Switcher, heading: Heading, follow: () => void, say: (text: string) => void) {
   const button = byId('compass')
   const needle = byId('needle')
+  const letter = needle.querySelector('text')!
 
   const label = () => {
     button.setAttribute('aria-pressed', String(views.turned === 'facing'))
@@ -44,6 +45,8 @@ export function setUpCompass(views: Switcher, heading: Heading, follow: () => vo
 
   views.onTurn((north) => {
     needle.style.transform = `rotate(${north}deg)`
+    // The dial turns; the N in its middle stays the right way up.
+    letter.setAttribute('transform', `rotate(${-north} 20 20)`)
     label()
   })
 }

@@ -1,0 +1,389 @@
+import { toCard, type Part, type Piece } from '../core/card.ts'
+import { byId, setPanelComing, setPanelTop } from './dom.ts'
+import { mode } from './mode.ts'
+import type { Banner, CardEvent, Controls, Platform } from './platform/types.ts'
+
+/** Each card's part of the page, by what the screen is for. */
+const CARDS: Record<string, string> = { browse: 'browse', aim: 'aim-card', pin: 'pin-card', line: 'line', preview: 'preview', navigate: 'trip' }
+
+/**
+ * Where the phone has its own sliding panel, as on iPhones, the cards along the bottom are shown
+ * in it rather than on the page. Each card is still written once, on the page, which stays hidden;
+ * what it shows is read from there whenever it changes, and the panel's taps press its buttons.
+ */
+export function useNativeCards(platform: Platform): void {
+  const cards = platform.cards
+  if (!cards) return
+  document.body.classList.add('native-cards')
+  const sheet = byId('sheet')
+
+  /** Elements named in what was sent, so that taps can find them. Those without an id are given one. */
+  const named = new WeakMap<Element, string>()
+  let count = 0
+  const nameOf = (element: Element) => {
+    if (element.id) return element.id
+    let name = named.get(element)
+    if (!name) {
+      name = `card-part-${++count}`
+      named.set(element, name)
+      element.setAttribute('data-card-id', name)
+    }
+    return name
+  }
+  const found = (id: string) => document.getElementById(id) ?? document.querySelector<HTMLElement>(`[data-card-id="${id}"]`)
+
+  /** What sits above the panel and moves with it. */
+  const ABOVE = '#controls, .map.inset, #side'
+  const ATTRS = ['aria-label', 'aria-pressed', 'aria-current', 'role', 'type', 'min', 'max', 'step', 'placeholder', 'autocapitalize', 'data-card', 'data-sheet', 'data-symbol', 'data-tone', 'data-chart']
+
+  /** Pictures, as `data:` addresses for the phone to draw, by their address on the page. Fetched once, then sent again. */
+  const pictures = new Map<string, string | null>()
+  const pictureOf = (element: Element): string | undefined => {
+    const address =
+      element instanceof HTMLImageElement ? element.currentSrc || element.src : element.classList.contains('picture') ? /url\("?([^")]+)"?\)/.exec(getComputedStyle(element).backgroundImage)?.[1] : undefined
+    if (!address) return undefined
+    if (address.startsWith('data:')) return address
+    const known = pictures.get(address)
+    if (known !== undefined) return known ?? undefined
+    pictures.set(address, null)
+    void fetch(address)
+      .then((response) => response.blob())
+      .then(
+        (blob) =>
+          new Promise<string>((done) => {
+            const reader = new FileReader()
+            reader.onload = () => done(String(reader.result))
+            reader.readAsDataURL(blob)
+          }),
+      )
+      .then((data) => {
+        pictures.set(address, data)
+        resend()
+      })
+      .catch(() => {})
+    return undefined
+  }
+  /** The colour a mark is filled with, as #rrggbb. */
+  const hexOf = (mark: Element) => {
+    const [r = 0, g = 0, b = 0, a = 1] = (getComputedStyle(mark).backgroundColor.match(/[\d.]+/g) ?? []).map(Number)
+    if (a === 0) return undefined
+    return `#${[r, g, b].map((value) => Math.round(value).toString(16).padStart(2, '0')).join('')}`
+  }
+  const colourOf = (element: Element) => {
+    const mark = element.querySelector('.disc, .dot')
+    return mark ? hexOf(mark) : undefined
+  }
+
+  /** Words and colour marks in order: each mark is a `.sign`, coloured by --sign. */
+  const piecesOf = (element: Element): Piece[] => {
+    const pieces: Piece[] = []
+    const walk = (node: Node) => {
+      for (const child of node.childNodes) {
+        if (child instanceof Element && child.classList.contains('sign')) {
+          const mark = hexOf(child)
+          if (mark) pieces.push({ mark, ...((child as HTMLElement).dataset['kind'] === 'lift' && { square: true }) })
+        } else if (child instanceof Element) walk(child)
+        else if (child.nodeType === Node.TEXT_NODE && child.textContent) {
+          const last = pieces.at(-1)
+          if (last && 'text' in last) last.text += child.textContent
+          else pieces.push({ text: child.textContent })
+        }
+      }
+    }
+    walk(element)
+    return pieces
+  }
+
+  /** As much of an element as a card needs; `all` takes in what can't be seen, as in a closed menu. */
+  const read = (element: Element, all = false): Part | null => {
+    if (element instanceof HTMLElement && element.hidden) return null
+    if (!all && !element.checkVisibility()) return null
+    const attrs: Record<string, string> = {}
+    for (const name of ATTRS) {
+      const value = element.getAttribute(name)
+      if (value !== null) attrs[name] = value
+    }
+    const part: Part = {
+      tag: element.tagName.toLowerCase(),
+      id: nameOf(element),
+      classes: [...element.classList],
+      text: (element.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      attrs,
+      children: [...element.children].flatMap((child) => read(child, all) ?? []),
+    }
+    // Words with colour marks among them, as a route's runs.
+    if ((part.tag === 'p' || part.tag === 'li') && element.querySelector('.sign')) part.pieces = piecesOf(element)
+    const picture = pictureOf(element)
+    if (picture) part.image = picture
+    if (element instanceof HTMLInputElement) {
+      part.attrs['value'] = element.value
+      part.checked = element.checked
+    }
+    const colour = element.getAttribute('data-colour') ?? colourOf(element)
+    if (colour && (element.tagName === 'BUTTON' || element.hasAttribute('data-colour'))) part.colour = colour
+    const pops = element.getAttribute('popovertarget')
+    const menu = pops ? document.getElementById(pops) : null
+    if (menu) part.menu = read(menu, true) ?? undefined
+    return part
+  }
+
+  /** The card for now, as last sent, and which card it was. */
+  let sent = ''
+  let sentName = ''
+  /** A new card makes the panel grow or shrink; once it has settled, the map fits what the card is about into the room left. */
+  let refit = false
+  let settling: ReturnType<typeof setTimeout> | undefined
+  let lastTop: number | null = null
+  const settled = () => {
+    if (!refit) return
+    refit = false
+    // Framed already for where it was going to stop: only again if it stopped somewhere else.
+    const near = predicted !== null && lastTop !== null && Math.abs(lastTop - predicted) < 40
+    predicted = null
+    if (!near) dispatchEvent(new Event('panelsettled'))
+  }
+  let shown = true
+  // A card for another mode is on its way: a long one opens to just under half the screen (as
+  // CardPanelPlugin.swift's half way, less the home bar's gap), which is where most are seen.
+  let predicted: number | null = null
+  setPanelComing(() => {
+    if (!shown || mode() === 'browse' || (mode() === sentName && !refit)) return null
+    predicted = innerHeight * 0.55 - 30
+    return predicted
+  })
+  const send = () => {
+    const holder = byId(CARDS[mode()] ?? 'browse')
+    const part = read(holder)
+    if (!part) return
+    const card = toCard(mode(), part, document.body.classList.contains('gloves'))
+    const json = JSON.stringify(card)
+    if (json === sent) return
+    sent = json
+    if (card.name !== sentName) {
+      refit = true
+      // Framed once the panel stops moving; or soon, if it doesn't move at all.
+      clearTimeout(settling)
+      settling = setTimeout(settled, 400)
+    }
+    sentName = card.name
+    cards.show(card)
+  }
+  let queued = false
+  const soon = () => {
+    if (queued) return
+    queued = true
+    requestAnimationFrame(() => {
+      queued = false
+      if (shown) send()
+    })
+  }
+  const watch = { subtree: true, childList: true, characterData: true, attributes: true }
+  new MutationObserver(soon).observe(sheet, watch)
+  for (const id of ['difficulty-pop', 'pins-pop']) new MutationObserver(soon).observe(byId(id), watch)
+  new MutationObserver(soon).observe(document.body, { attributes: true, attributeFilter: ['data-mode', 'class'] })
+
+  // A panel on the page, such as the menu, opens as the phone's own sheet over the panel, drawn the same way
+  // from the page's dialog, which stays hidden. One marked `data-card="web"` stays on the page, and the
+  // phone's panel steps aside for it.
+  // A sheet left up from before the page last loaded, as after switching resort or language, which reload
+  // it: the phone's sheet isn't part of the page, so it would stay, showing what was.
+  cards.dismiss()
+  const dialogs = [...document.querySelectorAll('dialog')]
+  let up: HTMLDialogElement | null = null
+  let upSent = ''
+  const sendSheet = () => {
+    if (!up) return
+    const part = read(up)
+    if (!part) return
+    const card = toCard(up.id, part, document.body.classList.contains('gloves'))
+    const json = JSON.stringify(card)
+    if (json === upSent) return
+    upSent = json
+    cards.present(card)
+  }
+  const step = () => {
+    const open = dialogs.filter((dialog) => dialog.open)
+    // Also while the opening logo still covers the page: the panel slides up once the map is there.
+    const web = open.some((dialog) => dialog.dataset['card'] === 'web') || veiled()
+    const native = web ? null : (open.at(-1) ?? null)
+    for (const dialog of dialogs) dialog.classList.toggle('native-sheet', dialog === native)
+    if (native !== up) {
+      up = native
+      upSent = ''
+      if (native) sendSheet()
+      else cards.dismiss()
+    }
+    if (web === !shown) return
+    shown = !web
+    soonControls()
+    soonBanner()
+    if (shown) {
+      sent = ''
+      send()
+    } else cards.hide()
+  }
+  const veiled = () => {
+    const veil = document.getElementById('veil')
+    return veil !== null && !veil.classList.contains('gone')
+  }
+  const veil = document.getElementById('veil')
+  if (veil) new MutationObserver(() => stepSoon()).observe(veil, { attributes: true, attributeFilter: ['class'] })
+  // Reloading, as on switching resort or language: the panel slides away now, and back with the new map.
+  addEventListener('pagehide', () => cards.hide())
+  let stepping = false
+  const stepSoon = () => {
+    if (stepping) return
+    stepping = true
+    // A menu that closes one sheet and opens another does both at once: the sheets change over once.
+    queueMicrotask(() => {
+      stepping = false
+      step()
+    })
+  }
+  for (const dialog of dialogs) {
+    new MutationObserver(stepSoon).observe(dialog, { attributes: true, attributeFilter: ['open'] })
+    new MutationObserver(() => dialog === up && soonSheet()).observe(dialog, watch)
+  }
+  let sheetQueued = false
+  const soonSheet = () => {
+    if (sheetQueued) return
+    sheetQueued = true
+    requestAnimationFrame(() => {
+      sheetQueued = false
+      sendSheet()
+    })
+  }
+  /** A picture has come: what shows it is sent again. */
+  function resend() {
+    sent = ''
+    upSent = ''
+    soon()
+    soonSheet()
+  }
+
+  // The buttons floating on the map, drawn by the phone in the same place; the page's stay, out of sight, to be read.
+  const side = byId('side')
+  let controlsSent = ''
+  const sendControls = () => {
+    const box = side.getBoundingClientRect()
+    const pressed = (element: Element) => element.getAttribute('aria-pressed') === 'true'
+    const buttons = [...side.querySelectorAll<HTMLButtonElement>('.stack button')]
+      .filter((button) => button.checkVisibility())
+      .map((button) => {
+        const symbol = button.dataset['symbol']
+        return {
+          id: button.id,
+          label: button.getAttribute('aria-label') || button.textContent!.trim(),
+          ...(symbol ? { symbol: pressed(button) ? `${symbol}.fill` : symbol } : { text: button.textContent!.trim() }),
+          on: pressed(button),
+        }
+      })
+    const compass = byId('compass')
+    const turn = /rotate\((-?[\d.]+)deg\)/.exec(byId('needle').style.transform)
+    const state: Controls = {
+      buttons,
+      ...(compass.checkVisibility() && { compass: { id: 'compass', label: compass.getAttribute('aria-label') ?? '', north: Number(turn?.[1] ?? 0), on: pressed(compass) } }),
+      ...(mode() === 'navigate' ? { abovePanel: 84 } : { top: Math.round(box.top) }),
+      right: Math.round(innerWidth - box.right),
+      big: document.body.classList.contains('gloves'),
+      // Not over a screen of the page's own, such as the first-time set-up.
+      hidden: !shown || !side.checkVisibility({ opacityProperty: true }) || box.width === 0,
+    }
+    const json = JSON.stringify(state)
+    if (json === controlsSent) return
+    controlsSent = json
+    cards.controls(state)
+  }
+  let controlsQueued = false
+  const soonControls = () => {
+    if (controlsQueued) return
+    controlsQueued = true
+    requestAnimationFrame(() => {
+      controlsQueued = false
+      sendControls()
+    })
+  }
+  new MutationObserver(soonControls).observe(side, { subtree: true, attributes: true, childList: true })
+  new MutationObserver(soonControls).observe(document.body, { attributes: true, attributeFilter: ['data-mode', 'class'] })
+  addEventListener('resize', soonControls)
+  sendControls()
+
+  // The next turn, along the top, drawn by the phone; the page's stays, out of sight, to be read.
+  const banner = byId('banner')
+  let bannerSent = ''
+  const sendBanner = () => {
+    const state: Banner = {
+      id: 'banner',
+      way: byId('banner-way').dataset['way'] ?? 'straight',
+      far: byId('banner-far').textContent ?? '',
+      now: piecesOf(byId('banner-now')),
+      next: piecesOf(byId('banner-next')),
+      steps: [...byId('steps-list').children].slice(1, 6).map((item) => {
+        const length = item.querySelector(':scope > span:not(.sign)')
+        const now = piecesOf(item)
+        const last = now.at(-1)
+        // The length goes above, on its own.
+        if (length?.textContent && last && 'text' in last) last.text = last.text.slice(0, -length.textContent.length).trim()
+        return { way: (item as HTMLElement).dataset['way'] ?? 'straight', far: length?.textContent ?? '', now }
+      }),
+      hidden: !shown || !banner.checkVisibility(),
+      big: document.body.classList.contains('gloves'),
+    }
+    const json = JSON.stringify(state)
+    if (json === bannerSent) return
+    bannerSent = json
+    cards.banner(state)
+  }
+  let bannerQueued = false
+  const soonBanner = () => {
+    if (bannerQueued) return
+    bannerQueued = true
+    requestAnimationFrame(() => {
+      bannerQueued = false
+      sendBanner()
+    })
+  }
+  new MutationObserver(soonBanner).observe(banner, { subtree: true, childList: true, characterData: true, attributes: true })
+  new MutationObserver(soonBanner).observe(byId('steps-list'), { subtree: true, childList: true, characterData: true })
+  new MutationObserver(soonBanner).observe(document.body, { attributes: true, attributeFilter: ['data-mode', 'class'] })
+  sendBanner()
+
+  cards.listen((event: CardEvent) => {
+    if (event.type === 'top') {
+      setPanelTop(event.top)
+      lastTop = event.top
+      // Set on the few things that sit above the panel, not the whole page, so each move is quick to draw.
+      const height = `${Math.max(0, innerHeight - event.top)}px`
+      for (const element of document.querySelectorAll<HTMLElement>(ABOVE)) element.style.setProperty('--sheet', height)
+      clearTimeout(settling)
+      settling = setTimeout(settled, 150)
+      return
+    }
+    if (event.type === 'dismissed') {
+      if (up?.open) up.close()
+      return
+    }
+    const element = found(event.id)
+    if (!element) return
+    if (event.type === 'input') {
+      if (!(element instanceof HTMLInputElement)) return
+      element.value = event.value
+      element.dispatchEvent(new Event('input', { bubbles: true }))
+      return
+    }
+    if (event.type === 'tap') element.click()
+    // A chart, or anything else that isn't a form control, hears what was picked as an event.
+    else if (!(element instanceof HTMLInputElement)) element.dispatchEvent(new CustomEvent('cardchange', { detail: event.value }))
+    else {
+      if (element.type === 'checkbox') element.checked = event.value === 1
+      else element.value = String(event.value)
+      element.dispatchEvent(new Event('input', { bubbles: true }))
+      element.dispatchEvent(new Event('change', { bubbles: true }))
+    }
+    // A switch's state is a property, which changes no attribute for the watchers to see: send both again,
+    // or the phone's switch springs back to how it was.
+    soon()
+    soonSheet()
+  })
+  step()
+}

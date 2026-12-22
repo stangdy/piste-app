@@ -362,6 +362,31 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - Now `TileSchemeHandler.swift` answers `mapiste-tile://` addresses (registered in `MainViewController.webViewConfiguration`), so the map's own workers fetch tiles directly. Saved maps first (`Library/NoCloud/maps`, same names as `tileFileName`, checked to match), then tiles seen lately (`Library/Caches/seen-tiles`, up to 3,000), then the web.
 - Timed in the simulator, 8 jumps to new places on the satellite map: 13–20 s before, 9–14 s after. Jumps to places already seen: about 0.65 s each, before and after; that is the map's own drawing and fade.
 
+## Native cards in the iPhone app (22 Dec 2026, branch `native-cards`)
+
+- Andy asked for every card to be the phone's own, done one standard way. The bottom cards (browse, run and lift, pin, route, navigation) are now drawn by `CardPanelPlugin.swift` (SwiftUI in a sheet that stays up, with the map usable behind it). Web and Android keep the page's cards.
+- The standard way: each card is still written once, as page HTML. `app/native-cards.ts` reads it into parts, `core/card.ts` turns them into a short list of standard blocks (title, text, search, shortcuts, buttons, figures, list, toggle, slider, chart), and the phone draws those. Taps and changes go back to the page's own elements, so the logic stays in one place. Hints in the HTML: `data-card` (search, shortcuts, skip), `data-symbol` (an SF Symbol), `data-tone="warning"`, `data-chart` (the height chart's data, as JSON).
+- Sizes like Apple Maps: folded to the search bar, half way for long cards (the map then fits the run above it), and full. Pulling a card with a close button down to folded closes it.
+- The height chart is Apple's Charts, with sliding along it moving the dot on the map.
+- On iOS 26 the panel is Liquid Glass (see-through, frosted), as Apple Maps; solid white on older iPhones.
+- What sits above the panel (satellite box, credits) follows it: the panel reports its top up to 120 times a second, a moment ahead while moving (the page draws a frame later), and the page slides those few things with `translate`.
+- Previews no longer show the next turn on the lock screen or in the Dynamic Island, and never buzz (`previewing` in `app/route.ts`); a test checks no buzz.
+- The compass is now Apple Maps style: a dial of ticks and a red pointer that turn with the map, with the N kept upright in the middle.
+- Words with colour marks (a route's runs, "from the top" lists) keep their dots and lift squares natively: `pieces` on text and list blocks.
+- Menus and dialogs (menu, SOS, friends, languages, resorts, webcams, map layers, steps) now open as the phone's own sheets, from the same standard: new blocks `section`, `rows` (with tiles, ticks, pictures, colour dots and a button at the end), `field` and `choice`; `present`/`dismiss` on the plugin. The page's dialog stays open but hidden, so closing and logic are unchanged.
+- The floating map buttons (map layers, 3D, follow me, compass) and the turn banner in navigation are drawn natively too, in Liquid Glass, read from the page's own buttons (`controls` and `banner` on the plugin). In navigation the buttons ride just above the panel.
+- Navigation looks like Apple Maps: the banner has the next turn big, a lighter "Then" band with the next run's colour dot (colour words dropped where the dot shows it), and pulled down it lists the next few steps as cards (`data-way` on each step in `app/route.ts`); the map buttons are separate circles; the trip figures are big and centred.
+- The iPhone app is always light (`UIUserInterfaceStyle` in Info.plist): it looked poor in dark mode. Sheets use iOS 26's own corners; buttons, search and fields are pills.
+- Map labels use the phone's own font (`system-ui`: San Francisco on iPhone, not Helvetica) with Apple's thin soft white glow (`GLOW` in `app/views/layers.ts`). Lift names on the piste map are purple words with the glow, on the line.
+- Runs have their corners rounded off as the resort loads (`core/smooth.ts`, Chaikin's way, ends kept so junctions still meet, cuts at most 10 m from a corner). The run edges get a crisp thin white edge, and the glow under the run you're on is softer.
+- Fixed: the glove mode switch in the native menu sprang back. A switch's state changes no attribute, so the panel and sheet are now sent again after every change.
+- The set-up screens stay as the page draws them (`data-card="web"`): Andy prefers them. A native version was tried and dropped.
+
+## Map labels, panel and framing tidy (22 Dec 2026, branch `native-cards`)
+
+- Run names follow the run's line, as road names do in Apple Maps, and are a little smaller. Lift names are in capitals with a little letter spacing.
+- iPhone: switching resort or language closes any open sheet first; the panel and map buttons slide away while the opening veil shows, and come back once the map is ready (`veiled()` in `app/native-cards.ts`, and `pagehide`).
+- iPhone: choosing a run or lift used to frame the map twice (once for the old card, again when the new one settled), a visible jump. Now it frames once, for where the new card will stop (`setPanelComing` in `app/dom.ts`), and only again if it stopped somewhere else. A framed line also keeps clear of the buttons on the right.
 ## Friends panel tidy (22 Dec 2026, branch `join-button`)
 
 - The Join button is now the same height as the group code box (the box's bottom margin used to stretch the button). The panel's contents also fit its width on iPhone, so it no longer shifts sideways; the friends e2e test checks both.
