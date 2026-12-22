@@ -361,3 +361,7 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - Andy found the maps slower in the iPhone app than on the web. Cause: with no service worker, every tile went through the page's main thread (MapLibre `addProtocol`), with a Cache API look-up and copy each time.
 - Now `TileSchemeHandler.swift` answers `mapiste-tile://` addresses (registered in `MainViewController.webViewConfiguration`), so the map's own workers fetch tiles directly. Saved maps first (`Library/NoCloud/maps`, same names as `tileFileName`, checked to match), then tiles seen lately (`Library/Caches/seen-tiles`, up to 3,000), then the web.
 - Timed in the simulator, 8 jumps to new places on the satellite map: 13–20 s before, 9–14 s after. Jumps to places already seen: about 0.65 s each, before and after; that is the map's own drawing and fade.
+
+## Friends panel tidy (22 Dec 2026, branch `join-button`)
+
+- The Join button is now the same height as the group code box (the box's bottom margin used to stretch the button). The panel's contents also fit its width on iPhone, so it no longer shifts sideways; the friends e2e test checks both.
