@@ -37,7 +37,7 @@ import { serveStoredMaps } from './views/stored-maps.ts'
 import { createHeightGauge } from '../core/height.ts'
 
 const platform = await createPlatform()
-if (platform.offlineMaps.load) serveStoredMaps(platform.offlineMaps.load)
+if (platform.offlineMaps.tileScheme) serveStoredMaps(platform.offlineMaps.tileScheme)
 // Every button answers with a light tap in the hand, where the phone can.
 document.addEventListener('click', (event) => {
   if ((event.target as Element | null)?.closest('button, [role="switch"], input[type="checkbox"]')) platform.feel('tap')

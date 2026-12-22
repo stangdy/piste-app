@@ -1,27 +1,20 @@
-import { addProtocol, type StyleSpecification } from 'maplibre-gl'
+import type { StyleSpecification } from 'maplibre-gl'
 
-/** Map tiles asked for with this scheme go through the app, which serves stored copies. */
-const SCHEME = 'stored'
 const WEB = 'https://'
-
-let serving = false
+/** Where map tiles are asked for instead of the web, if anywhere. */
+let SCHEME: string | null = null
 
 /**
  * Where no service worker can serve stored maps, as in the iPhone app, the map
- * asks the app for every tile instead, with `load` finding the stored copy.
+ * asks the device for every tile instead, on its own address scheme.
  */
-export function serveStoredMaps(load: (url: string, signal: AbortSignal) => Promise<Response>): void {
-  addProtocol(SCHEME, async ({ url }, abort) => {
-    const response = await load(WEB + url.slice(SCHEME.length + 3), abort.signal)
-    if (!response.ok) throw new Error(`${response.status} for ${url}`)
-    return { data: await response.arrayBuffer() }
-  })
-  serving = true
+export function serveStoredMaps(scheme: string): void {
+  SCHEME = scheme
 }
 
 /** Tile addresses on the web, sent through the app once it serves stored maps. Made-up '.invalid' ones are left alone. */
 export function throughStore(style: StyleSpecification): StyleSpecification {
-  if (!serving) return style
+  if (!SCHEME) return style
   const sources = Object.fromEntries(
     Object.entries(style.sources).map(([id, source]) => [
       id,
