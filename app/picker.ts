@@ -95,8 +95,9 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
   }
   const search = byId('search') as HTMLInputElement
   // Once searching, it stays tall until it closes: shrinking when a result takes the focus would move the result from under the finger.
-  search.addEventListener('focus', () => search.closest('dialog')!.classList.add('searching'))
-  search.closest('dialog')!.addEventListener('close', (event) => (event.currentTarget as HTMLElement).classList.remove('searching'))
+  // The shortcuts stay until they type, as the keyboard comes up as soon as it opens.
+  search.addEventListener('focus', () => search.closest('dialog')!.classList.add('typing'))
+  search.closest('dialog')!.addEventListener('close', (event) => (event.currentTarget as HTMLElement).classList.remove('searching', 'typing'))
   const find = () => {
     const wanted = plain(search.value.trim())
     picker.classList.toggle('searching', wanted !== '')
@@ -138,7 +139,11 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
     group.open = true
     group.scrollIntoView({ block: 'center' })
   }
-  byId('go').addEventListener('click', () => open())
+  byId('go').addEventListener('click', () => {
+    open()
+    // Straight away, while the tap still counts, or phones won't bring up the keyboard.
+    search.focus({ preventScroll: true })
+  })
   byId('runs').addEventListener('click', () => open('run'))
   byId('lifts').addEventListener('click', () => open('lift'))
 

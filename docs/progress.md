@@ -274,3 +274,8 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 
 - A dark pin marks where a route ends, on every view, from the route card through navigation (left off when the destination is their own pin).
 - On the route card, a white glow runs once along the route from start to finish, to show the way it goes. It runs again when a preview ends.
+
+## Keyboard straight away in Where to?
+
+- Tapping Where to? now puts the cursor in the search box at once, so the keyboard comes up with the card. The shortcuts stay until they type.
+- Fixed the reduced-motion style rule, which a past change had broken.

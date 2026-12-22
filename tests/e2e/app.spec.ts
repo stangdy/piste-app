@@ -266,6 +266,9 @@ test.describe('routes', () => {
   test.use({ permissions: ['geolocation'], geolocation: ON_LIFT })
   async function goTo(page: Page, group: string, name: string) {
     await page.getByRole('button', { name: 'Where to?' }).click()
+    // Ready to type, with the shortcuts still there.
+    await expect(page.locator('#search')).toBeFocused()
+    await expect(page.locator('summary', { hasText: group })).toBeVisible()
     await page.locator('summary', { hasText: group }).click()
     await page.locator('#picker').getByRole('button', { name, exact: true }).click()
   }
