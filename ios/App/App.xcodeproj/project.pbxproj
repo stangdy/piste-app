@@ -23,6 +23,7 @@
 		9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E846302683BC004C1ED7 /* CapacitorView.swift */; };
 		A1B2C3D4E5F6A7B8C9D00003 /* MainViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D00004 /* MainViewController.swift */; };
 		A1B2C3D4E5F6A7B8C9D00001 /* AltimeterPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D00002 /* AltimeterPlugin.swift */; };
+		C1D2E3F4A5B6C7D8E9F00001 /* SearchSheetPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1D2E3F4A5B6C7D8E9F00002 /* SearchSheetPlugin.swift */; };
 		9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E848302683D5004C1ED7 /* SceneDelegate.swift */; };
 /* End PBXBuildFile section */
 
@@ -68,6 +69,7 @@
 		9575E846302683BC004C1ED7 /* CapacitorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapacitorView.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D00004 /* MainViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainViewController.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D00002 /* AltimeterPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AltimeterPlugin.swift; sourceTree = "<group>"; };
+		C1D2E3F4A5B6C7D8E9F00002 /* SearchSheetPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchSheetPlugin.swift; sourceTree = "<group>"; };
 		9575E848302683D5004C1ED7 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -114,6 +116,7 @@
 				9575E846302683BC004C1ED7 /* CapacitorView.swift */,
 				A1B2C3D4E5F6A7B8C9D00004 /* MainViewController.swift */,
 				A1B2C3D4E5F6A7B8C9D00002 /* AltimeterPlugin.swift */,
+				C1D2E3F4A5B6C7D8E9F00002 /* SearchSheetPlugin.swift */,
 				B0C1D2E3F4A5B6C7D8000005 /* LiveActivityPlugin.swift */,
 				B0C1D2E3F4A5B6C7D8000004 /* NavigationActivity.swift */,
 				9575E844302683A6004C1ED7 /* App.swift */,
@@ -253,6 +256,7 @@
 				9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D00003 /* MainViewController.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D00001 /* AltimeterPlugin.swift in Sources */,
+				C1D2E3F4A5B6C7D8E9F00001 /* SearchSheetPlugin.swift in Sources */,
 				B0C1D2E3F4A5B6C7D8000009 /* LiveActivityPlugin.swift in Sources */,
 				B0C1D2E3F4A5B6C7D8000006 /* NavigationActivity.swift in Sources */,
 				9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */,

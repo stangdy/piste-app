@@ -249,6 +249,23 @@ export async function setUpFriends({ platform, pack, views, real, show, say }: S
   draw()
 
   return {
+    /** Everyone else in the group, for the search sheet: their name, and when and how far. */
+    members() {
+      const now = Date.now() + skew
+      const fix = real()
+      return saved.get() === null
+        ? []
+        : friends.map((friend) => ({
+            id: friend.id,
+            name: friend.name,
+            detail: `${phrase(ago(now - friend.time))}${!insideBox(friend.at, pack.bbox) ? ' · ' + t('not at the resort') : fix ? ' · ' + metres(distance(fix, friend.at)) : ''}`,
+          }))
+    },
+    /** Shows one of them on the map. */
+    goTo(id: string) {
+      const friend = friends.find((each) => each.id === id)
+      if (friend) go(friend)
+    },
     /** Opens the panel from a link with a group code in it, ready to join. */
     openLink(text: string) {
       const code = readCode(text)
