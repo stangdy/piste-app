@@ -97,6 +97,8 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
         fit(selecting: CardPanelPlugin.full)
         parent.present(host, animated: true)
         let link = CADisplayLink(target: self, selector: #selector(report))
+        // As often as the screen draws, up to 120 times a second, so what sits above the panel keeps up with a finger.
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
         link.add(to: .main, forMode: .common)
         self.link = link
     }
@@ -143,8 +145,25 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
         guard let view = host?.view, view.window != nil else { return }
         // Where it is on screen now, part-way through any slide.
         let top = (view.layer.presentation() ?? view.layer).convert(CGPoint.zero, to: nil).y
-        guard abs(top - lastTop) >= 0.5 else { return }
-        lastTop = top
+        let now = CACurrentMediaTime()
+        defer { lastTop = top; lastTime = now }
+        guard abs(top - lastTop) >= 0.5 else {
+            // Come to rest: where it really is, in place of the last guess ahead.
+            if abs(top - lastSent) >= 0.5 { send(top) }
+            return
+        }
+        // The page draws a moment after hearing, so on the move it is told where the panel is about to be.
+        let speed = now > lastTime ? (top - lastTop) / CGFloat(now - lastTime) : 0
+        send(top + max(-40, min(40, speed * CardPanelPlugin.lead)))
+    }
+
+    /// How far ahead, in seconds, a moving panel's place is told: about the time the page takes to draw it.
+    private static let lead: CGFloat = 0.03
+    private var lastTime: CFTimeInterval = 0
+    private var lastSent: CGFloat = -1
+
+    private func send(_ top: CGFloat) {
+        lastSent = top
         notifyListeners("top", data: ["top": top])
     }
 }

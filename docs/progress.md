@@ -369,5 +369,6 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - Sizes like Apple Maps: folded to the search bar, half way for long cards (the map then fits the run above it), and full. Pulling a card with a close button down to folded closes it.
 - The height chart is Apple's Charts, with sliding along it moving the dot on the map.
 - On iOS 26 the panel is Liquid Glass (see-through, frosted), as Apple Maps; solid white on older iPhones.
+- What sits above the panel (satellite box, credits) follows it: the panel reports its top up to 120 times a second, a moment ahead while moving (the page draws a frame later), and the page slides those few things with `translate`.
 - Words with colour marks (a route's runs, "from the top" lists) keep their dots and lift squares natively: `pieces` on text and list blocks.
 - Still web cards in the app: the menu, SOS, friends, languages, resorts, webcams, map layers and the set-up screens. The panel steps aside while one is open. Those are next.

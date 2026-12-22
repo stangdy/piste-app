@@ -32,6 +32,8 @@ export function useNativeCards(platform: Platform): void {
   }
   const found = (id: string) => document.getElementById(id) ?? document.querySelector<HTMLElement>(`[data-card-id="${id}"]`)
 
+  /** What sits above the panel and moves with it. */
+  const ABOVE = '#controls, .map.inset, #side'
   const ATTRS = ['aria-label', 'aria-pressed', 'role', 'type', 'min', 'max', 'step', 'data-card', 'data-symbol', 'data-tone', 'data-chart']
   /** The colour a mark is filled with, as #rrggbb. */
   const hexOf = (mark: Element) => {
@@ -141,7 +143,9 @@ export function useNativeCards(platform: Platform): void {
   cards.listen((event: CardEvent) => {
     if (event.type === 'top') {
       setPanelTop(event.top)
-      document.body.style.setProperty('--sheet', `${Math.max(0, innerHeight - event.top)}px`)
+      // Set on the few things that sit above the panel, not the whole page, so each move is quick to draw.
+      const height = `${Math.max(0, innerHeight - event.top)}px`
+      for (const element of document.querySelectorAll<HTMLElement>(ABOVE)) element.style.setProperty('--sheet', height)
       clearTimeout(settling)
       settling = setTimeout(() => {
         if (!refit) return

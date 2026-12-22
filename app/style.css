@@ -690,4 +690,6 @@ body:has(#setup[open]) #veil { animation-play-state: paused; }
 
 /* Where the phone shows the cards in its own panel (app/native-cards.ts), the page's own is kept, out of sight, to be read. */
 .native-cards #sheet { position: fixed; inset: 100dvh 0 auto; margin: 0; visibility: hidden; pointer-events: none; }
-.native-cards #controls { bottom: calc(var(--sheet, 0px) + 8px); }
+/* Moved by the phone's panel up to 120 times a second: slid, which needs no new layout, rather than re-placed. */
+.native-cards #controls { bottom: 8px; translate: 0 calc(-1 * var(--sheet, 0px)); will-change: translate; }
+.native-cards .map.maplibregl-map.inset { bottom: 12px; translate: 0 calc(-1 * var(--sheet, 0px)); will-change: translate; }
