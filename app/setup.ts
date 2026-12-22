@@ -128,7 +128,7 @@ const STEPS: Step[] = [
     },
   },
   {
-    title: en('Allow location and compass'),
+    title: en('Allow access'),
     note: en('So the map is ready the moment you’re on the slopes. Your position stays on your phone.'),
     build(_answers, platform) {
       const list = document.createElement('div')
@@ -146,7 +146,7 @@ const STEPS: Step[] = [
         allow.type = 'button'
         allow.className = 'allow'
         allow.textContent = t('Allow')
-        allow.setAttribute('aria-label', t(name === 'Location' ? 'Allow location' : 'Allow compass'))
+        allow.setAttribute('aria-label', t(name === 'Location' ? 'Allow location' : name === 'Compass' ? 'Allow compass' : 'Allow motion'))
         allow.addEventListener('click', async () => {
           allow.disabled = true
           allow.textContent = '…'
@@ -162,6 +162,9 @@ const STEPS: Step[] = [
         row(en('Location'), en('Shows where you are on the map.'), () => platform.location.requestPermission()),
         row(en('Compass'), en('Turns the map the way you’re facing.'), () => platform.compass.requestPermission()),
       )
+      // Only where the app can read the barometer, as in the iPhone app.
+      const altimeter = platform.altimeter
+      if (altimeter) list.append(row(en('Motion'), en('Tells apart runs side by side, from changes in height.'), () => altimeter.requestPermission()))
       return list
     },
   },

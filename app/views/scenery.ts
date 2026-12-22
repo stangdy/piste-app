@@ -1,7 +1,8 @@
 import { MercatorCoordinate, type CustomLayerInterface, type GeoJSONSource, type Map } from 'maplibre-gl'
 import { cabinsOn, carsOn, hangOn, shuttle, sideOf, track, type Cable, type Spot } from '../../core/cable.ts'
 import type { ResortPack } from '../../core/resort.ts'
-import { EIGHTH, FULL, shareOf, type Scenery } from '../../core/scenery.ts'
+import type { LatLon } from '../../core/types.ts'
+import { EIGHTH, FULL, shareOf, treesAlong, type Scenery } from '../../core/scenery.ts'
 import { fleet, loop, placeOn, type Loop, type Place, type Vehicle } from '../../core/traffic.ts'
 import { CAR_PAINT, chalets, CORNER, funicularCar, hanging, liftWorks, tree, vehicle } from './shapes.ts'
 
@@ -12,6 +13,8 @@ export interface Drawing {
   under: string
   /** Steps back, so that a route stands out. */
   fade(on: boolean): void
+  /** Takes away the trees along these paths, so none hides the route. An empty list brings them back. */
+  clear(paths: LatLon[][]): void
 }
 
 /** Lifts that are closed, by name: their chairs hang still. */
@@ -54,6 +57,8 @@ const CABIN_WAIT = 40
 /** A tunnel's cars show as lights on the map, moved this often. Milliseconds. */
 const LIGHTS_EVERY = 100
 const LIGHTS = 'tunnel-lights'
+/** Trees this close to a route are taken away while it shows, so that none stands in front of it. Metres. */
+const CLEAR = 30
 
 const FRAGMENT = `#version 300 es
 precision mediump float;
@@ -157,6 +162,9 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
 
   let map: Map
   let fading = 0
+  /** The trees taken away for a route, and whether the graphics chip has yet to hear of it. */
+  let cleared: number[] = []
+  let unsent = false
   let onGround = false
   let drawn = 0
   let touched = performance.now()
@@ -277,7 +285,14 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
       let lit = 0
       const toLngLat = (x: number, y: number) => new MercatorCoordinate(corner.x + x * metre, corner.y + y * metre).toLngLat()
 
+      // A fresh copy goes to the graphics chip with the trees already cleared.
+      unsent = false
       draw = (_, matrix, lifted) => {
+        if (unsent) {
+          unsent = false
+          gl.bindBuffer(gl.ARRAY_BUFFER, placeBuffer)
+          gl.bufferSubData(gl.ARRAY_BUFFER, 0, places)
+        }
         gl.enable(gl.DEPTH_TEST)
         gl.depthFunc(gl.LEQUAL)
         gl.depthMask(true)
@@ -414,6 +429,15 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
     under: 'route-directions',
     fade(on) {
       fading = on ? 1 : 0
+      map?.triggerRepaint()
+    },
+    clear(paths) {
+      const next = paths.length > 0 ? treesAlong(trees, pack.terrain, paths, CLEAR) : []
+      if (next.length === 0 && cleared.length === 0) return
+      for (const i of cleared) places[i * 4 + 3] = trees.height[i]!
+      for (const i of next) places[i * 4 + 3] = 0
+      cleared = next
+      unsent = true
       map?.triggerRepaint()
     },
   }

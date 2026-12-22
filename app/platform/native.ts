@@ -46,6 +46,7 @@ const Background = registerPlugin<BackgroundGeolocationPlugin>('BackgroundGeoloc
 
 /** The barometer: the app's own small plugin, in ios/App/App/AltimeterPlugin.swift. */
 interface AltimeterPlugin {
+  requestPermission(): Promise<{ granted: boolean }>
   start(): Promise<void>
   stop(): Promise<void>
   addListener(event: 'change', onChange: (reading: { metres: number }) => void): Promise<{ remove(): Promise<void> }>
@@ -183,6 +184,13 @@ export function createNativePlatform(win: Window = window): Platform {
       }
     },
     altimeter: {
+      async requestPermission() {
+        try {
+          return (await Altimeter.requestPermission()).granted ? { ok: true, value: undefined } : { ok: false, reason: 'denied' }
+        } catch {
+          return { ok: false, reason: 'unsupported' }
+        }
+      },
       watch(onClimb) {
         let stopped = false
         const listening = Altimeter.addListener('change', ({ metres }) => !stopped && onClimb(metres))

@@ -25,3 +25,6 @@ dist-e2e/
 dist-trial/
 trial/
 .wrangler/
+
+# This Mac only, such as the Apple signing team
+*.local

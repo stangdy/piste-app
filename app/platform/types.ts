@@ -56,6 +56,8 @@ export interface Platform {
   }
   /** Only where the phone has a barometer the app can read, as in the iPhone app: metres climbed since it started. */
   altimeter?: {
+    /** Asks to use it. Call from a tap, as part of set-up: reading it never asks by itself. */
+    requestPermission(): Promise<Result>
     watch(onClimb: (metres: number) => void): Stop
   }
   compass: {
