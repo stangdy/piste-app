@@ -1,5 +1,5 @@
 import { KeepAwake } from '@capacitor-community/keep-awake'
-import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core'
+import { registerPlugin, type PluginListenerHandle } from '@capacitor/core'
 import { Directory, Filesystem } from '@capacitor/filesystem'
 import type { BackgroundGeolocationPlugin, Location } from '@capacitor-community/background-geolocation'
 import { Geolocation, type Position } from '@capacitor/geolocation'
@@ -7,10 +7,8 @@ import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics'
 import { tileFileName } from '../../core/tiles'
 import type { Fix } from '../../core/types'
 import type { Failure, Glance, Platform, SearchSheet, SheetListener, SheetRow } from './types'
-import { SEEN_STORE, createWebPlatform } from './web'
+import { createWebPlatform } from './web'
 
-/** Maps seen while browsing are kept up to this many, oldest dropped first, like the service worker on the web. */
-const SEEN_LIMIT = 3000
 /** Saved maps live in the app's own files: not backed up, and never cleared by the phone for space. */
 const KEPT = Directory.LibraryNoCloud
 const MAPS = 'maps'
@@ -25,8 +23,6 @@ const toBase64 = (buffer: ArrayBuffer) => {
 
 /** Between the two knocks for a turn coming up. Milliseconds. */
 const TURN_GAP = 180
-/** How often to check that limit, in tiles kept. */
-const SEEN_CHECK_EVERY = 200
 
 /** The phone reports a negative number for anything it doesn't know. */
 const known = (value: number | null | undefined) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null)
@@ -117,7 +113,6 @@ export function createNativePlatform(win: Window = window): Platform {
     const address = new URL(url, win.location.href)
     return /^https?:$/.test(address.protocol) && address.origin !== win.location.origin
   }
-  let keptSince = 0
   /** What the lock screen last showed, so it isn't sent again unchanged. */
   let lastGlance = ''
 
@@ -132,17 +127,6 @@ export function createNativePlatform(win: Window = window): Platform {
       names = new Set()
     }
     return names
-  }
-  let folderUri: string | null = null
-  const folder = async () => (folderUri ??= (await Filesystem.getUri({ path: MAPS, directory: KEPT })).uri)
-
-  const keepSeen = async (url: string, response: Response) => {
-    const store = await win.caches.open(SEEN_STORE)
-    await store.put(url, response)
-    if (++keptSince < SEEN_CHECK_EVERY) return
-    keptSince = 0
-    const all = await store.keys()
-    await Promise.all(all.slice(0, Math.max(0, all.length - SEEN_LIMIT)).map((request) => store.delete(request)))
   }
 
   return {
@@ -276,18 +260,8 @@ export function createNativePlatform(win: Window = window): Platform {
           return { ok: false, reason: 'failed' }
         }
       },
-      async load(url, signal) {
-        const name = tileFileName(url)
-        if ((await storedNames().catch(() => new Set<string>())).has(name)) {
-          const stored = await win.fetch(Capacitor.convertFileSrc(`${await folder()}/${name}`), { signal }).catch(() => null)
-          if (stored?.ok) return stored
-        }
-        const seen = await (await win.caches.open(SEEN_STORE)).match(url, { ignoreVary: true })
-        if (seen) return seen
-        const response = await win.fetch(url, { signal })
-        if (response.status === 200) void keepSeen(url, response.clone()).catch(() => {})
-        return response
-      },
+      // TileSchemeHandler.swift: the map's own workers fetch tiles from the app, with no trip through the page.
+      tileScheme: 'mapiste-tile',
       // Kept in the app's own files, which the phone doesn't clear for space.
       protect: async () => ({ ok: true, value: undefined }),
     },

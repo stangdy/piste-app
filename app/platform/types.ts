@@ -138,10 +138,10 @@ export interface Platform {
     /** Asks the device not to clear stored maps when it runs short of space. */
     protect(): Promise<Result>
     /**
-     * Only where no service worker can serve stored maps, as in the iPhone app:
-     * the stored copy of a tile, or else fetched and kept for next time.
+     * Only where no service worker can serve stored maps, as in the iPhone app: the
+     * address scheme the device itself answers tiles on, stored copy first, in place of https.
      */
-    load?(url: string, signal: AbortSignal): Promise<Response>
+    tileScheme?: string
   }
   device: {
     /** The languages the person reads, most wanted first, as tags like "fr-FR". */
