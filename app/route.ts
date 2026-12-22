@@ -30,6 +30,8 @@ const AHEAD = 60
 /** The demo moves with every frame, but the instructions keep up at this pace, or after this far. Milliseconds and metres. */
 const DEMO_STEP = 250
 const DEMO_STRIDE = 30
+/** How long the map has to move to a route before a glow runs along it. Milliseconds. */
+const GLOW_AFTER = 700
 /** After a pause, the demo carries on instead of catching up. Seconds. */
 const LONGEST_FRAME = 0.1
 const LIMITS: Difficulty[] = ['novice', 'easy', 'intermediate', 'advanced']
@@ -229,7 +231,18 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     trip = { to, preferred, hardest: limit, stretched: route !== easier, route, follow: createFollower(route.path), length: pathLength(route.path), along: 0, told: false, arrived: false, onClose }
     views.showPath([])
     views.showRoute(route.pieces)
+    // A pin of their own is already there.
+    views.showDestination(to.kind === 'pin' ? null : (route.path.at(-1) ?? null))
     return null
+  }
+
+  /** Shows which way a route goes, once the map has moved to it. */
+  let glowing: ReturnType<typeof setTimeout> | undefined
+  const glow = () => {
+    clearTimeout(glowing)
+    glowing = setTimeout(() => {
+      if (trip && mode() === 'preview') views.glow(trip.route.path)
+    }, GLOW_AFTER)
   }
 
   /** Where the map was before a preview began, to go back to when it ends. */
@@ -247,6 +260,7 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     }
     trip = null
     views.showRoute()
+    views.showDestination(null)
     setMode('browse')
     draw()
     if (wasDemo) {
@@ -282,6 +296,7 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     draw()
     beforePreview?.(true)
     beforePreview = null
+    glow()
   }
 
   const recentre = () => {
@@ -391,6 +406,7 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
       setMode('preview')
       draw()
       fit()
+      glow()
       return null
     },
     fit,

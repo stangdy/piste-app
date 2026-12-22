@@ -274,6 +274,9 @@ dialog[open] { animation: none !important; } }
 .pin { width: 40px; height: 53px; filter: drop-shadow(0 2px 3px rgb(0 0 0 / 60%)); }
 .pin path { fill: #d6006c; stroke: #fff; stroke-width: 2; }
 .pin circle { fill: #fff; }
+/* Where a route ends: dark, so it stands apart from their own pin. */
+.pin.destination path { fill: #14213d; }
+.pin.destination { pointer-events: none; }
 .inset .pin { width: 20px; height: 27px; }
 #aim-pin { position: fixed; z-index: 2; top: 50%; left: 50%; translate: -50% -100%; pointer-events: none; }
 /* The run's colour as a sign at its edge would show it. Its name is always written beside it. */

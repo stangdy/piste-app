@@ -269,3 +269,8 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 ## Place names on satellite
 
 - The satellite view now shows the topo map's place names (villages, hamlets, peaks, lakes, rivers, woods) in white over the photo. Set per resort with `"names": "topo"` on the satellite base map. Works offline, as the topo tiles are already saved with the maps.
+
+## Destination pin and route glow
+
+- A dark pin marks where a route ends, on every view, from the route card through navigation (left off when the destination is their own pin).
+- On the route card, a white glow runs once along the route from start to finish, to show the way it goes. It runs again when a preview ends.

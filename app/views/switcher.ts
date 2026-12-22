@@ -54,6 +54,10 @@ export interface Switcher {
   reveal(at: LatLon, space: { top: number; bottom: number }): void
   /** Shows a pin on every view, or takes it away. */
   showPin(at: LatLon | null): void
+  /** Marks where a route ends on every view, or takes the mark away. */
+  showDestination(at: LatLon | null): void
+  /** Runs a glow once along a route on the big view, to show which way it goes. */
+  glow(path: LatLon[]): void
   /** Shows friends on every view. */
   showFriends(friends: FriendMark[]): void
   /** Calls back when someone presses and holds the map, or drags the pin. */
@@ -87,6 +91,7 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
   let paths: LatLon[][] = []
   let route: [ahead: Piece[], done: LatLon[][]] = [[], []]
   let pin: LatLon | null = null
+  let destination: LatLon | null = null
   let friends: FriendMark[] = []
   let point = (_place: Pointed) => {}
   let tap = (_place: Pointed) => {}
@@ -183,6 +188,8 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
       next.showPath(paths)
       next.showRoute(...route)
       next.showPin(pin)
+      next.showDestination(destination)
+      old.showDestination(null)
       next.showFriends(friends)
       old.showFriends([])
       next.showSpot(spot)
@@ -283,6 +290,14 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
       }
     },
     reveal: (at, space) => main.reveal(at, space, GLIDE),
+    showDestination(at) {
+      destination = at
+      main.showDestination(at)
+      inset.showDestination(at)
+    },
+    glow(path) {
+      main.glow(path)
+    },
     showPin(at) {
       pin = at
       main.showPin(at)

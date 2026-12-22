@@ -9,7 +9,7 @@ import type { Box, ResortPack } from '../../core/resort.ts'
 import type { Piece } from '../../core/route.ts'
 import type { Fix, LatLon } from '../../core/types.ts'
 import type { Drawing } from './scenery.ts'
-import { fadeOf, feature, position, REACH_STATE, routeFeatures } from './layers.ts'
+import { fadeOf, feature, glowAt, position, REACH_STATE, routeFeatures } from './layers.ts'
 import { RANK } from '../../core/reach.ts'
 import type { Difficulty } from '../../core/graph.ts'
 
@@ -64,6 +64,10 @@ export interface MapView {
   reveal(at: LatLon, space: { top: number; bottom: number }, over?: number): void
   /** Shows a pin, or takes it away. */
   showPin(at: LatLon | null): void
+  /** Marks where a route ends, or takes the mark away. */
+  showDestination(at: LatLon | null): void
+  /** Runs a glow once along a path, from its start to its finish, to show which way it goes. */
+  glow(path: LatLon[]): void
   /** Shows friends where they last were. An empty list takes them away. */
   showFriends(friends: FriendMark[]): void
   /** Calls back when someone presses and holds the map, or drags the pin somewhere. */
@@ -110,6 +114,9 @@ export interface Shade {
 }
 
 const MAX_ZOOM = 19
+/** How long a glow takes to run along a route, in milliseconds, and how far past the finish it goes for its tail to leave, as a share of the route. */
+const GLOW_TIME = 1600
+const GLOW_PAST = 0.35
 /** Low enough to see the peaks against the sky. Two fingers can go lower still. Degrees. */
 const TILT = 66
 const MOST_TILT = 80
@@ -333,6 +340,14 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
   pinElement.setAttribute('aria-label', t('Your pin'))
   pinElement.innerHTML = '<svg viewBox="0 0 24 32" aria-hidden="true"><path d="M12 1a11 11 0 0 0-11 11c0 8 11 19 11 19s11-11 11-19A11 11 0 0 0 12 1z"/><circle cx="12" cy="12" r="4"/></svg>'
   const pin = new Marker({ element: pinElement, anchor: 'bottom', draggable: true, opacityWhenCovered: '1' })
+  const endElement = document.createElement('div')
+  endElement.className = 'pin destination'
+  endElement.setAttribute('role', 'img')
+  endElement.setAttribute('aria-label', t('Destination'))
+  endElement.innerHTML = pinElement.innerHTML
+  const end = new Marker({ element: endElement, anchor: 'bottom', opacityWhenCovered: '1' })
+  /** The next frame of a glow along the route, while one runs. */
+  let glowing = 0
   let pinned = false
   const friendMarkers = new globalThis.Map<string, Marker>()
   let point = (_place: Pointed) => {}
@@ -585,6 +600,28 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
       const [highest, lowest] = [top + 60, container.clientHeight - bottom - 30]
       const move = y > lowest ? y - lowest : y < highest ? y - highest : 0
       if (move) map.panBy([0, move], { duration: over })
+    },
+    showDestination(at) {
+      if (!at) return void end.remove()
+      end.setLngLat(position(projection.pin(at))).addTo(map)
+    },
+    glow(path) {
+      void loaded.then(() => {
+        const source = map.getSource<GeoJSONSource>('route-glow')
+        if (!source || !map.getLayer('route-glow')) return
+        cancelAnimationFrame(glowing)
+        source.setData(feature({ type: 'LineString', coordinates: projection.line(path).map(position) }))
+        const began = performance.now()
+        const frame = (now: number) => {
+          const done = Math.min(1, (now - began) / GLOW_TIME)
+          // Quick off the mark, easing into the finish, and on past it for the tail to leave.
+          const eased = 1 - (1 - done) ** 2
+          map.setPaintProperty('route-glow', 'line-gradient', glowAt(eased * (1 + GLOW_PAST)))
+          if (done < 1) glowing = requestAnimationFrame(frame)
+          else source.setData({ type: 'FeatureCollection', features: [] })
+        }
+        glowing = requestAnimationFrame(frame)
+      })
     },
     showPin(at) {
       if (at) pin.setLngLat(position(projection.pin(at)))
