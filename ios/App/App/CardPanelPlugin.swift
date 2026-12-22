@@ -82,7 +82,8 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
         }
         let host = UIHostingController(rootView: PanelView(model: model))
         host.overrideUserInterfaceStyle = .light
-        host.view.backgroundColor = .systemBackground
+        // From iOS 26 the sheet itself is Liquid Glass, see-through over the map as in Apple Maps; a colour here would cover it.
+        if #available(iOS 26, *) { host.view.backgroundColor = .clear } else { host.view.backgroundColor = .systemBackground }
         host.isModalInPresentation = true
         if let sheet = host.sheetPresentationController {
             sheet.delegate = self
@@ -534,7 +535,7 @@ struct ChartBlock: View {
             }
             .frame(height: 130)
             .padding(10)
-            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             HStack {
                 Text(chart.start)
                 Spacer()

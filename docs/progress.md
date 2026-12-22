@@ -368,5 +368,6 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - The standard way: each card is still written once, as page HTML. `app/native-cards.ts` reads it into parts, `core/card.ts` turns them into a short list of standard blocks (title, text, search, shortcuts, buttons, figures, list, toggle, slider, chart), and the phone draws those. Taps and changes go back to the page's own elements, so the logic stays in one place. Hints in the HTML: `data-card` (search, shortcuts, skip), `data-symbol` (an SF Symbol), `data-tone="warning"`, `data-chart` (the height chart's data, as JSON).
 - Sizes like Apple Maps: folded to the search bar, half way for long cards (the map then fits the run above it), and full. Pulling a card with a close button down to folded closes it.
 - The height chart is Apple's Charts, with sliding along it moving the dot on the map.
+- On iOS 26 the panel is Liquid Glass (see-through, frosted), as Apple Maps; solid white on older iPhones.
 - Words with colour marks (a route's runs, "from the top" lists) keep their dots and lift squares natively: `pieces` on text and list blocks.
 - Still web cards in the app: the menu, SOS, friends, languages, resorts, webcams, map layers and the set-up screens. The panel steps aside while one is open. Those are next.
