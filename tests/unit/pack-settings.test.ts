@@ -70,4 +70,12 @@ describe('resort settings for imperfect map data', () => {
     const names = liftNames({ leaveOut: [14], lifts: { Alpha: [], Beta: [] } })
     expect(names).not.toContain('Carpet')
   })
+
+  it('keeps which drawn map puts its place names over a picture', () => {
+    const baseMaps = [
+      { id: 'photo', name: 'Photo', tiles: 'https://example.test/{z}/{x}/{y}.jpg', maxZoom: 18, names: 'drawn', attribution: 'Photo' },
+      { id: 'drawn', name: 'Drawn', tiles: 'https://example.test/{z}/{x}/{y}.pbf', maxZoom: 15, style: 'plan-ign', attribution: 'Drawn' },
+    ]
+    expect(build({ baseMaps }).pack.baseMaps[0]!.names).toBe('drawn')
+  })
 })

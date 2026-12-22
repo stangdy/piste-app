@@ -20,13 +20,30 @@ function layersOf(base: BaseMap): LayerSpecification[] {
   return parts.map((part) => ({ ...part, id: `${source}: ${part.id}`, source }) as LayerSpecification)
 }
 
-const baseLayers = (base: BaseMap): string[] => layersOf(base).map((layer) => layer.id)
+/** Map labels that are about the ground itself, not heights or numbers. */
+const isPlaceName = (layer: LayerSpecification) => layer.type === 'symbol' && layer.id.includes('toponyme') && !layer.id.includes('cote de courbe')
+
+/** Another map's place names, made to read on a photo: white, with a soft dark edge. */
+function namesOver(base: BaseMap, all: BaseMap[]): LayerSpecification[] {
+  const from = all.find((each) => each.id === base.names)
+  if (!from) return []
+  return layersOf(from).filter(isPlaceName).map((layer) => {
+    const water = layer.id.includes('hydro')
+    return {
+      ...layer,
+      id: `${sourceOf(base)} names: ${layer.id}`,
+      paint: { 'text-color': water ? '#d6ecff' : '#ffffff', 'text-halo-color': 'rgba(0, 0, 0, 0.7)', 'text-halo-width': 1.6, 'text-halo-blur': 0.6 },
+    } as LayerSpecification
+  })
+}
+
+const baseLayers = (base: BaseMap, all: BaseMap[]): string[] => [...layersOf(base), ...namesOver(base, all)].map((layer) => layer.id)
 
 /** Satellite or topo, with runs and lifts drawn on top. */
 function realStyle(pack: ResortPack, heightTiles: Heights): StyleSpecification {
   const round = { 'line-cap': 'round', 'line-join': 'round' } as const
   const background = pack.baseMaps.flatMap((base, i) =>
-    layersOf(base).map((layer) => ({ ...layer, layout: { ...layer.layout, visibility: i === 0 ? 'visible' : 'none' } }) as LayerSpecification),
+    [...layersOf(base), ...namesOver(base, pack.baseMaps)].map((layer) => ({ ...layer, layout: { ...layer.layout, visibility: i === 0 ? 'visible' : 'none' } }) as LayerSpecification),
   )
   const heights = heightSource(heightTiles)
   return {
@@ -107,7 +124,7 @@ export function createRealMap(container: HTMLElement, pack: ResortPack, up: numb
     },
     showBase(index) {
       base = index
-      pack.baseMaps.forEach((each, i) => view.showLayers(baseLayers(each), i === base))
+      pack.baseMaps.forEach((each, i) => view.showLayers(baseLayers(each, pack.baseMaps), i === base))
       shade()
     },
   }

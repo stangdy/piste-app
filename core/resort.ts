@@ -15,6 +15,8 @@ export interface BaseMap {
   maxZoom: number
   /** For maps drawn on the phone, the name of a file in styles/. Pictures have none. */
   style?: string
+  /** For pictures, the id of a drawn map whose place names (villages, peaks, lakes) go on top. */
+  names?: string
   attribution: string
 }
 

@@ -265,3 +265,7 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 
 - Pressing End or Done in a preview now goes back to the route card (Start / Preview / Steps) with the route overview, instead of closing the route. The close button still closes it.
 - Removed a `node_modules` link that the roads-and-cars change committed by mistake, and made the ignore rule cover links too.
+
+## Place names on satellite
+
+- The satellite view now shows the topo map's place names (villages, hamlets, peaks, lakes, rivers, woods) in white over the photo. Set per resort with `"names": "topo"` on the satellite base map. Works offline, as the topo tiles are already saved with the maps.
