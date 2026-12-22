@@ -1,4 +1,4 @@
-import type { Card } from '../../core/card.ts'
+import type { Card, Piece } from '../../core/card.ts'
 import type { Fix } from '../../core/types'
 
 export type Failure = 'unsupported' | 'denied' | 'failed'
@@ -29,7 +29,41 @@ export interface SheetSection {
 }
 
 /** What happens in the phone's own panel: a press, a switch or slider moved, or the panel moved. */
-export type CardEvent = { type: 'tap'; id: string } | { type: 'change'; id: string; value: number } | { type: 'top'; top: number }
+/** The buttons that float on the map, for the phone to draw as its own. */
+export interface Controls {
+  /** Down the right, in a stack, top to bottom. */
+  buttons: { id: string; label: string; symbol?: string; text?: string; on: boolean }[]
+  /** The compass: which way north is on screen, in degrees clockwise. */
+  compass?: { id: string; label: string; north: number; on: boolean }
+  /** Where they sit: from the top of the screen, or this far above the panel. Points. */
+  top?: number
+  abovePanel?: number
+  /** From the right of the screen. Points. */
+  right: number
+  big: boolean
+  hidden: boolean
+}
+
+/** The next turn, along the top while on the way, for the phone to draw as its own. */
+export interface Banner {
+  id: string
+  way: string
+  far: string
+  now: Piece[]
+  next: Piece[]
+  /** The steps after this one, for a list pulled down from the banner. */
+  steps: { way: string; far: string; now: Piece[] }[]
+  hidden: boolean
+  big: boolean
+}
+
+export type CardEvent =
+  | { type: 'tap'; id: string }
+  | { type: 'change'; id: string; value: number }
+  | { type: 'input'; id: string; value: string }
+  | { type: 'top'; top: number }
+  /** The sheet over the panel was swiped away. */
+  | { type: 'dismissed' }
 
 /** Everything the search sheet shows. Rows are found by `searchable` titles as they type. */
 export interface SearchSheet {
@@ -99,6 +133,12 @@ export interface Platform {
     show(card: Card): void
     /** Out of the way, while a panel on the page is open. */
     hide(): void
+    /** A sheet over the panel, for a menu, drawn the same way as a card. A different card replaces the one up. */
+    present(card: Card): void
+    dismiss(): void
+    /** The buttons floating on the map, drawn by the phone. */
+    controls(state: Controls): void
+    banner(state: Banner): void
     listen(listener: (event: CardEvent) => void): void
   }
   /** Only in the iPhone app: the phone's own sliding sheet for "Where to?". */

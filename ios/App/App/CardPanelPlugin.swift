@@ -15,7 +15,29 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "show", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "hide", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "present", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "dismiss", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "controls", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "banner", returnType: CAPPluginReturnPromise),
     ]
+
+    /// The next turn, along the top, while on the way.
+    private let bannerModel = BannerModel()
+    private var bannerHost: UIHostingController<BannerView>?
+    private var bannerHeight: NSLayoutConstraint?
+
+    /// The buttons floating on the map: drawn here, placed from the top, or just above the panel as it moves.
+    private let controlsModel = ControlsModel()
+    private var controlsHost: UIHostingController<ControlsView>?
+    private var controlsTop: NSLayoutConstraint?
+    private var controlsRight: NSLayoutConstraint?
+
+    /// The sheet over the panel, for a menu, as Apple Maps' sheets over its own.
+    private let sheetModel = PanelModel()
+    private var sheetHost: UIHostingController<PanelView>?
+    private var sheetWatching: AnyCancellable?
+    private var sheetName = ""
+    static let fitted = UISheetPresentationController.Detent.Identifier("fitted")
 
     private let model = PanelModel()
     private var host: UIHostingController<PanelView>?
@@ -34,6 +56,13 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
     override public func load() {
         model.tap = { [weak self] id in self?.notifyListeners("tap", data: ["id": id]) }
         model.change = { [weak self] id, value in self?.notifyListeners("change", data: ["id": id, "value": value]) }
+        model.input = { [weak self] id, value in self?.notifyListeners("input", data: ["id": id, "value": value]) }
+        sheetModel.tap = model.tap
+        sheetModel.change = model.change
+        sheetModel.input = model.input
+        sheetWatching = sheetModel.$sizes.removeDuplicates().sink { [weak self] _ in
+            DispatchQueue.main.async { self?.fitSheet() }
+        }
         // Measured anew: the panel grows or shrinks to suit.
         watching = model.$sizes.removeDuplicates().sink { [weak self] _ in
             DispatchQueue.main.async {
@@ -73,6 +102,188 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
         }
     }
 
+    @objc func controls(_ call: CAPPluginCall) {
+        guard let data = try? JSONSerialization.data(withJSONObject: call.options ?? [:]),
+              let state = try? JSONDecoder().decode(ControlsState.self, from: data)
+        else { return call.reject("Not controls") }
+        DispatchQueue.main.async {
+            defer { call.resolve() }
+            if self.controlsHost == nil { self.addControls() }
+            let moved = state.top != self.controlsModel.state.top || state.abovePanel != self.controlsModel.state.abovePanel
+            self.controlsModel.state = state
+            // The view has a little room around the buttons, for the glass's edge.
+            self.controlsRight?.constant = -CGFloat(state.right) + 4
+            if self.controlsTop?.constant == 0 { self.placeControls() }
+            if moved { UIView.animate(withDuration: 0.3) { self.placeControls(); self.controlsHost?.view.superview?.layoutIfNeeded() } }
+            UIView.animate(withDuration: 0.2) { self.controlsHost?.view.alpha = state.hidden ? 0 : 1 }
+        }
+    }
+
+    @objc func banner(_ call: CAPPluginCall) {
+        guard let data = try? JSONSerialization.data(withJSONObject: call.options ?? [:]),
+              let state = try? JSONDecoder().decode(BannerState.self, from: data)
+        else { return call.reject("Not a banner") }
+        DispatchQueue.main.async {
+            defer { call.resolve() }
+            if self.bannerHost == nil { self.addBanner() }
+            guard let host = self.bannerHost else { return }
+            let showing = !self.bannerModel.state.hidden
+            withAnimation(.easeInOut(duration: 0.25)) { self.bannerModel.state = state }
+            if state.hidden || state.steps.isEmpty { self.bannerModel.open = false }
+            self.fitBanner(animated: false)
+            if state.hidden == showing {
+                UIView.animate(withDuration: 0.3, delay: 0, usingSpringWithDamping: 0.85, initialSpringVelocity: 0) {
+                    host.view.alpha = state.hidden ? 0 : 1
+                    host.view.transform = state.hidden ? CGAffineTransform(translationX: 0, y: -30) : .identity
+                }
+            }
+        }
+    }
+
+    /// As tall as what it shows, at the width it has.
+    private func fitBanner(animated: Bool) {
+        guard let host = bannerHost else { return }
+        let width = host.view.bounds.width > 0 ? host.view.bounds.width : (host.view.superview?.bounds.width ?? 390) - 24
+        let height = host.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude)).height
+        guard height != bannerHeight?.constant else { return }
+        bannerHeight?.constant = height
+        if animated {
+            UIView.animate(withDuration: 0.4, delay: 0, usingSpringWithDamping: 0.86, initialSpringVelocity: 0) { host.view.superview?.layoutIfNeeded() }
+        }
+    }
+
+    private func addBanner() {
+        guard let parent = bridge?.viewController else { return }
+        bannerModel.resize = { [weak self] in DispatchQueue.main.async { self?.fitBanner(animated: true) } }
+        let host = UIHostingController(rootView: BannerView(model: bannerModel, tap: { [weak self] id in self?.notifyListeners("tap", data: ["id": id]) }))
+        host.view.backgroundColor = .clear
+        host.view.translatesAutoresizingMaskIntoConstraints = false
+        host.view.alpha = 0
+        parent.addChild(host)
+        parent.view.addSubview(host.view)
+        host.didMove(toParent: parent)
+        let height = host.view.heightAnchor.constraint(equalToConstant: 100)
+        NSLayoutConstraint.activate([
+            host.view.topAnchor.constraint(equalTo: parent.view.safeAreaLayoutGuide.topAnchor, constant: 8),
+            host.view.leadingAnchor.constraint(equalTo: parent.view.safeAreaLayoutGuide.leadingAnchor, constant: 12),
+            host.view.trailingAnchor.constraint(equalTo: parent.view.safeAreaLayoutGuide.trailingAnchor, constant: -12),
+            height,
+        ])
+        bannerHeight = height
+        bannerHost = host
+    }
+
+    private func addControls() {
+        guard let parent = bridge?.viewController else { return }
+        let host = UIHostingController(rootView: ControlsView(model: controlsModel, tap: { [weak self] id in self?.notifyListeners("tap", data: ["id": id]) }))
+        host.view.backgroundColor = .clear
+        host.sizingOptions = .intrinsicContentSize
+        host.view.translatesAutoresizingMaskIntoConstraints = false
+        parent.addChild(host)
+        parent.view.addSubview(host.view)
+        host.didMove(toParent: parent)
+        let top = host.view.topAnchor.constraint(equalTo: parent.view.topAnchor)
+        let right = host.view.trailingAnchor.constraint(equalTo: parent.view.trailingAnchor)
+        NSLayoutConstraint.activate([top, right])
+        controlsTop = top
+        controlsRight = right
+        controlsHost = host
+    }
+
+    /// From the top, or above the panel, wherever the panel is now.
+    private func placeControls() {
+        guard let view = controlsHost?.view else { return }
+        let state = controlsModel.state
+        if let above = state.abovePanel {
+            let panelTop = lastTop > 0 ? lastTop : view.window?.bounds.height ?? UIScreen.main.bounds.height
+            controlsTop?.constant = panelTop - CGFloat(above) - view.intrinsicContentSize.height + 4
+        } else {
+            controlsTop?.constant = CGFloat(state.top ?? 60) - 4
+        }
+    }
+
+    @objc func present(_ call: CAPPluginCall) {
+        guard let data = try? JSONSerialization.data(withJSONObject: call.options ?? [:]),
+              let card = try? JSONDecoder().decode(PanelCard.self, from: data)
+        else { return call.reject("Not a card") }
+        DispatchQueue.main.async {
+            defer { call.resolve() }
+            // The same sheet, changed: drawn anew where it is.
+            if let host = self.sheetHost, card.name == self.sheetName, host.presentingViewController != nil {
+                withAnimation(.easeInOut(duration: 0.2)) { self.sheetModel.card = card }
+                return
+            }
+            // Another one: the one up goes, and this one comes.
+            self.sheetName = card.name
+            let old = self.sheetHost
+            self.sheetHost = nil
+            let open = {
+                self.sheetModel.sizes = PanelSizes()
+                self.sheetModel.card = card
+                self.presentSheet()
+            }
+            if let old, old.presentingViewController != nil { old.dismiss(animated: true, completion: open) } else { open() }
+        }
+    }
+
+    @objc func dismiss(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            self.sheetName = ""
+            self.sheetHost?.dismiss(animated: true)
+            self.sheetHost = nil
+            call.resolve()
+        }
+    }
+
+    private func presentSheet() {
+        guard var parent = bridge?.viewController else { return }
+        while let above = parent.presentedViewController, !above.isBeingDismissed { parent = above }
+        let host = UIHostingController(rootView: PanelView(model: sheetModel))
+        host.overrideUserInterfaceStyle = .light
+        // The first-time set-up: the whole screen, opaque, and not to be pulled away. Set before anything
+        // asks for its presentation, which fixes the style.
+        if sheetModel.card.full == true {
+            host.view.backgroundColor = .systemBackground
+            host.modalPresentationStyle = .fullScreen
+            host.modalTransitionStyle = .crossDissolve
+            sheetHost = host
+            parent.present(host, animated: true)
+            return
+        }
+        if #available(iOS 26, *) { host.view.backgroundColor = .clear } else { host.view.backgroundColor = .systemBackground }
+        host.presentationController?.delegate = self
+        if let sheet = host.sheetPresentationController {
+            sheet.prefersGrabberVisible = true
+            // On iOS 26 the system's own corners, which follow the screen's; before, a fixed curve.
+            if #unavailable(iOS 26) { sheet.preferredCornerRadius = 22 }
+            sheet.prefersScrollingExpandsWhenScrolledToEdge = true
+            sheet.detents = [.large()]
+        }
+        sheetHost = host
+        fitSheet()
+        parent.present(host, animated: true)
+    }
+
+    /// As tall as what it shows, up to the full screen; pulled up, it goes full.
+    private func fitSheet() {
+        guard sheetModel.card.full != true, let sheet = sheetHost?.sheetPresentationController else { return }
+        let full = sheetModel.sizes.full
+        let gap = sheetHost?.view.window?.safeAreaInsets.bottom ?? bridge?.viewController?.view.window?.safeAreaInsets.bottom ?? 0
+        sheet.animateChanges {
+            sheet.detents = [.custom(identifier: CardPanelPlugin.fitted) { context in min(max(200, full - gap + 8), context.maximumDetentValue) }, .large()]
+            if sheet.selectedDetentIdentifier == nil { sheet.selectedDetentIdentifier = CardPanelPlugin.fitted }
+            sheet.invalidateDetents()
+        }
+    }
+
+    /// Swiped away: the page closes its dialog.
+    public func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+        guard presentationController.presentedViewController === sheetHost else { return }
+        sheetHost = nil
+        sheetName = ""
+        notifyListeners("dismissed", data: [:])
+    }
+
     private func present() {
         guard let parent = bridge?.viewController else { return }
         // Wait until the app is on screen, as it may not be at first.
@@ -88,7 +299,7 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
         if let sheet = host.sheetPresentationController {
             sheet.delegate = self
             sheet.prefersGrabberVisible = true
-            sheet.preferredCornerRadius = 16
+            if #unavailable(iOS 26) { sheet.preferredCornerRadius = 16 }
             sheet.prefersScrollingExpandsWhenScrolledToEdge = false
             sheet.prefersEdgeAttachedInCompactHeight = true
             sheet.widthFollowsPreferredContentSizeWhenEdgeAttached = true
@@ -146,7 +357,12 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
         // Where it is on screen now, part-way through any slide.
         let top = (view.layer.presentation() ?? view.layer).convert(CGPoint.zero, to: nil).y
         let now = CACurrentMediaTime()
-        defer { lastTop = top; lastTime = now }
+        defer {
+            lastTop = top
+            lastTime = now
+            // Buttons kept above the panel move with it, in the same frame.
+            if controlsModel.state.abovePanel != nil { placeControls() }
+        }
         guard abs(top - lastTop) >= 0.5 else {
             // Come to rest: where it really is, in place of the last guess ahead.
             if abs(top - lastSent) >= 0.5 { send(top) }
@@ -239,6 +455,26 @@ struct PanelChart: Decodable, Hashable {
     let read: String
 }
 
+struct PanelRow: Decodable, Hashable, Identifiable {
+    let id: String
+    let label: String
+    let detail: String?
+    let symbol: String?
+    let colour: String?
+    let letter: String?
+    let image: String?
+    let on: Bool?
+    let danger: Bool?
+    let button: String?
+    let done: Bool?
+}
+
+struct PanelOption: Decodable, Hashable, Identifiable {
+    let id: String
+    let label: String
+    let on: Bool
+}
+
 struct PanelFigure: Decodable, Hashable {
     let value: String
     let label: String
@@ -251,13 +487,17 @@ enum PanelBlock: Decodable, Hashable {
     case shortcuts([PanelShortcut])
     case buttons([PanelButton])
     case figures([PanelFigure])
-    case list([String], pieces: [[PanelPiece]?]?)
+    case list([String], pieces: [[PanelPiece]?]?, details: [String?]?)
     case toggle(id: String, label: String, on: Bool)
     case slider(id: String, label: String, min: Double, max: Double, step: Double, value: Double)
     case chart(PanelChart)
+    case section(String)
+    case rows([PanelRow], tiles: Bool)
+    case field(id: String, label: String, value: String, code: Bool, go: PanelButton?)
+    case choice(label: String, options: [PanelOption], note: String?)
     case unknown
 
-    private enum Keys: String, CodingKey { case type, text, detail, close, tone, go, menu, items, id, label, on, min, max, step, value, pieces }
+    private enum Keys: String, CodingKey { case type, text, detail, close, tone, go, menu, items, id, label, on, min, max, step, value, pieces, tiles, code, options, note, details }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
@@ -268,17 +508,28 @@ enum PanelBlock: Decodable, Hashable {
         case "shortcuts": self = .shortcuts(try c.decode([PanelShortcut].self, forKey: .items))
         case "buttons": self = .buttons(try c.decode([PanelButton].self, forKey: .items))
         case "figures": self = .figures(try c.decode([PanelFigure].self, forKey: .items))
-        case "list": self = .list(try c.decode([String].self, forKey: .items), pieces: try c.decodeIfPresent([[PanelPiece]?].self, forKey: .pieces))
+        case "list": self = .list(try c.decode([String].self, forKey: .items), pieces: try c.decodeIfPresent([[PanelPiece]?].self, forKey: .pieces), details: try c.decodeIfPresent([String?].self, forKey: .details))
         case "toggle": self = .toggle(id: try c.decode(String.self, forKey: .id), label: try c.decode(String.self, forKey: .label), on: try c.decode(Bool.self, forKey: .on))
         case "slider":
             self = .slider(id: try c.decode(String.self, forKey: .id), label: try c.decode(String.self, forKey: .label), min: try c.decode(Double.self, forKey: .min), max: try c.decode(Double.self, forKey: .max), step: try c.decode(Double.self, forKey: .step), value: try c.decode(Double.self, forKey: .value))
         case "chart": self = .chart(try PanelChart(from: decoder))
+        case "section": self = .section(try c.decode(String.self, forKey: .text))
+        case "rows": self = .rows(try c.decode([PanelRow].self, forKey: .items), tiles: try c.decodeIfPresent(Bool.self, forKey: .tiles) ?? false)
+        case "field":
+            self = .field(id: try c.decode(String.self, forKey: .id), label: try c.decode(String.self, forKey: .label), value: try c.decode(String.self, forKey: .value), code: try c.decodeIfPresent(Bool.self, forKey: .code) ?? false, go: try c.decodeIfPresent(PanelButton.self, forKey: .go))
+        case "choice":
+            self = .choice(label: try c.decode(String.self, forKey: .label), options: try c.decode([PanelOption].self, forKey: .options), note: try c.decodeIfPresent(String.self, forKey: .note))
         default: self = .unknown
         }
     }
 
     var isSearch: Bool {
         if case .search = self { return true }
+        return false
+    }
+
+    var isButtons: Bool {
+        if case .buttons = self { return true }
         return false
     }
 
@@ -296,6 +547,7 @@ struct PanelCard: Decodable {
     var blocks: [PanelBlock] = []
     var close: String?
     var big = false
+    var full: Bool?
 }
 
 struct PanelSizes: Equatable {
@@ -308,6 +560,7 @@ final class PanelModel: ObservableObject {
     @Published var sizes = PanelSizes()
     var tap: (String) -> Void = { _ in }
     var change: (String, Double) -> Void = { _, _ in }
+    var input: (String, String) -> Void = { _, _ in }
 }
 
 // MARK: How every card is drawn
@@ -325,6 +578,10 @@ struct PanelView: View {
     @ObservedObject var model: PanelModel
 
     var body: some View {
+        if model.card.full == true { FullScreenView(model: model) } else { panel }
+    }
+
+    private var panel: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 ForEach(Array(model.card.blocks.enumerated()), id: \.offset) { index, block in
@@ -352,6 +609,51 @@ struct PanelView: View {
             let sizes = PanelSizes(compact: top > 0 ? top + BOTTOM : 0, full: last + BOTTOM)
             if sizes != model.sizes { model.sizes = sizes }
         }
+    }
+}
+
+/// A screen of its own, as the phone's own set-up: a small button back at the top, a big title, and the
+/// button onwards kept at the bottom.
+struct FullScreenView: View {
+    @ObservedObject var model: PanelModel
+
+    var body: some View {
+        let blocks = model.card.blocks
+        let titled = blocks.firstIndex(where: \.isTop) ?? 0
+        let before = Array(blocks[..<titled])
+        let last = blocks.last.flatMap { $0.isButtons ? $0 : nil }
+        let middle = Array(blocks[titled..<(blocks.count - (last == nil ? 0 : 1))])
+        VStack(spacing: 0) {
+            HStack {
+                ForEach(Array(before.enumerated()), id: \.offset) { _, block in BlockView(block: block, model: model).fixedSize() }
+                Spacer()
+            }
+            .frame(minHeight: 44)
+            .padding(.horizontal, 12)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    ForEach(Array(middle.enumerated()), id: \.offset) { index, block in
+                        if index == 0, case let .title(text, _, _) = block {
+                            Text(text).font(.largeTitle.bold()).fixedSize(horizontal: false, vertical: true).padding(.top, 8)
+                        } else {
+                            BlockView(block: block, model: model)
+                        }
+                    }
+                }
+                .padding(.horizontal, 24)
+                .padding(.bottom, 24)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollDisabledWhenFits()
+            if let last {
+                BlockView(block: last, model: model)
+                    .padding(.horizontal, 24)
+                    .padding(.top, 8)
+                    .padding(.bottom, 12)
+            }
+        }
+        .dynamicTypeSize(model.card.big ? .xxLarge : .large)
+        .controlSize(.large)
     }
 }
 
@@ -390,7 +692,7 @@ struct BlockView: View {
                 Label { Text(text) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange) }
                     .font(.subheadline.weight(.semibold))
             } else {
-                Text(text).font(tone == "secondary" ? .subheadline : .body).foregroundStyle(tone == "secondary" ? .secondary : .primary)
+                Text(text).font(tone == "small" ? .footnote : tone == "secondary" ? .subheadline : .body).foregroundStyle(tone == "body" ? .primary : .secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         case let .search(go, menu):
@@ -404,7 +706,7 @@ struct BlockView: View {
                     .font(.body.weight(.medium))
                     .padding(.horizontal, 12)
                     .frame(minHeight: model.card.big ? 60 : 46)
-                    .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .background(Color(.tertiarySystemFill), in: Capsule())
                 }
                 .buttonStyle(.plain)
                 if let menu {
@@ -455,11 +757,22 @@ struct BlockView: View {
                         }
                         .font(.body.weight(.semibold))
                         .frame(maxWidth: .infinity, minHeight: model.card.big ? 60 : 48)
-                        .foregroundStyle(item.style == "primary" ? Color.white : Color.accentColor)
-                        .background(item.style == "primary" ? Color.accentColor : item.style == "tinted" ? Color.accentColor.opacity(0.15) : Color(.tertiarySystemFill),
-                                    in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .foregroundStyle(item.style == "primary" || item.style == "danger" ? Color.white : Color.accentColor)
+                        .background(item.style == "danger" ? Color(.systemRed) : item.style == "primary" ? Color.accentColor : item.style == "tinted" ? Color.accentColor.opacity(0.15) : Color(.tertiarySystemFill),
+                                    in: Capsule())
                     }
                     }
+                }
+            }
+        case let .figures(items) where items.count <= 3:
+            // As Apple Maps' trip card: a few big figures, spread across and centred.
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                    VStack(spacing: 0) {
+                        Text(item.value).font(.system(size: model.card.big ? 40 : 34, weight: .semibold, design: .rounded)).monospacedDigit()
+                        Text(item.label).font(.title3).foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity)
                 }
             }
         case let .figures(items):
@@ -472,11 +785,17 @@ struct BlockView: View {
                 }
                 Spacer(minLength: 0)
             }
-        case let .list(items, pieces):
+        case let .list(items, pieces, details):
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-                    Label { (pieces?[index].map(marked) ?? Text(item)).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "circle.fill").font(.system(size: 6)).foregroundStyle(.secondary) }
-                        .font(.subheadline)
+                    HStack(alignment: .firstTextBaseline) {
+                        Label { (pieces?[index].map(marked) ?? Text(item)).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "circle.fill").font(.system(size: 6)).foregroundStyle(.secondary) }
+                        if let detail = details?[index] ?? nil {
+                            Spacer(minLength: 8)
+                            Text(detail).foregroundStyle(.secondary).monospacedDigit()
+                        }
+                    }
+                    .font(.subheadline)
                 }
             }
         case let .toggle(id, label, on):
@@ -486,6 +805,32 @@ struct BlockView: View {
             SliderBlock(id: id, label: label, range: min...Swift.max(min + step, max), step: step, value: value, model: model)
         case let .chart(chart):
             ChartBlock(chart: chart, model: model)
+        case let .section(text):
+            Text(text).font(.title3.bold()).padding(.top, 6).fixedSize(horizontal: false, vertical: true)
+        case let .rows(items, tiles):
+            if tiles { TilesBlock(items: items, model: model) } else { RowsBlock(items: items, model: model) }
+        case let .field(id, label, value, code, go):
+            HStack(spacing: 10) {
+                FieldBlock(id: id, label: label, value: value, code: code, model: model)
+                if let go {
+                    Button { model.tap(go.id) } label: {
+                        Text(go.label).font(.body.weight(.semibold)).padding(.horizontal, 22)
+                            .frame(minHeight: model.card.big ? 60 : 48)
+                            .foregroundStyle(go.style == "primary" ? Color.white : Color.accentColor)
+                            .background(go.style == "primary" ? Color.accentColor : Color(.tertiarySystemFill), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        case let .choice(label, options, note):
+            VStack(alignment: .leading, spacing: 8) {
+                if !label.isEmpty { Text(label).font(.body.weight(.medium)) }
+                Picker(label, selection: Binding(get: { options.first(where: \.on)?.id ?? "" }, set: { model.tap($0) })) {
+                    ForEach(options) { option in Text(option.label).tag(option.id) }
+                }
+                .pickerStyle(.segmented)
+                if let note { Text(note).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+            }
         case .unknown:
             EmptyView()
         }
@@ -554,7 +899,7 @@ struct ChartBlock: View {
             }
             .frame(height: 130)
             .padding(10)
-            .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             HStack {
                 Text(chart.start)
                 Spacer()
@@ -649,5 +994,445 @@ private extension View {
     /// A bubble beside the button, rather than a panel from the bottom, where the phone can.
     @ViewBuilder func compactPopover() -> some View {
         if #available(iOS 16.4, *) { self.presentationCompactAdaptation(.popover) } else { self }
+    }
+}
+
+// MARK: Lists, pictures and text boxes, for the sheets
+
+/// A picture the page sent as a `data:` address.
+func pictureFrom(_ address: String?) -> UIImage? {
+    guard let address, let comma = address.firstIndex(of: ","), address[..<comma].hasSuffix(";base64") else { return nil }
+    return Data(base64Encoded: String(address[address.index(after: comma)...])).flatMap(UIImage.init(data:))
+}
+
+/// Lines to tap, grouped in a rounded box as in the phone's settings. Calls for help are big red buttons instead.
+struct RowsBlock: View {
+    let items: [PanelRow]
+    @ObservedObject var model: PanelModel
+
+    var body: some View {
+        if items.allSatisfy({ $0.danger == true }) {
+            VStack(spacing: 10) {
+                ForEach(items) { item in
+                    Button { model.tap(item.id) } label: {
+                        VStack(spacing: 2) {
+                            Label(item.label, systemImage: "phone.fill").font(.title3.bold())
+                            if let detail = item.detail { Text(detail).font(.subheadline.weight(.medium)).opacity(0.9) }
+                        }
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: model.card.big ? 76 : 64)
+                        .background(Color(.systemRed), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        } else {
+            VStack(spacing: 0) {
+                ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                    if index > 0 { Divider().padding(.leading, lead(item)) }
+                    Button { model.tap(item.id) } label: { line(item) }.buttonStyle(RowStyle())
+                }
+            }
+            .background(Color(.secondarySystemBackground).opacity(0.85), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        }
+    }
+
+    private func lead(_ item: PanelRow) -> CGFloat { item.symbol != nil || item.letter != nil || item.image != nil || item.colour != nil ? 60 : 16 }
+
+    private func line(_ item: PanelRow) -> some View {
+        HStack(spacing: 12) {
+            if let picture = pictureFrom(item.image) {
+                Image(uiImage: picture).resizable().scaledToFill().frame(width: 44, height: 32).clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            } else if let symbol = item.symbol {
+                Image(systemName: symbol).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                    .frame(width: 32, height: 32)
+                    .background(item.colour.map(Color.init(hex:)) ?? Color(.systemGray), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            } else if let letter = item.letter {
+                Text(letter).font(.headline).foregroundStyle(.white).frame(width: 32, height: 32).background(Color(.systemIndigo), in: Circle())
+            } else if let colour = item.colour {
+                Circle().fill(Color(hex: colour)).frame(width: 26, height: 26).overlay(Circle().strokeBorder(.white.opacity(0.6), lineWidth: 1.5))
+            }
+            VStack(alignment: .leading, spacing: 1) {
+                Text(item.label).font(.body).foregroundStyle(.primary)
+                if let detail = item.detail { Text(detail).font(.subheadline).foregroundStyle(.secondary) }
+            }
+            Spacer(minLength: 0)
+            if let words = item.button {
+                // As an App Store Get button: filled to ask, a tick once done.
+                Label { Text(words) } icon: { if item.done == true { Image(systemName: "checkmark") } }
+                    .labelStyle(.titleAndIcon)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(item.done == true ? Color.green : Color.accentColor)
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 34)
+                    .background((item.done == true ? Color.green : Color.accentColor).opacity(0.14), in: Capsule())
+            } else {
+                Image(systemName: item.on == true ? "checkmark" : "chevron.right")
+                    .font(.system(size: item.on == true ? 16 : 13, weight: .semibold))
+                    .foregroundStyle(item.on == true ? Color.accentColor : Color(.tertiaryLabel))
+            }
+        }
+        .padding(.horizontal, 16)
+        .frame(minHeight: model.card.big ? 64 : 52)
+        .contentShape(Rectangle())
+    }
+}
+
+private struct RowStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.background(configuration.isPressed ? Color(.systemFill) : Color.clear)
+    }
+}
+
+/// Pictures to choose from, side by side, as the maps in Apple Maps' map chooser.
+struct TilesBlock: View {
+    let items: [PanelRow]
+    @ObservedObject var model: PanelModel
+
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
+            ForEach(items) { item in
+                Button { model.tap(item.id) } label: {
+                    VStack(spacing: 6) {
+                        // A box of its own size, with the picture filling it, so a wide picture can't widen the grid.
+                        Color(.systemTeal).opacity(0.3)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 72)
+                            .overlay {
+                                if let picture = pictureFrom(item.image) { Image(uiImage: picture).resizable().scaledToFill() }
+                                else { Image(systemName: "map.fill").font(.title).foregroundStyle(Color(.systemTeal)) }
+                            }
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(item.on == true ? Color.accentColor : Color.clear, lineWidth: 3))
+                        Text(item.label).font(.footnote.weight(item.on == true ? .semibold : .regular))
+                            .foregroundStyle(item.on == true ? Color.accentColor : Color.primary)
+                            .lineLimit(2).multilineTextAlignment(.center)
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+}
+
+/// A box to type in. What is typed goes to the page as it is typed; what the page puts there shows unless they're typing.
+struct FieldBlock: View {
+    let id: String
+    let label: String
+    let value: String
+    let code: Bool
+    @ObservedObject var model: PanelModel
+    @State private var text = ""
+    @FocusState private var typing: Bool
+
+    var body: some View {
+        TextField(label, text: $text)
+            .focused($typing)
+            .textInputAutocapitalization(code ? .characters : .words)
+            .autocorrectionDisabled(code)
+            .font(.body)
+            .padding(.horizontal, 14)
+            .frame(minHeight: model.card.big ? 60 : 48)
+            .background(Color(.tertiarySystemFill), in: Capsule())
+            .onAppear { text = value }
+            .onChange(of: value) { new in if !typing { text = new } }
+            .onChange(of: text) { new in if new != value { model.input(id, new) } }
+    }
+}
+
+// MARK: The buttons floating on the map
+
+struct ControlsButton: Decodable, Hashable, Identifiable {
+    let id: String
+    let label: String
+    let symbol: String?
+    let text: String?
+    let on: Bool
+}
+
+struct ControlsCompass: Decodable, Hashable {
+    let id: String
+    let label: String
+    let north: Double
+    let on: Bool
+}
+
+struct ControlsState: Decodable, Equatable {
+    var buttons: [ControlsButton] = []
+    var compass: ControlsCompass?
+    var top: Double?
+    var abovePanel: Double?
+    var right: Double = 12
+    var big = false
+    var hidden = true
+}
+
+final class ControlsModel: ObservableObject {
+    @Published var state = ControlsState()
+}
+
+private extension View {
+    /// Liquid Glass from iOS 26, frosted before.
+    @ViewBuilder func glass<S: Shape>(_ shape: S) -> some View {
+        if #available(iOS 26, *) { self.glassEffect(.regular.interactive(), in: shape) }
+        else { self.background(.regularMaterial, in: shape).shadow(color: .black.opacity(0.15), radius: 6, y: 2) }
+    }
+}
+
+/// A stack of buttons and a compass, as down the right of Apple Maps.
+struct ControlsView: View {
+    @ObservedObject var model: ControlsModel
+    let tap: (String) -> Void
+
+    var body: some View {
+        let state = model.state
+        let size: CGFloat = state.big ? 60 : 48
+        VStack(spacing: 12) {
+            if state.abovePanel != nil {
+                // On the way, as Apple Maps: each button a circle of its own.
+                ForEach(state.buttons) { button in
+                    Button { tap(button.id) } label: {
+                        Group {
+                            if let symbol = button.symbol { Image(systemName: symbol).font(.system(size: state.big ? 26 : 22, weight: .medium)) }
+                            else { Text(button.text ?? "").font(.system(size: state.big ? 20 : 17, weight: .bold)) }
+                        }
+                        .foregroundStyle(button.on ? Color.white : Color.primary)
+                        .frame(width: size + 8, height: size + 8)
+                        .background(button.on ? Color.accentColor : Color.clear, in: Circle())
+                        .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .glass(Circle())
+                    .accessibilityLabel(Text(button.label))
+                }
+            } else if !state.buttons.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(Array(state.buttons.enumerated()), id: \.element.id) { index, button in
+                        if index > 0 { Divider().frame(width: size * 0.6) }
+                        Button { tap(button.id) } label: {
+                            Group {
+                                if let symbol = button.symbol { Image(systemName: symbol).font(.system(size: state.big ? 24 : 19, weight: .medium)) }
+                                else { Text(button.text ?? "").font(.system(size: state.big ? 19 : 16, weight: .bold)) }
+                            }
+                            .foregroundStyle(button.on && button.symbol == nil ? Color.white : Color.accentColor)
+                            .frame(width: size, height: size)
+                            .background(button.on && button.symbol == nil ? Color.accentColor : Color.clear)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text(button.label))
+                    }
+                }
+                .clipShape(Capsule())
+                .glass(Capsule())
+            }
+            if let compass = state.compass {
+                Button { tap(compass.id) } label: { CompassDial(north: compass.north, on: compass.on).frame(width: size, height: size) }
+                    .buttonStyle(.plain)
+                    .glass(Circle())
+                    .accessibilityLabel(Text(compass.label))
+            }
+        }
+        .padding(4)
+    }
+}
+
+/// Apple Maps' compass: ticks and a red pointer that turn with the map, around an N that stays upright.
+struct CompassDial: View {
+    let north: Double
+    let on: Bool
+
+    var body: some View {
+        GeometryReader { geometry in
+            let side = min(geometry.size.width, geometry.size.height)
+            ZStack {
+                if on { Circle().fill(Color.accentColor) }
+                ZStack {
+                    ForEach(1..<24, id: \.self) { tick in
+                        Capsule()
+                            .fill(on ? Color.white.opacity(0.8) : Color.secondary)
+                            .frame(width: 1.2, height: tick % 6 == 0 ? side * 0.09 : side * 0.055)
+                            .offset(y: -side * 0.39)
+                            .rotationEffect(.degrees(Double(tick) * 15))
+                    }
+                    Triangle().fill(Color.red).frame(width: side * 0.2, height: side * 0.19).offset(y: -side * 0.38)
+                }
+                .rotationEffect(.degrees(north))
+                Text("N").font(.system(size: side * 0.3, weight: .bold)).foregroundStyle(on ? Color.white : Color.primary)
+            }
+            .frame(width: side, height: side)
+        }
+    }
+}
+
+private struct Triangle: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            path.move(to: CGPoint(x: rect.midX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+            path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+            path.closeSubpath()
+        }
+    }
+}
+
+// MARK: The next turn, along the top
+
+struct BannerState: Decodable, Equatable {
+    var id = "banner"
+    var way = "straight"
+    var far = ""
+    var now: [PanelPiece] = []
+    var next: [PanelPiece] = []
+    var steps: [BannerStep] = []
+    var hidden = true
+    var big = false
+}
+
+struct BannerStep: Decodable, Equatable {
+    let way: String
+    let far: String
+    let now: [PanelPiece]
+}
+
+final class BannerModel: ObservableObject {
+    @Published var state = BannerState()
+    /// Pulled down, it lists the steps after this one.
+    @Published var open = false
+    var resize: () -> Void = {}
+}
+
+private func turnSymbol(_ way: String) -> String {
+    switch way {
+    case "left": return "arrow.turn.up.left"
+    case "right": return "arrow.turn.up.right"
+    case "lift": return "cablecar.fill"
+    case "arrived": return "flag.checkered"
+    default: return "arrow.up"
+    }
+}
+
+/// As Apple Maps' turn banner: a big arrow, how far, what to do, and what's after. Tapped, it shows every step.
+struct BannerView: View {
+    @ObservedObject var model: BannerModel
+    let tap: (String) -> Void
+
+    private var symbol: String { turnSymbol(model.state.way) }
+
+    /// Pulled down, or the arrow up pressed: open or shut, smoothly.
+    private func setOpen(_ open: Bool) {
+        guard open != model.open, !open || !model.state.steps.isEmpty else { return }
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.86)) { model.open = open }
+        model.resize()
+    }
+
+    var body: some View {
+        VStack(spacing: 10) {
+            if model.open { list } else { banner }
+        }
+        .gesture(DragGesture(minimumDistance: 12).onEnded { drag in
+            if drag.translation.height > 30 { setOpen(true) } else if drag.translation.height < -30 { setOpen(false) }
+        })
+    }
+
+    /// As Apple Maps, pulled down: this step and the next few, each a card of its own, and an arrow up to put them away.
+    private var list: some View {
+        let state = model.state
+        return VStack(spacing: 10) {
+            stepCard(symbol: symbol, far: state.far, now: state.now, first: true)
+            ForEach(Array(state.steps.enumerated()), id: \.offset) { _, step in
+                stepCard(symbol: turnSymbol(step.way), far: step.far, now: step.now, first: false)
+            }
+            Button { setOpen(false) } label: {
+                Image(systemName: "chevron.up").font(.system(size: 22, weight: .bold)).foregroundStyle(.white.opacity(0.7))
+                    .frame(width: 84, height: 54)
+                    .modifier(DarkGlass(radius: 27))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("Hide steps"))
+        }
+        .environment(\.colorScheme, .dark)
+        .transition(.move(edge: .top).combined(with: .opacity))
+    }
+
+    private func stepCard(symbol: String, far: String, now: [PanelPiece], first: Bool) -> some View {
+        let big = model.state.big
+        return HStack(spacing: 18) {
+            Image(systemName: symbol).font(.system(size: big ? 44 : 38, weight: .semibold)).frame(width: 60)
+            VStack(alignment: .leading, spacing: 0) {
+                if !far.isEmpty { Text(far).font(.system(size: big ? 34 : 28, weight: .bold)).monospacedDigit() }
+                marked(now).font(.system(size: big ? 26 : 22, weight: first ? .bold : .medium)).foregroundStyle(first ? .white : .white.opacity(0.7)).lineLimit(2).minimumScaleFactor(0.75)
+            }
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 22)
+        .padding(.vertical, 16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .modifier(DarkGlass())
+        .contentShape(Rectangle())
+        .onTapGesture { setOpen(false) }
+    }
+
+    private var banner: some View {
+        let state = model.state
+        return Button { tap(state.id) } label: {
+            // As Apple Maps: what to do now, big, then a lighter band with what's after, and a grabber.
+            VStack(spacing: 0) {
+                HStack(spacing: 18) {
+                    Image(systemName: symbol)
+                        .font(.system(size: state.big ? 50 : 44, weight: .semibold))
+                        .frame(width: 60)
+                        .replacingSymbol()
+                    VStack(alignment: .leading, spacing: 0) {
+                        if !state.far.isEmpty { Text(state.far).font(.system(size: state.big ? 40 : 34, weight: .bold)).monospacedDigit() }
+                        marked(state.now).font(.system(size: state.big ? 28 : 24, weight: .bold)).lineLimit(2).minimumScaleFactor(0.75)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 22)
+                .padding(.vertical, 18)
+                if !state.next.isEmpty {
+                    HStack(spacing: 18) {
+                        Image(systemName: "arrow.turn.down.right").font(.system(size: 20, weight: .medium)).frame(width: 60)
+                        marked(state.next).font(.system(size: state.big ? 24 : 21, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
+                        Spacer(minLength: 0)
+                    }
+                    .opacity(0.75)
+                    .padding(.horizontal, 22)
+                    .padding(.top, 14)
+                    .padding(.bottom, 8)
+                    .background(Color.white.opacity(0.07))
+                }
+                Capsule().fill(Color.white.opacity(0.3)).frame(width: 36, height: 5).padding(.vertical, 7)
+                    .frame(maxWidth: .infinity)
+                    .background(state.next.isEmpty ? Color.clear : Color.white.opacity(0.07))
+            }
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .modifier(DarkGlass())
+        }
+        .buttonStyle(.plain)
+        .environment(\.colorScheme, .dark)
+        .transition(.opacity)
+    }
+}
+
+private extension View {
+    /// The arrow changes over smoothly, from iOS 17.
+    @ViewBuilder func replacingSymbol() -> some View {
+        if #available(iOS 17, *) { self.contentTransition(.symbolEffect(.replace)) } else { self }
+    }
+}
+
+private struct DarkGlass: ViewModifier {
+    var radius: CGFloat = 34
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        if #available(iOS 26, *) {
+            content.glassEffect(.regular.tint(Color(red: 0.08, green: 0.16, blue: 0.24).opacity(0.85)), in: shape)
+        } else {
+            content.background(Color(red: 0.11, green: 0.18, blue: 0.26).opacity(0.95), in: shape).shadow(color: .black.opacity(0.3), radius: 13, y: 8)
+        }
     }
 }

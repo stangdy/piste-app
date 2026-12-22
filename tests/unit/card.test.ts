@@ -98,3 +98,78 @@ it('keeps the colour marks among a route’s words', () => {
     { type: 'list', items: ['From the top: Plan Bois', 'Sunny'], pieces: [[{ mark: '#1667e0' }, { text: 'Plan Bois' }], null] },
   ])
 })
+
+it('turns a menu sheet into a title that closes it, rows, and a red button for help', () => {
+  const heading = part('form', { classes: ['heading'] }, part('button', { id: 'shut', classes: ['grab'], attrs: { 'aria-label': 'Close' } }), text('h1', 'Ma Piste'))
+  const sos = text('button', 'SOS: get help', { id: 'sos', attrs: { 'data-tone': 'danger' } })
+  const friends = text('button', 'Friends', { id: 'friends', classes: ['plain'], attrs: { 'data-card': 'row', 'data-symbol': 'person.2.fill' } })
+  const language = text('button', 'Language · English', { id: 'lang', classes: ['plain'], attrs: { 'data-card': 'row' } })
+  const card = toCard('about', part('dialog', {}, heading, sos, friends, language))
+  expect(card.close).toBe('shut')
+  expect(card.blocks).toEqual([
+    { type: 'title', text: 'Ma Piste', close: 'shut' },
+    { type: 'buttons', items: [{ id: 'sos', label: 'SOS: get help', style: 'danger' }] },
+    { type: 'rows', items: [{ id: 'friends', label: 'Friends', symbol: 'person.2.fill' }, { id: 'lang', label: 'Language · English' }] },
+  ])
+})
+
+it('reads a list of choices as rows: names, details, letters, pictures, and the one chosen', () => {
+  const friend = part('li', { text: 'A Anna 2 min ago' }, part('button', { id: 'anna', text: 'A Anna 2 min ago' }, text('i', 'A'), part('span', { text: 'Anna 2 min ago' }, text('b', 'Anna'), text('small', '2 min ago'))))
+  const resort = part('button', { id: 'foy', text: 'Sainte Foy You’re here', attrs: { 'aria-current': 'true' } }, part('img', { image: 'data:image/png;base64,AA' }), part('span', { text: 'Sainte Foy You’re here' }, text('b', 'Sainte Foy'), text('small', 'You’re here')))
+  const call = part('a', { id: 'call', text: 'Call rescue 112', classes: ['call'] }, text('span', '112'))
+  expect(toBlocks(part('ul', { attrs: { 'data-card': 'rows' } }, friend, resort, call))).toEqual([
+    {
+      type: 'rows',
+      items: [
+        { id: 'anna', label: 'Anna', detail: '2 min ago', letter: 'A' },
+        { id: 'foy', label: 'Sainte Foy', detail: 'You’re here', image: 'data:image/png;base64,AA', on: true },
+        { id: 'call', label: 'Call rescue', detail: '112', danger: true },
+      ],
+    },
+  ])
+  // Tiles, as the maps to choose from, are rows drawn as pictures.
+  const tiles = part('div', { attrs: { 'data-card': 'tiles' } }, part('button', { id: 'sat', text: 'Satellite', attrs: { 'aria-pressed': 'true' } }, part('span', { image: 'data:image/jpeg;base64,BB' })))
+  expect(toBlocks(tiles)).toEqual([{ type: 'rows', tiles: true, items: [{ id: 'sat', label: 'Satellite', image: 'data:image/jpeg;base64,BB', on: true }] }])
+})
+
+it('reads text boxes, choices side by side, and section headings', () => {
+  const name = part('input', { id: 'name', attrs: { type: 'text', placeholder: 'Your name', value: 'Andy' } })
+  const code = part('input', { id: 'code', attrs: { type: 'text', placeholder: 'Group code', autocapitalize: 'characters', value: '' } })
+  const option = (id: string, words: string, checked = false) => part('label', { text: words }, part('input', { id, attrs: { type: 'radio' }, checked }))
+  const detail = part('div', { attrs: { role: 'radiogroup' } }, text('p', '3D detail'), part('div', { classes: ['segments'] }, option('auto', 'Automatic', true), option('on', 'On'), option('off', 'Off')), text('p', 'On, as this phone is quick enough.'))
+  expect(toBlocks(part('div', {}, text('h2', 'Tell them where you are'), name, code, detail))).toEqual([
+    { type: 'section', text: 'Tell them where you are' },
+    { type: 'field', id: 'name', label: 'Your name', value: 'Andy' },
+    { type: 'field', id: 'code', label: 'Group code', value: '', code: true },
+    {
+      type: 'choice',
+      label: '3D detail',
+      options: [{ id: 'auto', label: 'Automatic', on: true }, { id: 'on', label: 'On', on: false }, { id: 'off', label: 'Off', on: false }],
+      note: 'On, as this phone is quick enough.',
+    },
+  ])
+})
+
+it('puts a figure at the end of a line to the right, as a step’s length', () => {
+  const step = part('li', { text: 'Ski La Savonnette170 m', pieces: [{ mark: '#e0202b' }, { text: 'Ski La Savonnette170 m' }] }, part('span', { classes: ['sign'] }), text('span', '170 m'))
+  expect(toBlocks(part('ol', {}, step))).toEqual([
+    { type: 'list', items: ['Ski La Savonnette'], pieces: [[{ mark: '#e0202b' }, { text: 'Ski La Savonnette' }]], details: ['170 m'] },
+  ])
+})
+
+it('draws a button inside a line at its end, and colour levels named by their labels', () => {
+  const ask = part('div', { text: 'LocationShows where you are.Allowed' }, text('b', 'Location'), text('small', 'Shows where you are.'), part('button', { id: 'allow', text: 'Allowed', classes: ['allow', 'done'] }))
+  const level = part('button', { id: 'red', attrs: { 'aria-label': 'Red', 'aria-pressed': 'true' }, colour: '#e0202b' })
+  expect(toBlocks(part('div', { attrs: { 'data-card': 'rows' } }, ask))).toEqual([
+    { type: 'rows', items: [{ id: 'allow', label: 'Location', detail: 'Shows where you are.', button: 'Allowed', done: true }] },
+  ])
+  expect(toBlocks(part('div', { attrs: { 'data-card': 'rows' } }, level))).toEqual([
+    { type: 'rows', items: [{ id: 'red', label: 'Red', colour: '#e0202b', on: true }] },
+  ])
+  expect(toCard('setup', part('dialog', { attrs: { 'data-sheet': 'full' } }), false).full).toBe(true)
+})
+
+it('keeps a text box and its button side by side', () => {
+  const join = part('div', {}, part('input', { id: 'code', attrs: { type: 'text', placeholder: 'Group code', value: '' } }), text('button', 'Join', { id: 'join', classes: ['plain'] }))
+  expect(toBlocks(join)).toEqual([{ type: 'field', id: 'code', label: 'Group code', value: '', go: { id: 'join', label: 'Join', style: 'secondary' } }])
+})

@@ -38,12 +38,20 @@ const LIMITS: Difficulty[] = ['novice', 'easy', 'intermediate', 'advanced']
 
 const minutes = (seconds: number) => `${Math.max(1, Math.round(seconds / 60))}\u00a0min`
 const called = (step: Step) => (step.kind === 'lift' ? (step.name ? t('the {name} lift', { name: step.name }) : t('the lift')) : describeLine(step))
-const instruction = (step: Step) =>
+/** `short` leaves out a run's colour in words, for where its colour mark is beside it, as in the banner. */
+const instruction = (step: Step, short = false) =>
   step.kind === 'lift'
     ? t('Ride {name}', { name: step.name ?? t('the lift') })
     : !step.difficulty
       ? step.name ? t('Follow {name}', { name: step.name }) : t('Follow the connecting path')
-      : step.name ? t('Ski {name}', { name: describeLine(step) }) : t('Ski the unnamed {run}', { run: runName(step.difficulty) })
+      : step.name ? t('Ski {name}', { name: short ? step.name : describeLine(step) }) : t('Ski the unnamed {run}', { run: runName(step.difficulty) })
+
+/** "Then" and where next, with its colour mark in front of its name, and no colour in words. */
+const thenOn = (step: Step): (string | Node)[] => {
+  const place = step.kind === 'lift' || !step.name || !step.difficulty ? called(step) : step.name
+  const [before = '', after = ''] = t('Then {place}', { place: '\u0000' }).split('\u0000')
+  return [before, sign(step), place, after].filter((part) => part !== '')
+}
 
 /** Why there is no route, and the colour they would have to accept for there to be one. */
 export interface Trouble {
@@ -139,15 +147,20 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
       : { text: t('There’s no way to {place} from here.', { place: to.name }), harder: null, route: false }
   }
 
-  const drawSteps = (steps: Step[]) => {
+  /** Each step, with its colour mark; `from` is how far along the route the first one starts, in metres. */
+  const drawSteps = (steps: Step[], from = 0) => {
     const { to, route } = trip!
     byId('steps-title').textContent = to.name
+    let start = from
     byId('steps-list').replaceChildren(
-      ...steps.map((step) => {
+      ...steps.map((step, i) => {
         const item = document.createElement('li')
         const length = document.createElement('span')
         length.textContent = metres(step.metres)
-        item.append(sign(step), instruction(step), length)
+        item.append(sign(step), instruction(step, true), length)
+        // Which way it turns onto it, for the phone's list of steps under its banner (app/native-cards.ts).
+        item.dataset['way'] = step.kind === 'lift' ? 'lift' : i === 0 ? 'straight' : turnAt(route.path, start)
+        start += step.metres
         return item
       }),
     )
@@ -190,7 +203,7 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     }
     const start = along === 0 ? origin() : null
     let way: keyof typeof SIGNS = now?.kind === 'lift' ? 'lift' : 'straight'
-    let [far, title, after]: [string, (string | Node)[], string] = ['', [], '']
+    let [far, title, after]: [string, (string | Node)[], string | (string | Node)[]] = ['', [], '']
     if (arrived || !now) {
       way = 'arrived'
       title = [arrived ? t('You’ve arrived at {place}', { place: to.name }) : t('You’re nearly there')]
@@ -201,28 +214,30 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
       after = t('Your route starts there')
     } else if (next && now.metres < SOON) {
       far = t('In {distance}', { distance: metres(now.metres) })
-      title = [sign(next), instruction(next)]
+      title = [sign(next), instruction(next, true)]
       way = next.kind === 'lift' ? 'lift' : turnAt(route.path, along + now.metres)
       after = t('For {distance}', { distance: metres(next.metres) })
     } else {
       far = metres(now.metres)
-      title = [sign(now), instruction(now)]
-      after = t('Then {place}', { place: next ? called(next) : to.name })
+      title = [sign(now), instruction(now, true)]
+      after = next ? thenOn(next) : t('Then {place}', { place: to.name })
     }
     byId('banner-way').querySelector('path')!.setAttribute('d', SIGNS[way])
+    // Named too, for the phone's own banner to draw (app/native-cards.ts).
+    byId('banner-way').dataset['way'] = way
     // A preview is only to look at: nothing on the lock screen or in the Dynamic Island.
     if (!previewing) platform.glance?.show({
       destination: to.name,
       way,
       far,
       now: title.map((part) => (typeof part === 'string' ? part : part.textContent ?? '')).join(' ').trim(),
-      next: after,
+      next: typeof after === 'string' ? after : after.map((part) => (typeof part === 'string' ? part : part.textContent ?? '')).join(''),
       arrival: clockIn(pack.timeZone, Date.now() + left.seconds * 1000),
       minutes: Math.max(1, Math.round(left.seconds / 60)),
     })
     byId('banner-far').textContent = far
     byId('banner-now').replaceChildren(...title)
-    byId('banner-next').textContent = after
+    byId('banner-next').replaceChildren(...(typeof after === 'string' ? [after] : after))
     byId('trip-arrived').hidden = !arrived
     for (const figure of byId('trip').querySelectorAll<HTMLElement>('.figure')) figure.hidden = arrived
     // When they'll arrive, by the resort's clocks.
@@ -230,7 +245,7 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     byId('trip-time').textContent = String(Math.max(1, Math.round(left.seconds / 60)))
     ;[byId('trip-far').textContent, byId('trip-unit').textContent] = metres(left.metres).split('\u00a0') as [string, string]
     byId('trip-end').textContent = arrived ? t('Done') : t('End')
-    drawSteps(left.steps)
+    drawSteps(left.steps, along)
     const covered = arrived ? length : along
     const { ahead, done } = split(route, covered)
     views.showRoute(ahead, done)

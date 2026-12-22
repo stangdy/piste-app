@@ -698,3 +698,9 @@ body:has(#setup[open]) #veil { animation-play-state: paused; }
 /* Moved by the phone's panel up to 120 times a second: slid, which needs no new layout, rather than re-placed. */
 .native-cards #controls { bottom: 8px; translate: 0 calc(-1 * var(--sheet, 0px)); will-change: translate; }
 .native-cards .map.maplibregl-map.inset { bottom: 12px; translate: 0 calc(-1 * var(--sheet, 0px)); will-change: translate; }
+
+/* A dialog the phone shows as its own sheet (app/native-cards.ts) stays open on the page, out of sight, to be read. */
+.native-cards dialog.native-sheet { visibility: hidden; }
+.native-cards dialog.native-sheet::backdrop { display: none; }
+.native-cards #side { visibility: hidden; }
+.native-cards #banner { visibility: hidden; }
