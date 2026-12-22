@@ -286,3 +286,10 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - In a tunnel (OSM `tunnel=yes` or a layer below ground, kept as `underground` in the pack's lift styles), each car shows as a glowing light on the map that stays the same size at any zoom. In the open, each is a stepped 3D car.
 - Tignes' Perce-Neige is underground. No resort so far has an open-air funicular, so the 3D car is only checked by a quick test of the shape.
 - Perce-Neige's time in the pack (about 22 min) looks too slow for a funicular; worth checking against the resort.
+
+## Cards settle into the panel when pulled down
+
+- Pulled down, a card on the bottom panel (a run, a lift, a pin, a route) now shrinks towards the panel, its top staying in view, instead of sliding off the screen. The main panel does the same when folding.
+- Panels that open over it ("Where to?", the menu, the steps) slide down only as far as the panel along the bottom and fade into it.
+- Fixed: pulling a card down far enough never closed it, as the pull's own tap-blocking swallowed the close.
+- The satellite test now expects the topo data to load with satellite, for the place names.

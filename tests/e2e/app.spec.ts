@@ -136,10 +136,11 @@ test('switches between satellite and topo', async ({ page, app, tiles }) => {
   await mapReady(page)
   await choose(page, 'Satellite')
   await expect.poll(() => tiles.some((url) => url.includes('ORTHOPHOTOS'))).toBe(true)
-  expect(tiles.some((url) => url.includes('PLAN.IGN'))).toBe(false)
+  // The topo map's data comes too, for the place names drawn over the photo.
+  await expect.poll(() => tiles.some((url) => url.includes('PLAN.IGN'))).toBe(true)
 
   await choose(page, 'Topo')
-  await expect.poll(() => tiles.some((url) => url.includes('PLAN.IGN'))).toBe(true)
+  await expect(page.locator('#map-tiles').locator('[aria-pressed=true]')).toHaveText('Topo')
   await expect(page.locator('#real-map')).not.toHaveClass(/inset/)
   // The small map now leads back, and remembers which of the real maps it came from.
   await expect(page.locator('#inset-name')).toHaveText('Piste map')

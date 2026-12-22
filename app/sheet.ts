@@ -11,6 +11,10 @@ const OPEN_FULL = 70
 const FLICK = 0.5
 /** A finger pulling a panel down this far closes it. Pixels. */
 const CLOSE = 100
+/** A card pulled down shrinks no lower than this, then only grudgingly, as Apple's do. Pixels. */
+const CARD_FLOOR = 150
+/** Past where it should stop, a panel moves this share of the finger's way. */
+const GRUDGING = 0.25
 /** On screens shorter than this, the map needs the room more than the shortcuts do. Pixels. */
 const SHORT = 700
 /** How long panels take to change. Milliseconds. */
@@ -131,9 +135,14 @@ export function setUpSheet(): void {
       // Up: it grows, freely while there is somewhere to go, and grudgingly when there isn't.
       sheet.style.translate = ''
       sheet.style.height = `${start.height - (browse ? pulled : pulled * 0.25)}px`
-    } else {
+    } else if (browse && folded) {
       sheet.style.height = ''
-      sheet.style.translate = `0 ${browse && folded ? pulled * 0.25 : pulled}px`
+      sheet.style.translate = `0 ${pulled * GRUDGING}px`
+    } else {
+      // Down: a card shrinks towards the panel it came from, keeping its top in view, rather than leaving the screen.
+      sheet.style.translate = ''
+      const room = Math.max(0, start.height - CARD_FLOOR)
+      sheet.style.height = `${start.height - (pulled <= room ? pulled : room + (pulled - room) * GRUDGING)}px`
     }
   })
   const end = (event: PointerEvent) => {
@@ -155,12 +164,23 @@ export function setUpSheet(): void {
         return fold(false)
       }
       if (down && !folded) {
-        sheet.style.translate = ''
-        return fold(true)
+        // Shrinks on from where the finger left it.
+        fold(true)
+        sheet.style.height = sheet.style.translate = ''
+        return
       }
       return settle()
     }
-    if (pulled > CLOSE || (pulled > PULL && speed > FLICK)) sheet.querySelector<HTMLElement>(`[data-mode-of="${mode()}"] .x`)?.click()
+    const close = sheet.querySelector<HTMLElement>(`[data-mode-of="${mode()}"] .x`)
+    if (close && (pulled > CLOSE || (pulled > PULL && speed > FLICK))) {
+      // The panel grows or shrinks from where the finger left it to what it holds next. The pull
+      // stops its own taps from counting, but not this one.
+      dragged = false
+      close.click()
+      dragged = true
+      sheet.style.height = sheet.style.translate = ''
+      return
+    }
     settle()
   }
   addEventListener('pointerup', end)
@@ -185,11 +205,22 @@ function slideable(dialog: HTMLDialogElement) {
   const close = dialog.close.bind(dialog)
   const showModal = dialog.showModal.bind(dialog)
   let leaving: Animation | null = null
+  /**
+   * How far it goes down before it is gone: to the top of the panel along the bottom, which it
+   * settles into, as Apple's do. A panel that is no taller than that one slides off the screen.
+   */
+  const travel = () => {
+    const room = byId('sheet').getBoundingClientRect().top - dialog.getBoundingClientRect().top
+    return room > 60 ? room : null
+  }
   const out = (from = '0 0', value?: string) => {
     if (!dialog.open || leaving) return
     if (still()) return close(value)
     dialog.getAnimations().forEach((animation) => animation.cancel())
-    leaving = dialog.animate([{ translate: from }, { translate: '0 100%' }], { duration: 220, easing: 'cubic-bezier(0.4, 0, 1, 1)' })
+    const to = travel()
+    leaving = to === null
+      ? dialog.animate([{ translate: from }, { translate: '0 100%' }], { duration: 220, easing: 'cubic-bezier(0.4, 0, 1, 1)' })
+      : dialog.animate([{ translate: from, opacity: 1 }, { opacity: 1, offset: 0.6 }, { translate: `0 ${to}px`, opacity: 0 }], { duration: 260, easing: 'cubic-bezier(0.3, 0, 0.3, 1)' })
     try {
       dialog.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, pseudoElement: '::backdrop' })
     } catch {
@@ -229,14 +260,14 @@ function slideable(dialog: HTMLDialogElement) {
     if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) dialog.close()
   })
 
-  let start: { y: number; id: number } | null = null
+  let start: { y: number; id: number; room: number } | null = null
   let dragging = false
   let last = { y: 0, time: 0, speed: 0 }
   dialog.addEventListener('pointerdown', (event) => {
     const target = event.target as Element
     // Only by the top: further down, a finger is scrolling the list.
     if (event.clientY - dialog.getBoundingClientRect().top > 64 || target.closest('input, .x')) return
-    start = { y: event.clientY, id: event.pointerId }
+    start = { y: event.clientY, id: event.pointerId, room: travel() ?? Infinity }
     last = { y: event.clientY, time: event.timeStamp, speed: 0 }
   })
   addEventListener('pointermove', (event) => {
@@ -248,7 +279,9 @@ function slideable(dialog: HTMLDialogElement) {
       dialog.setPointerCapture(event.pointerId)
     }
     last = { y: event.clientY, time: event.timeStamp, speed: (event.clientY - last.y) / Math.max(1, event.timeStamp - last.time) }
-    dialog.style.translate = `0 ${Math.max(0, pulled)}px`
+    const { room } = start
+    const down = Math.max(0, pulled)
+    dialog.style.translate = `0 ${down <= room ? down : room + (down - room) * GRUDGING}px`
   })
   const end = (event: PointerEvent) => {
     if (!start || event.pointerId !== start.id) return
