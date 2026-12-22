@@ -547,6 +547,8 @@ test.describe('runs and lifts', () => {
     test.use({ serviceWorkers: 'block' })
 
     test('stay in view in 3D, however late the mountain’s shape arrives', async ({ page, app }) => {
+      // It waits 20 s on purpose, on top of a slow start: more than the usual time allowed.
+      test.slow()
       await page.route('**/heights/**', async (route) => {
         await new Promise((resolve) => setTimeout(resolve, 7500))
         await route.continue().catch(() => {})
