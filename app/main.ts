@@ -2,6 +2,7 @@ import { createDrawnMap } from '../core/drawn-map.ts'
 import { liftsBeyond } from '../core/reach.ts'
 import { normalise } from '../core/heading.ts'
 import { chooseResort } from './choose-resort.ts'
+import { setUpOtherResort } from './other-resort.ts'
 import { setUpCompass } from './compass.ts'
 import { byId } from './dom.ts'
 import { resortTiles, setUpDownload } from './download.ts'
@@ -91,6 +92,7 @@ const liftsOpen = setUpLiftsOpen(platform, pack, () => lines.redraw())
 const lines = setUpLines({ pack, views, here, route, sun, liftsOpen, follow: () => position.follow() })
 let found: () => void = () => {}
 const firstFix = new Promise<void>((resolve) => (found = resolve))
+const otherResort = setUpOtherResort(resort.id, resort.switchTo)
 const position = setUpPosition(
   platform,
   pack,
@@ -102,6 +104,7 @@ const position = setUpPosition(
     route.onFix(atResort ? fix : null)
     pins.onFix(atResort ? fix : null)
     lines.onFix()
+    otherResort.onFix(fix)
   },
   // The facing beam is an extra, so a refusal needs no message.
   () => void heading.ask(),

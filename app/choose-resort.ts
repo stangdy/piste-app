@@ -44,7 +44,7 @@ function fill(current: string | null, onChoose: (id: string) => void) {
  * Which resort to show. The first time, they choose; after that, the one they chose last.
  * A link to a pin in a resort opens that resort.
  */
-export async function chooseResort(platform: Platform): Promise<{ id: string; change: () => void }> {
+export async function chooseResort(platform: Platform): Promise<{ id: string; change: () => void; switchTo: (id: string) => Promise<void> }> {
   const saved = await load<string | null>(platform, KEY, null, isChoice)
   const dialog = byId('resorts') as HTMLDialogElement
   const linked = readPin(location.hash)?.resort
@@ -59,6 +59,11 @@ export async function chooseResort(platform: Platform): Promise<{ id: string; ch
   const current = id
   return {
     id: current,
+    /** Starts the app afresh with another resort. */
+    async switchTo(chosen) {
+      await saved.set(chosen)
+      location.reload()
+    },
     /** From the menu: another resort starts the app afresh with it. */
     change() {
       ;(byId('about') as HTMLDialogElement).close()

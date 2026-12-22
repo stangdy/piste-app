@@ -143,6 +143,12 @@ button:not(.plain, .chip, .soft, .tinted, .x, .grab, .tile, .choice, .setup-card
 #sun-bar p { display: flex; align-items: center; gap: 8px; }
 #sun-bar p > span { flex: 1; }
 #sun-bar label { display: flex; min-height: 44px; }
+#other-resort { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px 6px 15px; background: rgb(255 255 255 / 88%); color: var(--ink); pointer-events: auto; -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+#other-resort[hidden] { display: none; }
+/* It says where they are, so how far they are from the resort shown is no longer needed. */
+:has(> #other-resort:not([hidden])) > #message { display: none; }
+#other-resort > span { flex: 1; }
+#other-resort-switch { background: var(--accent); color: #fff; }
 #line-sun label { display: flex; min-height: 44px; }
 #line-sun p { margin: 0; }
 #line-sun-say { font-weight: 600; }

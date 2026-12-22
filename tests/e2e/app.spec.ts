@@ -1631,6 +1631,33 @@ test('sets up the first time only, over a few screens, and can switch resort fro
   await expect(page.locator('#resorts')).toBeHidden()
 })
 
+test.describe('in another resort', () => {
+  // The middle of the second resort's area, while the first is shown.
+  test.use({ permissions: ['geolocation'], geolocation: { latitude: 45.4575, longitude: 6.89, accuracy: 10 } })
+
+  test('offers to switch to it, and can be told not now', async ({ page, app }, testInfo) => {
+    await page.goto(app.url)
+    await mapReady(page)
+    const note = page.locator('#other-resort')
+    await expect(note).toBeVisible()
+    await expect(note).toContainText('You’re in Tignes.')
+    await expect(page.locator('#message')).toBeHidden()
+    await page.screenshot({ path: testInfo.outputPath('other-resort.png') })
+    await note.getByRole('button', { name: 'Not now' }).click()
+    await expect(note).toBeHidden()
+
+    await page.reload()
+    await mapReady(page)
+    await expect(note).toBeVisible()
+    await note.getByRole('button', { name: 'Switch' }).click()
+    await mapReady(page)
+    await expect(note).toBeHidden()
+    await page.getByRole('button', { name: 'Menu and SOS' }).filter({ visible: true }).click()
+    await page.getByRole('button', { name: 'Switch resort' }).click()
+    await expect(page.locator('#resort-list .resort[aria-current="true"]')).toContainText('Tignes')
+  })
+})
+
 test.describe('in French and German', () => {
   test.use({ locale: 'fr-FR' })
 

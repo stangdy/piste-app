@@ -1,4 +1,4 @@
-import type { ResortPack } from '../core/resort.ts'
+import type { Box, ResortPack } from '../core/resort.ts'
 import { unpackScenery, type Scenery } from '../core/scenery.ts'
 
 const packs = import.meta.glob<string>('../resorts/*/pack.json', { query: '?url', import: 'default', eager: true })
@@ -14,14 +14,17 @@ const pictureFiles = import.meta.glob<string>('../resorts/*/pictures/*.webp', { 
 
 /** Each resort's name, from its settings, for choosing between them before any is loaded. */
 const names = import.meta.glob<string>('../resorts/*/resort.json', { import: 'name', eager: true })
+/** And its area, to notice when they are in another one. */
+const boxes = import.meta.glob<Box>('../resorts/*/resort.json', { import: 'bbox', eager: true })
 
 const idOf = (file: string) => file.split('/')[2]!
 
 /** Every resort in this build, by name, with a small picture of its map. */
-export const catalog: { id: string; name: string; picture: string | null }[] = Object.keys(packs)
+export const catalog: { id: string; name: string; picture: string | null; bbox: Box }[] = Object.keys(packs)
   .map((file) => {
     const id = idOf(file)
-    return { id, name: names[`../resorts/${id}/resort.json`] ?? id, picture: pictureFiles[`../resorts/${id}/pictures/piste.webp`] ?? null }
+    const settings = `../resorts/${id}/resort.json`
+    return { id, name: names[settings] ?? id, picture: pictureFiles[`../resorts/${id}/pictures/piste.webp`] ?? null, bbox: boxes[settings] ?? [0, 0, 0, 0] }
   })
   .sort((a, b) => a.name.localeCompare(b.name))
 

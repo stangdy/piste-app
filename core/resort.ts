@@ -178,3 +178,13 @@ export interface ResortPack {
   /** Roads for the traffic on the 3D map. Empty where none were downloaded. */
   roads: Road[]
 }
+
+/**
+ * Another resort they are in, if they have left the one shown for it: worth offering to switch to.
+ * Null while they are in the one shown, or in none of them.
+ */
+export function otherResortAt(here: LatLon, resorts: readonly { id: string; bbox: Box }[], current: string): string | null {
+  const inside = ({ bbox: [south, west, north, east] }: { bbox: Box }) => here.lat >= south && here.lat <= north && here.lon >= west && here.lon <= east
+  if (resorts.some((resort) => resort.id === current && inside(resort))) return null
+  return resorts.find((resort) => resort.id !== current && inside(resort))?.id ?? null
+}
