@@ -283,7 +283,7 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 ## Funiculars move
 
 - A funicular's two cars run against each other: one goes up as the other comes down, they pass halfway and wait 25 s at each end (`core/cable.ts`: `track`, `shuttle`, `carsOn`).
-- In a tunnel (OSM `tunnel=yes` or a layer below ground, kept as `underground` in the pack's lift styles), each car shows as a glowing light on the map that stays the same size at any zoom. In the open, each is a stepped 3D car.
+- In a tunnel (OSM `tunnel=yes` or a layer below ground, kept as `underground` in the pack's lift styles), each car shows as a glowing light on the map, small when zoomed out and growing as it zooms in. In the open, each is a stepped 3D car.
 - Tignes' Perce-Neige is underground. No resort so far has an open-air funicular, so the 3D car is only checked by a quick test of the shape.
 - Perce-Neige's time in the pack (about 22 min) looks too slow for a funicular; worth checking against the resort.
 
@@ -293,3 +293,8 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - Panels that open over it ("Where to?", the menu, the steps) slide down only as far as the panel along the bottom and fade into it.
 - Fixed: pulling a card down far enough never closed it, as the pull's own tap-blocking swallowed the close.
 - The satellite test now expects the topo data to load with satellite, for the place names.
+
+## Cable cars and drag lifts look like themselves
+
+- Cable cars (OSM `aerialway=cable_car`, type `tram`) now have one big cabin each way that shuttle, passing halfway and waiting 40 s at the stations (`core/cable.ts`: `sideOf`, `cabinsOn`). Gondolas still loop with many small cabins. Tignes' Grande Motte is the one cable car so far. Named "cable car" (fr téléphérique, de Pendelbahn) on its card.
+- Drag lifts keep what they pull with in the pack (`bar`): T-bars (and plain drag lifts) have a bar across for two, platters a disc for one, rope tows only a handle.

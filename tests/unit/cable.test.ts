@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { CABLE, carsOn, hang, hangOn, PASSING, shuttle, SIDE, track, type Spot } from '../../core/cable'
+import { CABLE, cabinsOn, carsOn, hang, hangOn, PASSING, shuttle, SIDE, sideOf, track, type Spot } from '../../core/cable'
 
 // Going east for 200 m, up 60 m, over a pylon half-way.
 const PYLONS: Spot[] = [[0, 0, 1500, 0], [100, 0, 1530, 0], [200, 0, 1560, 0]]
@@ -69,4 +69,25 @@ it('puts a funicular\'s cars either side of its track, facing uphill', () => {
   // The other car, on the other side, still facing uphill.
   expect(out[7]).toBeCloseTo(-PASSING)
   expect([out[10], out[11]]).toEqual([1, 0])
+})
+
+it('hangs a cable car\'s two cabins on opposite sides, one at the bottom as the other is at the top', () => {
+  const [loop] = hang(PYLONS)
+  const side = sideOf(loop)
+  // Up the first side, then over the top: a little longer than the ground, as the cable sags.
+  expect(side).toBeGreaterThan(Math.hypot(200, 60) - 1)
+  expect(side).toBeLessThan(Math.hypot(200, 60) + 10)
+  const out: number[] = []
+  cabinsOn(loop, 0, out)
+  expect(out).toHaveLength(12)
+  // One at the bottom going up, on its side of the lift; the other at the top coming down, on the other.
+  expect(out.slice(0, 3)).toEqual([0, SIDE, 1500])
+  expect(out[4]).toBeGreaterThan(0)
+  expect(out[6]).toBeCloseTo(200, 0)
+  expect(out[7]).toBeCloseTo(-SIDE, 0)
+  expect(out[10]).toBeLessThan(0)
+  const middle: number[] = []
+  cabinsOn(loop, side / 2, middle)
+  // Halfway, they pass.
+  expect(middle[0]).toBeCloseTo(middle[6]!, -1)
 })

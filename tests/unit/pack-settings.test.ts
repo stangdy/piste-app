@@ -89,4 +89,18 @@ describe('resort settings for imperfect map data', () => {
     expect(withTrain({}).underground).toBeUndefined()
     expect(build({}).pack.liftStyles['Beta']!.underground).toBeUndefined()
   })
+
+  it('tells cable cars from gondolas, and what each drag lift pulls with', () => {
+    const styleOf = (tags: Record<string, string>) => {
+      const changed = elements.map((e) => (e.id === 11 ? way(11, [1, 2], { name: 'Alpha', ...tags }) : e))
+      return buildPack(config({}), { ...source, elements: changed }, config({}).bbox, null).pack.liftStyles['Alpha']!
+    }
+    expect(styleOf({ aerialway: 'cable_car' }).type).toBe('tram')
+    expect(styleOf({ aerialway: 'gondola' }).type).toBe('cabin')
+    expect(styleOf({ aerialway: 't-bar' }).bar).toBe('T')
+    expect(styleOf({ aerialway: 'drag_lift' }).bar).toBe('T')
+    expect(styleOf({ aerialway: 'platter' }).bar).toBe('button')
+    expect(styleOf({ aerialway: 'rope_tow' }).bar).toBe('rope')
+    expect(styleOf({ aerialway: 'chair_lift' }).bar).toBeUndefined()
+  })
 })

@@ -318,6 +318,7 @@ export default {
   "east": "est",
   "gentle": "douce",
   "funicular": "funiculaire",
+  "cable car": "téléphérique",
   "gondola": "télécabine",
   "green": "verte",
   "green run": "piste verte",
