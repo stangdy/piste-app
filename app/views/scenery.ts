@@ -4,7 +4,7 @@ import type { ResortPack } from '../../core/resort.ts'
 import type { LatLon } from '../../core/types.ts'
 import { EIGHTH, FULL, shareOf, treesAlong, type Scenery } from '../../core/scenery.ts'
 import { fleet, loop, placeOn, type Loop, type Place, type Vehicle } from '../../core/traffic.ts'
-import { CAR_PAINT, chalets, CORNER, funicularCar, hanging, liftWorks, tree, vehicle } from './shapes.ts'
+import { CAR_PAINT, chalets, CORNER, funicularCar, hanging, liftWorks, photoSign, tree, vehicle } from './shapes.ts'
 
 /** Something extra to draw on a map, among its own layers. */
 export interface Drawing {
@@ -88,6 +88,12 @@ const DRIVING = vertex(
   `vec3 part = vec3(corner.xy, corner.w) * ${CAR_SIZE.toFixed(2)};
    place = vec3(at.xy + vec2(part.x * way.x - part.y * way.y, part.x * way.y + part.y * way.x), at.z * lifted + at.w + part.z);`,
 )
+/** Placed and turned, at their own size. */
+const PLACED = vertex(
+  'in vec4 at; in vec2 way;',
+  `vec3 part = vec3(corner.xy, corner.w);
+   place = vec3(at.xy + vec2(part.x * way.x - part.y * way.y, part.x * way.y + part.y * way.x), at.z * lifted + at.w + part.z);`,
+)
 const HANGING = vertex(
   'in vec4 at; in vec2 way;',
   `vec3 part = vec3(corner.xy, corner.w) * ${CHAIR_SIZE.toFixed(2)};
@@ -133,6 +139,13 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
       return [x * size[0], y * size[1], p.ele, 0]
     })
     return [{ name: edge.name!, line, style, speed: edge.length / edge.time }]
+  })
+
+  // Big letters for photos: where each stands, and the way its words read, east and south.
+  const signs = (pack.signs ?? []).map((sign) => {
+    const [x, y] = shareOf(sign.at, pack.terrain)
+    const turn = (sign.reads * Math.PI) / 180
+    return { sign, x: x * size[0], y: y * size[1], way: [Math.sin(turn), -Math.cos(turn)] as const }
   })
 
   // Each road is a loop that its traffic drives round, the main ones busier and with a bus.
@@ -226,7 +239,18 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
         return made
       }
 
-      const [standing, forest, moving, driving] = [program(STANDING), program(TREES), program(HANGING), program(DRIVING)]
+      const [standing, forest, moving, driving, placed] = [program(STANDING), program(TREES), program(HANGING), program(DRIVING), program(PLACED)]
+      const lettering = signs.map(({ sign, x, y, way }) => {
+        const shape = photoSign(sign)
+        const [buffer, spot] = [store(shape), store(null)]
+        return {
+          x, y, way, spot, count: shape.byteLength / CORNER,
+          shape: arrange(() => {
+            attach(placed, buffer, CORNERS)
+            attach(placed, spot, [['at', 4, 'float', 24, 0, 1], ['way', 2, 'float', 24, 16, 1]])
+          }),
+        }
+      })
       const vehicles = shapes.map(({ kind, paint }) => {
         const shape = vehicle(kind, kind === 'car' ? CAR_PAINT[paint] : undefined)
         const [buffer, spots] = [store(shape), store(null)]
@@ -318,6 +342,17 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
         for (const { count, shape } of still) {
           gl.bindVertexArray(shape)
           gl.drawArrays(gl.TRIANGLES, 0, count)
+        }
+
+        if (lettering.length > 0) {
+          use(placed)
+          for (const { x, y, way, spot, count, shape } of lettering) {
+            if (scaleAt([x, y, 0], 5000) === 0) continue
+            gl.bindVertexArray(shape)
+            gl.bindBuffer(gl.ARRAY_BUFFER, spot)
+            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([x, y, lifted ? onTheGround(x, y, 0) : 0, 0, ...way]), gl.DYNAMIC_DRAW)
+            gl.drawArraysInstanced(gl.TRIANGLES, 0, count, 1)
+          }
         }
 
         use(forest)
