@@ -3,6 +3,7 @@ import { cabinsOn, carsOn, hangOn, shuttle, sideOf, track, type Cable, type Spot
 import type { ResortPack } from '../../core/resort.ts'
 import type { LatLon } from '../../core/types.ts'
 import { EIGHTH, FULL, shareOf, treesAlong, type Scenery } from '../../core/scenery.ts'
+import { clearing } from '../../core/signs.ts'
 import { fleet, loop, placeOn, type Loop, type Place, type Vehicle } from '../../core/traffic.ts'
 import { CAR_PAINT, chalets, CORNER, funicularCar, hanging, liftWorks, photoSign, tree, vehicle } from './shapes.ts'
 
@@ -115,12 +116,18 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
   const size: [number, number] = [(far.x - corner.x) / metre, (far.y - corner.y) / metre]
 
   const { trees } = scenery
+  // Big letters for photos stand in a clearing.
+  const felled = new Set((pack.signs ?? []).flatMap((sign) => {
+    const { path, within } = clearing(sign)
+    return treesAlong(trees, pack.terrain, [path], within)
+  }))
+  const heightOf = (i: number) => (felled.has(i) ? 0 : trees.height[i]!)
   const places = new Uint16Array(trees.x.length * 4)
   /** Where each square's trees begin, and its middle: metres east, south and up. */
   const squares: { first: number; count: number; middle: [number, number, number] }[] = []
   let current = -1
   for (let i = 0; i < trees.x.length; i++) {
-    places.set([trees.x[i]!, trees.y[i]!, trees.ground[i]!, trees.height[i]!], i * 4)
+    places.set([trees.x[i]!, trees.y[i]!, trees.ground[i]!, heightOf(i)], i * 4)
     const [column, row] = [trees.x[i]!, trees.y[i]!].map((share) => Math.min(SQUARES - 1, Math.floor((share / (FULL + 1)) * SQUARES))) as [number, number]
     if (row * SQUARES + column !== current) {
       current = row * SQUARES + column
@@ -469,7 +476,7 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
     clear(paths) {
       const next = paths.length > 0 ? treesAlong(trees, pack.terrain, paths, CLEAR) : []
       if (next.length === 0 && cleared.length === 0) return
-      for (const i of cleared) places[i * 4 + 3] = trees.height[i]!
+      for (const i of cleared) places[i * 4 + 3] = heightOf(i)
       for (const i of next) places[i * 4 + 3] = 0
       cleared = next
       unsent = true

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { bearing, distance } from '../../core/geo'
-import { glyphFor, layOut, pieceWidth, placeSign, STROKE, type SignConfig, type SignLook } from '../../core/signs'
+import { clearing, glyphFor, layOut, pieceWidth, placeSign, STROKE, type Sign, type SignConfig, type SignLook } from '../../core/signs'
 
 const look: SignLook = { pieces: [{ text: 'AB', tall: 2 }], look: 'wood', thick: 0.3 }
 
@@ -54,4 +54,24 @@ it('lays the pieces out in order, and fits them to a known length', () => {
   const fitted = layOut({ pieces, wide: natural.length * 2 })
   expect(fitted.stretch).toBeCloseTo(2, 6)
   expect(fitted.length).toBeCloseTo(natural.length * 2, 6)
+})
+
+it('gives letters a width of their own, and spaces pieces as asked', () => {
+  expect(pieceWidth({ text: 'O', tall: 2, wide: 1.8 })).toBe(1.8)
+  expect(pieceWidth({ text: 'Ste', tall: 2, plank: true })).toBeCloseTo(0.44, 6)
+  const pieces = [{ text: 'F', tall: 2, wide: 1.4 }, { text: 'O', tall: 2, wide: 1.8 }]
+  const spaced = layOut({ pieces, gap: 0.25 })
+  expect(spaced.starts[1]).toBeCloseTo(1.4 + 0.5, 6)
+  expect(spaced.length).toBeCloseTo(1.4 + 0.5 + 1.8, 6)
+})
+
+it('keeps the ground clear in front of a sign, where people stand for the photo', () => {
+  const sign: Sign = { pieces: [{ text: 'FOY', tall: 2 }], look: 'painted', thick: 0.1, at: { lat: 45.5, lon: 6.9 }, reads: 90 }
+  const { path, within } = clearing(sign)
+  expect(within).toBeCloseTo(layOut(sign).length / 2 + 2, 6)
+  // Words reading east face south.
+  expect(path[0]!.lat).toBeLessThan(sign.at.lat)
+  expect(path[1]!.lat).toBeLessThan(path[0]!.lat)
+  expect(distance(sign.at, path[0]!)).toBeLessThan(within)
+  expect(path[0]!.lon).toBeCloseTo(sign.at.lon, 6)
 })

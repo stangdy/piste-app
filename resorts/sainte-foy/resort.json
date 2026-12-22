@@ -47,16 +47,18 @@
   ],
   "signs": [
     {
-      "place": { "lift": "Marquise", "end": "top", "metres": 50, "bearing": 160, "behind": { "lat": 45.5281163, "lon": 6.8600956 } },
+      "place": { "lift": "Grand Plan", "end": "top", "metres": 60, "bearing": 200, "behind": { "lat": 45.5281163, "lon": 6.8600956 } },
       "pieces": [
-        { "text": "#", "tall": 1.7 },
-        { "text": "Ste", "tall": 2.0, "plank": true, "wide": 0.45 },
-        { "text": "F", "tall": 2.3 },
-        { "text": "O", "tall": 2.4 },
-        { "text": "Y", "tall": 3.0 }
+        { "text": "#", "tall": 2.0, "wide": 1.48, "colour": "#3a2c27" },
+        { "text": "Ste", "tall": 2.0, "plank": true, "wide": 1.22, "colour": "#2f2523", "ink": "#f4f4f2" },
+        { "text": "F", "tall": 2.0, "wide": 1.38, "colour": "#3a2c27" },
+        { "text": "O", "tall": 2.0, "wide": 1.8, "colour": "#3a2c27" },
+        { "text": "Y", "tall": 2.0, "wide": 1.64, "colour": "#3a2c27" }
       ],
-      "look": "wood",
-      "thick": 0.3
+      "look": "painted",
+      "thick": 0.12,
+      "stroke": 0.19,
+      "gap": 0.25
     }
   ]
 }

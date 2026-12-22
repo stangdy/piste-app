@@ -11,10 +11,12 @@ export interface SignPiece {
   tall: number
   /** Paint, as #rrggbb. Wood is left bare. */
   colour?: string
-  /** A plank, with the text written down it, top to bottom. */
+  /** A plank, with the text written up it, bottom to top. */
   plank?: boolean
-  /** A plank's width. Metres. */
+  /** Its width, if not the letters' own. Metres. */
   wide?: number
+  /** A plank's lettering, as #rrggbb. */
+  ink?: string
 }
 
 export interface SignLook {
@@ -25,6 +27,10 @@ export interface SignLook {
   thick: number
   /** A plinth the letters stand on. Metres. */
   base?: { tall: number; deep: number }
+  /** How thick the letters' strokes are, as a share of their height. */
+  stroke?: number
+  /** The space between pieces, as a share of their height. */
+  gap?: number
 }
 
 /** Where a sign stands, as the resort's settings give it. */
@@ -120,7 +126,8 @@ export const glyphFor = (letter: string): Glyph | null => GLYPHS[letter] ?? null
 
 /** Each piece's width, at its natural size. Metres. */
 export function pieceWidth(piece: SignPiece): number {
-  if (piece.plank) return piece.wide ?? piece.tall * 0.22
+  if (piece.wide !== undefined) return piece.wide
+  if (piece.plank) return piece.tall * 0.22
   const letters = [...piece.text].map((letter) => glyphFor(letter)?.advance ?? 0)
   return piece.tall * (letters.reduce((sum, advance) => sum + advance, 0) + LETTER_GAP * Math.max(0, letters.length - 1))
 }
@@ -129,9 +136,9 @@ export function pieceWidth(piece: SignPiece): number {
  * Where each piece goes along the sign, from its left end, and how much the letters are
  * spread or squeezed to fill its length. Metres.
  */
-export function layOut(sign: Pick<Sign, 'pieces' | 'wide'>): { starts: number[]; stretch: number; length: number } {
+export function layOut(sign: Pick<Sign, 'pieces' | 'wide' | 'gap'>): { starts: number[]; stretch: number; length: number } {
   const widths = sign.pieces.map(pieceWidth)
-  const gaps = sign.pieces.slice(1).map((piece, i) => PIECE_GAP * Math.min(piece.tall, sign.pieces[i]!.tall))
+  const gaps = sign.pieces.slice(1).map((piece, i) => (sign.gap ?? PIECE_GAP) * Math.min(piece.tall, sign.pieces[i]!.tall))
   const natural = widths.reduce((sum, width) => sum + width, 0) + gaps.reduce((sum, gap) => sum + gap, 0)
   const stretch = sign.wide && natural > 0 ? sign.wide / natural : 1
   const starts: number[] = []
@@ -141,4 +148,14 @@ export function layOut(sign: Pick<Sign, 'pieces' | 'wide'>): { starts: number[];
     x += widths[i]! + (gaps[i] ?? 0)
   })
   return { starts, stretch, length: natural * stretch }
+}
+
+/**
+ * The ground kept clear of trees for a photo: where the sign stands, and in front of it, where
+ * people stand to take the picture. Trees behind it stay. `within` is in metres either side of `path`.
+ */
+export function clearing(sign: Sign): { path: LatLon[]; within: number } {
+  const within = layOut(sign).length / 2 + 2
+  const front = (sign.reads + 90) % 360
+  return { path: [destination(sign.at, within - 1.5, front), destination(sign.at, within + 20, front)], within }
 }

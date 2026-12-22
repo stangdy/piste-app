@@ -27,5 +27,5 @@ Checked so far:
 
 | Resort | Letters | Landmarks |
 |---|---|---|
-| Sainte Foy | #FOY, wood, top of Marquise | to do |
+| Sainte Foy | #FOY, dark steel, Plan Bois (top of Grand Plan) | to do |
 | Tignes | #TIGNES, metal, by the lake | Aiguille Percée to do |

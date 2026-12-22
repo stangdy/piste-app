@@ -569,28 +569,36 @@ export function photoSign(sign: Sign): ArrayBuffer {
     const paint = piece.colour ? fromHex(piece.colour) : wood
     if (piece.plank) {
       const wide = pieceWidth(piece) * stretch
-      bar(shape, [x0 + wide / 2, lift], [x0 + wide / 2, lift + piece.tall], wide, back, front, paint)
-      // The word down it, top to bottom, each letter turned a quarter to the right.
-      const size = wide * 0.62
+      // As tall as the letters beside it, top and bottom. A bar runs half its width past each end.
+      const margin = piece.tall * (STROKE / 2 - (sign.stroke ?? STROKE) / 2)
+      const [foot, top] = [lift + margin + wide / 2, lift + piece.tall - margin - wide / 2]
+      bar(shape, [x0 + wide / 2, foot], [x0 + wide / 2, Math.max(foot + 0.01, top)], wide, back, front, paint)
+      // The word up it, bottom to top, each letter turned a quarter to the left.
       const letters = [...piece.text].map((letter) => glyphFor(letter)).filter((glyph) => glyph !== null)
-      const run = letters.reduce((sum, glyph) => sum + glyph.advance, 0) * size + LETTER_GAP * size * (letters.length - 1)
-      let down = lift + piece.tall / 2 + run / 2
+      const along = letters.reduce((sum, glyph) => sum + glyph.advance, 0) + LETTER_GAP * (letters.length - 1)
+      // As big as fits: most of the plank's width, and most of its height.
+      const size = Math.min(wide * 0.8, (piece.tall * 0.85) / along)
+      const run = along * size
+      const ink = piece.ink ? fromHex(piece.ink) : CARVED
+      let up = lift + piece.tall / 2 - run / 2
       for (const glyph of letters) {
-        // A letter's x runs down the plank, and its height runs across it, left to right.
-        const place = ([gx, gz]: Flat): Flat => [x0 + wide / 2 - size / 2 + gz * size, down - gx * size]
-        for (const line of glyph.strokes) stroke(shape, line.map(place), STROKE * size, front, front + 0.012, CARVED)
-        down -= (glyph.advance + LETTER_GAP) * size
+        // A letter's x runs up the plank, and its height runs across it, right to left.
+        const place = ([gx, gz]: Flat): Flat => [x0 + wide / 2 + size / 2 - gz * size, up + gx * size]
+        for (const line of glyph.strokes) stroke(shape, line.map(place), (sign.stroke ?? STROKE) * size, front, front + 0.012, ink)
+        up += (glyph.advance + LETTER_GAP) * size
       }
       return
     }
+    // Letters given a width of their own are spread or squeezed to it.
+    const across = stretch * (piece.wide === undefined ? 1 : piece.wide / pieceWidth({ ...piece, wide: undefined }))
+    const wide = (sign.stroke ?? STROKE) * piece.tall * Math.min(1, across)
     let x = x0
     for (const letter of piece.text) {
       const glyph = glyphFor(letter)
       if (!glyph) continue
-      const place = ([gx, gz]: Flat): Flat => [x + gx * piece.tall * stretch, lift + gz * piece.tall]
-      const wide = STROKE * piece.tall * Math.min(1, stretch)
+      const place = ([gx, gz]: Flat): Flat => [x + gx * piece.tall * across, lift + gz * piece.tall]
       for (const line of glyph.strokes) stroke(shape, line.map(place), wide, back, front, paint)
-      x += (glyph.advance + LETTER_GAP) * piece.tall * stretch
+      x += (glyph.advance + LETTER_GAP) * piece.tall * across
     }
   })
   return shape.finish()
