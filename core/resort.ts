@@ -1,6 +1,7 @@
 import type { Trace } from './drawn-map.ts'
 import type { Fingerprint } from './fingerprint.ts'
 import type { Difficulty, Graph, Point } from './graph.ts'
+import type { Sign, SignConfig } from './signs.ts'
 import type { LatLon } from './types.ts'
 
 /** South, west, north, east, in degrees. */
@@ -65,6 +66,8 @@ export interface ResortConfig {
   links?: { nodes: [number, number]; note: string }[]
   /** Lifts in a beginners' area of their own, which need not connect to the rest. */
   standalone?: string[]
+  /** Big letters spelling the resort's name, for photos. */
+  signs?: SignConfig[]
 }
 
 /** One season's lift hours. */
@@ -177,6 +180,8 @@ export interface ResortPack {
   graph: Graph
   /** Roads for the traffic on the 3D map. Empty where none were downloaded. */
   roads: Road[]
+  /** Big letters for photos, drawn in 3D. */
+  signs?: Sign[]
 }
 
 /**

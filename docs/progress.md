@@ -365,3 +365,9 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 ## Friends panel tidy (22 Dec 2026, branch `join-button`)
 
 - The Join button is now the same height as the group code box (the box's bottom margin used to stretch the button). The panel's contents also fit its width on iPhone, so it no longer shifts sideways; the friends e2e test checks both.
+## Big letters for photos (22 Dec 2026, branch `resort-signs`)
+
+- Each resort can list its photo letters in `resort.json` (`signs`); the pack places them (`placeSign` in `core/signs.ts`) and the 3D map draws them in wood or painted metal (`photoSign` in `app/views/shapes.ts`), standing on the ground.
+- Tignes: #TIGNES by the lake, placed on its OpenStreetMap outline (way 1313042504, 9.9 m long). Blue #, red letters, on a steel base with chequer plate, as made by Aupied2lalettre. Letter height (about 2.5 m) and base (0.35 m) estimated from photos.
+- Sainte Foy: #FOY on the Plan Bois plateau (top of Grand Plan), with Mont Pourri behind it, from two photos Andy sent: five pieces all 2 m tall, dark steel, "ste" in white up a square panel. Not in OpenStreetMap; a travel blog's "photo spot in Grand Plan" and the photos' larches agree (the Marquise summit is above the trees). It stands 60 m south-south-west of the lift's top, on open snow clear of runs; trees in front of it are cleared (`clearing` in `core/signs.ts`). Move it in `resort.json` if the real spot differs.
+- `docs/adding-a-resort.md` now has a checklist of what makes a resort feel like itself (letters, landmarks such as the Aiguille Percée, photo spots). Landmarks are not built yet.

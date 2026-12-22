@@ -44,5 +44,21 @@
       "maxZoom": 15,
       "attribution": "Plan IGN © IGN"
     }
+  ],
+  "signs": [
+    {
+      "place": { "lift": "Grand Plan", "end": "top", "metres": 60, "bearing": 200, "behind": { "lat": 45.5281163, "lon": 6.8600956 } },
+      "pieces": [
+        { "text": "#", "tall": 2.0, "wide": 1.48, "colour": "#3a2c27" },
+        { "text": "Ste", "tall": 2.0, "plank": true, "wide": 1.22, "colour": "#2f2523", "ink": "#f4f4f2" },
+        { "text": "F", "tall": 2.0, "wide": 1.38, "colour": "#3a2c27" },
+        { "text": "O", "tall": 2.0, "wide": 1.8, "colour": "#3a2c27" },
+        { "text": "Y", "tall": 2.0, "wide": 1.64, "colour": "#3a2c27" }
+      ],
+      "look": "painted",
+      "thick": 0.12,
+      "stroke": 0.19,
+      "gap": 0.25
+    }
   ]
 }
