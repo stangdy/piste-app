@@ -150,6 +150,17 @@ export function createPisteMap(container: HTMLElement, pack: ResortPack, up: num
         // Purple words with the same soft glow as the runs': easier to read than white on a purple band.
         paint: { 'text-color': LIFT_COLOUR, ...GLOW },
       },
+      // Villages and hamlets, as Apple Maps names its towns: dark grey, larger than anything else, and placed
+      // ahead of the runs' and lifts' names, which make room for them.
+      {
+        id: 'village-names', type: 'symbol', source: 'places', minzoom: 11,
+        filter: ['==', ['get', 'kind'], 'settlement'],
+        layout: {
+          'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': byZoom(14, 18), 'text-letter-spacing': 0.02,
+          'text-max-width': 8, 'text-pitch-alignment': 'viewport', 'symbol-sort-key': 0,
+        },
+        paint: { 'text-color': '#3a3a3c', ...GLOW, 'text-halo-width': 2 },
+      },
       ROUTE_NAMES(13, 19),
     ]),
   }, { ...tiltable(heights), smooth })
