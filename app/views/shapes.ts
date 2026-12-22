@@ -254,16 +254,35 @@ export function funicularCar(): ArrayBuffer {
 }
 
 /** What hangs from a lift's cable, which is above its middle. It travels towards +x. */
-export function hanging({ type, bubble }: LiftStyle): ArrayBuffer {
+export function hanging({ type, bubble, bar }: LiftStyle): ArrayBuffer {
   const shape = new Shape()
-  if (type === 'cabin') {
+  if (type === 'tram') {
+    // A cable car's one big cabin: wheels running on the cable, a long arm down, and room for a crowd.
+    shape.box([-1.4, -0.35], [1.4, 0.35], 0, -0.3, 0.45, DARK)
+    shape.box([-0.15, -0.15], [0.15, 0.15], 0, -2.6, -0.3, DARK)
+    shape.box([-0.8, -0.8], [0.8, 0.8], 0, -2.9, -2.6, STEEL)
+    shape.box([-3.2, -1.7], [3.2, 1.7], 0, -4.2, -2.9, ROOF)
+    shape.box([-3.15, -1.65], [3.15, 1.65], 0, -6, -4.2, GLASS)
+    shape.box([-3.2, -1.7], [3.2, 1.7], 0, -7.1, -6, SEAT)
+  } else if (type === 'cabin') {
     shape.box([-0.1, -0.1], [0.1, 0.1], 0, -1.6, 0.2, DARK)
     shape.box([-1.2, -1.2], [1.2, 1.2], 0, -4.4, -3.4, SEAT)
     shape.box([-1.2, -1.2], [1.2, 1.2], 0, -3.4, -2, GLASS)
     shape.box([-1.3, -1.3], [1.3, 1.3], 0, -2, -1.6, SEAT)
   } else if (type === 'drag') {
-    shape.box([-0.08, -0.08], [0.08, 0.08], 0, -5.5, 0.2, DARK)
-    shape.box([-0.15, -0.7], [0.15, 0.7], 0, -5.8, -5.5, SEAT)
+    if (bar === 'rope') {
+      // Only a handle to hold, low on the rope.
+      shape.box([-0.06, -0.06], [0.06, 0.06], 0, -1, 0.2, DARK)
+      shape.box([-0.1, -0.3], [0.1, 0.3], 0, -1.2, -1, SEAT)
+    } else {
+      shape.box([-0.08, -0.08], [0.08, 0.08], 0, -5.5, 0.2, DARK)
+      // A button: a disc to sit on, for one. A T-bar: a bar across, for two side by side.
+      if (bar === 'button') shape.box([-0.4, -0.4], [0.4, 0.4], 0, -5.8, -5.5, SEAT)
+      else {
+        shape.box([-0.12, -1.1], [0.12, 1.1], 0, -5.7, -5.5, SEAT)
+        for (const side of [-1, 1]) shape.box([-0.1, side * 1.1 - 0.1], [0.1, side * 1.1 + 0.1], 0, -6, -5.5, SEAT)
+      }
+    }
   } else {
     shape.box([-0.1, -0.1], [0.1, 0.1], 0, -3, 0.2, DARK)
     shape.box([-0.6, -1.5], [0.6, 1.5], 0, -3.9, -3.6, SEAT)

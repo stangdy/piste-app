@@ -1,5 +1,5 @@
 import { MercatorCoordinate, type CustomLayerInterface, type GeoJSONSource, type Map } from 'maplibre-gl'
-import { carsOn, hangOn, shuttle, track, type Cable, type Spot } from '../../core/cable.ts'
+import { cabinsOn, carsOn, hangOn, shuttle, sideOf, track, type Cable, type Spot } from '../../core/cable.ts'
 import type { ResortPack } from '../../core/resort.ts'
 import { EIGHTH, FULL, shareOf, type Scenery } from '../../core/scenery.ts'
 import { fleet, loop, placeOn, type Loop, type Place, type Vehicle } from '../../core/traffic.ts'
@@ -49,6 +49,8 @@ const TYRES_UP = 0.3
 const REST = 60_000
 /** A funicular's cars wait this long at each end. Seconds. */
 const FUNICULAR_WAIT = 25
+/** A cable car's cabins wait this long at each end. Seconds. */
+const CABIN_WAIT = 40
 /** A tunnel's cars show as lights on the map, moved this often. Milliseconds. */
 const LIGHTS_EVERY = 100
 const LIGHTS = 'tunnel-lights'
@@ -325,7 +327,9 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
           if (!stopped.has(name)) lift.ran += step
           if (line.some(([x, y, ground]) => scaleAt([x, y, ground], 60) > VISIBLE)) seen = true
           const out: number[] = []
-          for (const cable of cables) hangOn(cable, style, lift.ran * speed, out)
+          // A cable car's two cabins shuttle; everything else goes round and round.
+          if (style.type === 'tram') cabinsOn(cables[0]!, shuttle(sideOf(cables[0]!), speed, CABIN_WAIT, lift.ran)[0], out)
+          else for (const cable of cables) hangOn(cable, style, lift.ran * speed, out)
           gl.bindVertexArray(shape)
           gl.bindBuffer(gl.ARRAY_BUFFER, spots)
           gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(out), gl.DYNAMIC_DRAW)

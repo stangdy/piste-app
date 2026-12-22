@@ -318,6 +318,7 @@ export default {
   "east": "Osten",
   "gentle": "sanfte",
   "funicular": "Standseilbahn",
+  "cable car": "Pendelbahn",
   "gondola": "Gondelbahn",
   "green": "Grün",
   "green run": "grüne Piste",

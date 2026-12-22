@@ -29,7 +29,7 @@ const EDGE = 6
 const SAME_SCALE = 0.8
 const COMPASS = [en('north'), en('north-east'), en('east'), en('south-east'), en('south'), en('south-west'), en('west'), en('north-west')]
 
-const LIFT_NAMES: Record<LiftStyle['type'], string> = { chair: en('chairlift'), cabin: en('gondola'), drag: en('drag lift'), carpet: en('moving carpet'), train: en('funicular') }
+const LIFT_NAMES: Record<LiftStyle['type'], string> = { chair: en('chairlift'), cabin: en('gondola'), tram: en('cable car'), drag: en('drag lift'), carpet: en('moving carpet'), train: en('funicular') }
 
 const percent = (slope: number) => `${Math.round(slope * 100)}%`
 const height = (ele: number) => `${number(Math.round(ele))}\u00a0m`

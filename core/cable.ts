@@ -132,3 +132,24 @@ export function carsOn({ spots, along }: Cable, places: readonly [number, number
     out.push(a[0] + (b[0] - a[0]) * t - dy * side, a[1] + (b[1] - a[1]) * t + dx * side, a[2] + (b[2] - a[2]) * t, 0, dx, dy)
   })
 }
+
+/** Adds the spot this far round a cable, and the way it goes there: six numbers. */
+function placeAt({ spots, along }: Cable, at: number, out: number[]): void {
+  let i = 1
+  while (i < along.length - 1 && along[i]! < at) i++
+  const [a, b] = [spots[i - 1]!, spots[i]!]
+  const t = Math.max(0, Math.min(1, (at - along[i - 1]!) / (along[i]! - along[i - 1]! || 1)))
+  out.push(...([0, 1, 2, 3] as const).map((k) => a[k] + (b[k] - a[k]) * t), ...way(a, b))
+}
+
+/** How long one side of a lift's loop of cable is, between the wheels at its ends. Metres. */
+export const sideOf = ({ along }: Cable) => along.at(-1)! / 2 - Math.PI * SIDE
+
+/**
+ * Adds a cable car's two cabins, six numbers each, the first this far up its side of the loop.
+ * The other is as far down the far side, so that one comes down as the other goes up.
+ */
+export function cabinsOn(loop: Cable, up: number, out: number[]): void {
+  placeAt(loop, up, out)
+  placeAt(loop, sideOf(loop) + Math.PI * SIDE + up, out)
+}

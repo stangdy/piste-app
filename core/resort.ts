@@ -116,9 +116,12 @@ export interface Place {
 /** What a lift looks like, to draw it. */
 export interface LiftStyle {
   /** A train is a funicular: it runs on rails, in the open or in a tunnel. */
-  type: 'chair' | 'cabin' | 'drag' | 'carpet' | 'train'
+  /** A tram is a cable car: one big cabin each way, shuttling. */
+  type: 'chair' | 'cabin' | 'tram' | 'drag' | 'carpet' | 'train'
   /** Chairs with a windshield that closes over them. */
   bubble: boolean
+  /** What a drag lift pulls with: a T-bar for two, a button (a disc) for one, or handles on a rope. */
+  bar?: 'T' | 'button' | 'rope'
   /** Runs in a tunnel, as a funicular may. */
   underground?: boolean
   /** Metres between one chair or cabin and the next. */

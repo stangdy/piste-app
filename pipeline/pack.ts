@@ -6,9 +6,11 @@ import { matchOfficialMap, type OfficialMatch } from './official.ts'
 import { coordinateKey, positionOf, type OsmElement, type Source } from './source.ts'
 
 const LIFT_TYPES = new Map<string, LiftStyle['type']>([
-  ['cable_car', 'cabin'], ['gondola', 'cabin'], ['mixed_lift', 'chair'], ['chair_lift', 'chair'],
+  ['cable_car', 'tram'], ['gondola', 'cabin'], ['mixed_lift', 'chair'], ['chair_lift', 'chair'],
   ['drag_lift', 'drag'], ['t-bar', 'drag'], ['j-bar', 'drag'], ['platter', 'drag'], ['rope_tow', 'drag'], ['magic_carpet', 'carpet'],
 ])
+/** What each kind of drag lift pulls with. Any other is a T-bar, or near enough. */
+const BARS = new Map<string, LiftStyle['bar']>([['platter', 'button'], ['rope_tow', 'rope']])
 /** Funiculars are railways, not aerialways, on the map; a lift all the same, mostly in a tunnel. */
 const liftType = (tags: Record<string, string>): LiftStyle['type'] | undefined =>
   tags['railway'] === 'funicular' ? 'train' : LIFT_TYPES.get(tags['aerialway'] ?? '')
@@ -185,6 +187,7 @@ function liftStyles(elements: OsmElement[], graph: ResortPack['graph']): Record<
       return [edge.name!, {
         type: liftType(tags) ?? 'chair',
         bubble: tags['aerialway:bubble'] === 'yes',
+        ...(liftType(tags) === 'drag' ? { bar: BARS.get(tags['aerialway'] ?? '') ?? 'T' } : {}),
         ...(tags['tunnel'] === 'yes' || Number(tags['layer']) < 0 ? { underground: true } : {}),
         apart: Math.round(Math.max(CLOSEST, Math.min(FURTHEST, apart))),
       }]

@@ -293,3 +293,8 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - Panels that open over it ("Where to?", the menu, the steps) slide down only as far as the panel along the bottom and fade into it.
 - Fixed: pulling a card down far enough never closed it, as the pull's own tap-blocking swallowed the close.
 - The satellite test now expects the topo data to load with satellite, for the place names.
+
+## Cable cars and drag lifts look like themselves
+
+- Cable cars (OSM `aerialway=cable_car`, type `tram`) now have one big cabin each way that shuttle, passing halfway and waiting 40 s at the stations (`core/cable.ts`: `sideOf`, `cabinsOn`). Gondolas still loop with many small cabins. Tignes' Grande Motte is the one cable car so far. Named "cable car" (fr téléphérique, de Pendelbahn) on its card.
+- Drag lifts keep what they pull with in the pack (`bar`): T-bars (and plain drag lifts) have a bar across for two, platters a disc for one, rope tows only a handle.
