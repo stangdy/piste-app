@@ -339,3 +339,9 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - Installed on Andy's iPhone with his free Apple ID (lasts 7 days). His signing team is in `ios/App/team.local` (gitignored); build with `DEVELOPMENT_TEAM=$(cat ios/App/team.local)` and `-allowProvisioningUpdates`, then `xcrun devicectl device install app`.
 - Xcode is now 27.3 with the iOS 27.3 simulator (iPhone 18 Pro); the iOS 26 simulator was removed.
 - Flaky once: iPhone e2e "give the map back as it was when closed" (passed 4 of 4 on re-run).
+
+## Double tap, and another resort (22 Dec 2026, branch `double-tap`)
+
+- A double tap only zooms. A single tap waits 350 ms (iPhone's own double-tap window) and is forgotten if a finger comes down again or the map starts zooming; the second tap's click is ignored. The e2e test now taps with a finger, which the old code failed every time.
+- When their position is inside another resort's area (`otherResortAt` in `core/resort.ts`), a bar offers "You're in Tignes. Switch". Closing it keeps it away until the app next starts. The catalogue now carries each resort's `bbox`.
+- Flaky under full load, passing alone: iPhone "give the map back as it was when closed" (tapping the dot) and small-Android "however late the mountain's shape arrives".

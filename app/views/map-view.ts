@@ -131,7 +131,7 @@ const STILL = 10
 /** Milliseconds. */
 const LATE = 50
 /** A second tap this soon is a double tap, which zooms. Milliseconds. */
-const DOUBLE = 250
+const DOUBLE = 350
 /** How far a fingertip can miss by. Pixels. */
 const FINGER = 22
 const EARTH = 40_075_017
@@ -413,11 +413,17 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
 
   let tap = (_place: Pointed) => {}
   let tapping: ReturnType<typeof setTimeout> | undefined
+  /** When a finger last came down while a tap was waiting: the click it makes is the second of a double tap. */
+  let secondAt = 0
   map.on('click', ({ lngLat: { lat, lng }, originalEvent }) => {
     // A tap on a friend is theirs, not the map's.
     if (dropped || (originalEvent.target as Element | null)?.closest?.('.friend')) return
     // Held long enough, but the phone was too busy to notice in time.
     if (Date.now() - since > HOLD + LATE) return point(pointedAt({ lat, lon: lng }))
+    if (Date.now() - secondAt < DOUBLE * 2) {
+      secondAt = 0
+      return
+    }
     if (tapping) {
       clearTimeout(tapping)
       tapping = undefined
@@ -427,6 +433,22 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
       tapping = undefined
       tap(pointedAt({ lat, lon: lng }))
     }, DOUBLE)
+  })
+  // The map zooms on a double tap by itself, and may keep the second tap from coming here: a
+  // finger down again, or the map zooming, means the first tap wasn't meant to pick anything.
+  const forget = () => {
+    clearTimeout(tapping)
+    tapping = undefined
+  }
+  for (const kind of ['touchstart', 'mousedown'] as const) {
+    map.getCanvasContainer().addEventListener(kind, () => {
+      if (!tapping) return
+      secondAt = Date.now()
+      forget()
+    }, { passive: true })
+  }
+  map.on('zoomstart', (event) => {
+    if (event.originalEvent) forget()
   })
 
   let faded = false
