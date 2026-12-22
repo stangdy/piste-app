@@ -94,11 +94,13 @@ interface Surroundings {
   /** Shows a made-up position, until called with null. */
   pretend: (fix: Fix | null) => void
   glide: (fix: Fix, seconds: number) => void
+  /** On while really navigating, so readings carry on with the screen locked. */
+  onTheWay: (on: boolean) => void
   say: (text: string) => void
 }
 
 /** Finds the way to a lift, run, place or pin, shows it, and guides the skier there. Works with no signal. */
-export function setUpRoute({ platform, pack, views, here, heading, follow, pretend, glide, say }: Surroundings) {
+export function setUpRoute({ platform, pack, views, here, heading, follow, pretend, glide, onTheWay, say }: Surroundings) {
   const { graph } = pack
   const places = destinations(pack)
   const details = byId('steps') as HTMLDialogElement
@@ -190,7 +192,7 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     } else if (start && start.away > OFF_PISTE) {
       far = metres(start.away)
       title = [sign(now), t('Get to {place}', { place: called(now) })]
-      after = 'Your route starts there'
+      after = t('Your route starts there')
     } else if (next && now.metres < SOON) {
       far = t('In {distance}', { distance: metres(now.metres) })
       title = [sign(next), instruction(next)]
@@ -202,6 +204,15 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
       after = t('Then {place}', { place: next ? called(next) : to.name })
     }
     byId('banner-way').querySelector('path')!.setAttribute('d', SIGNS[way])
+    platform.glance?.show({
+      destination: to.name,
+      way,
+      far,
+      now: title.map((part) => (typeof part === 'string' ? part : part.textContent ?? '')).join(' ').trim(),
+      next: after,
+      arrival: clockIn(pack.timeZone, Date.now() + left.seconds * 1000),
+      minutes: Math.max(1, Math.round(left.seconds / 60)),
+    })
     byId('banner-far').textContent = far
     byId('banner-now').replaceChildren(...title)
     byId('banner-next').textContent = after
@@ -262,6 +273,8 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     if (mode() === 'navigate') {
       letSleep?.()
       letSleep = null
+      onTheWay(false)
+      platform.glance?.end()
       views.lower(false)
       views.expect(null)
       views.straighten()
@@ -362,6 +375,7 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     recentre()
     // Asks for the compass, which most phones allow only straight after a tap.
     if (real) void heading.ask()
+    if (real) onTheWay(true)
     void platform.keepAwake.start().then((lock) => {
       if (!lock.ok) return
       if (trip && mode() === 'navigate' && !letSleep) letSleep = lock.value

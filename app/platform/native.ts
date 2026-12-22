@@ -6,7 +6,7 @@ import { Geolocation, type Position } from '@capacitor/geolocation'
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics'
 import { tileFileName } from '../../core/tiles'
 import type { Fix } from '../../core/types'
-import type { Platform } from './types'
+import type { Failure, Glance, Platform } from './types'
 import { SEEN_STORE, createWebPlatform } from './web'
 
 /** Maps seen while browsing are kept up to this many, oldest dropped first, like the service worker on the web. */
@@ -52,6 +52,32 @@ interface AltimeterPlugin {
 }
 const Altimeter = registerPlugin<AltimeterPlugin>('Altimeter')
 
+/** Location that carries on with the app out of sight. */
+function outOfSight(options: { requestPermissions: boolean; distanceFilter?: number }, onFix: (fix: Fix) => void, onError: (reason: Failure) => void): () => void {
+  let stopped = false
+  const id = Background.addWatcher(
+    // Android shows this while it runs; iPhones show their own sign instead.
+    { backgroundMessage: 'Ma Piste is using your location.', stale: false, ...options },
+    (location, error) => {
+      if (stopped) return
+      if (location) onFix(fixFrom(location))
+      else if (error) onError(error.code === 'NOT_AUTHORIZED' ? 'denied' : 'failed')
+    },
+  ).catch(() => {
+    if (!stopped) onError('failed')
+    return null
+  })
+  return () => {
+    stopped = true
+    void id.then((watcher) => {
+      if (watcher) void Background.removeWatcher({ id: watcher })
+    })
+  }
+}
+
+/** The lock screen and Dynamic Island: the app's own small plugin, in ios/App/App/LiveActivityPlugin.swift. */
+const LiveActivity = registerPlugin<{ show(state: Glance): Promise<void>; end(): Promise<void> }>('LiveActivity')
+
 const fixFrom = (location: Location): Fix => ({
   lat: location.latitude,
   lon: location.longitude,
@@ -74,6 +100,8 @@ export function createNativePlatform(win: Window = window): Platform {
     return /^https?:$/.test(address.protocol) && address.origin !== win.location.origin
   }
   let keptSince = 0
+  /** What the lock screen last showed, so it isn't sent again unchanged. */
+  let lastGlance = ''
 
   /** Names of the stored tiles, read once and then kept up to date. */
   let names: Set<string> | null = null
@@ -127,26 +155,20 @@ export function createNativePlatform(win: Window = window): Platform {
           })
         }
       },
-      watchAlways(metres, onFix, onError) {
-        let stopped = false
-        const id = Background.addWatcher(
-          // Android shows this while it runs; iPhones show their own sign instead.
-          { backgroundMessage: 'Sharing where you are with your group.', requestPermissions: true, stale: false, distanceFilter: metres },
-          (location, error) => {
-            if (stopped) return
-            if (location) onFix(fixFrom(location))
-            else if (error) onError(error.code === 'NOT_AUTHORIZED' ? 'denied' : 'failed')
-          },
-        ).catch(() => {
-          if (!stopped) onError('failed')
-          return null
-        })
-        return () => {
-          stopped = true
-          void id.then((watcher) => {
-            if (watcher) void Background.removeWatcher({ id: watcher })
-          })
-        }
+      watchAlways: (metres, onFix, onError) => outOfSight({ requestPermissions: true, distanceFilter: metres }, onFix, onError),
+      // Started on screen, iPhones carry on with only "while using" permission, showing a blue sign.
+      watchOnTheWay: (onFix, onError) => outOfSight({ requestPermissions: false }, onFix, onError),
+    },
+    glance: {
+      show(state) {
+        const said = JSON.stringify(state)
+        if (said === lastGlance) return
+        lastGlance = said
+        void LiveActivity.show(state).catch(() => {})
+      },
+      end() {
+        lastGlance = ''
+        void LiveActivity.end().catch(() => {})
       },
     },
     feel(kind) {

@@ -76,7 +76,9 @@ export function setUpPosition(platform: Platform, pack: ResortPack, views: Switc
     if (!fix) following = true
     else setFollowing(insideBox(fix, pack.bbox))
   })
-  // GPS is the main drain on the battery, so it runs only while the app is on screen.
+  /** While navigating, where the phone allows it, readings carry on with the screen locked. */
+  let stopOnTheWay: Stop | null = null
+  // GPS is the main drain on the battery, so otherwise it runs only while the app is on screen.
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       stop?.()
@@ -104,6 +106,20 @@ export function setUpPosition(platform: Platform, pack: ResortPack, views: Switc
       if (pretending) views.glide(next, seconds)
     },
     onUserMove: () => setFollowing(false),
+    /** On while navigating: readings carry on with the screen locked, where the phone allows it. */
+    onTheWay(on: boolean) {
+      if (!on || !platform.location.watchOnTheWay) {
+        stopOnTheWay?.()
+        stopOnTheWay = null
+        return
+      }
+      // On screen, the usual readings do; these fill in only while it's locked.
+      stopOnTheWay ??= platform.location.watchOnTheWay((next) => {
+        if (!document.hidden) return
+        real = next
+        if (!pretending) show(next)
+      }, () => {})
+    },
     /** Centres the map on the user, if they are at the resort. */
     follow() {
       if (fix && insideBox(fix, pack.bbox)) setFollowing(true)

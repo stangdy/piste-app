@@ -81,7 +81,7 @@ const gauge = platform.altimeter ? createHeightGauge() : null
 if (gauge) platform.altimeter!.watch((climbed) => gauge.reading(climbed))
 const here = setUpHere(pack, views, gauge)
 const say = (text: string) => notice(text, true)
-const route = setUpRoute({ platform, pack, views, here, heading, follow: () => position.follow(), pretend: (fix) => position.pretend(fix), glide: (fix, seconds) => position.glide(fix, seconds), say })
+const route = setUpRoute({ platform, pack, views, here, heading, follow: () => position.follow(), pretend: (fix) => position.pretend(fix), glide: (fix, seconds) => position.glide(fix, seconds), onTheWay: (on) => position.onTheWay(on), say })
 const pins = await setUpPins({ platform, pack, views, here, route, release: () => position.onUserMove(), say })
 // Runs harder than they ski, and lifts that lead only to them, are greyed back.
 await setUpPicker(platform, pack, route, pins, (level) => views.showReach(level, liftsBeyond(pack.graph, level)))
