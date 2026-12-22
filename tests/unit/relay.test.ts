@@ -1,6 +1,6 @@
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { KEEP } from '../../core/friends'
-import { answer, type Group, type Store } from '../../server/relay'
+import { answer, forApp, preflight, type Group, type Store } from '../../server/relay'
 
 const DAY = 24 * 60 * 60 * 1000
 const memory = () => {
@@ -73,4 +73,25 @@ it('can be started before anyone has a position, and says nothing of an end unti
   // Starting it again changes nothing.
   expect((await answer(ask('POST', { start: true, until: null }), store, 2000)).status).toBe(400)
   expect((await (await answer(ask('GET'), store, 3000)).json()).until).toBe(1000 + 7 * DAY)
+})
+
+describe('the iPhone app', () => {
+  const APP = 'capacitor://localhost'
+  const asked = (method: string, origin?: string) => new Request('https://relay.test/api/friends/ABC', { method, headers: origin ? { origin } : {} })
+
+  it('may check before sending, and others may not', () => {
+    expect(preflight(asked('GET'))).toBeNull()
+    expect(preflight(asked('OPTIONS', APP))?.status).toBe(204)
+    expect(preflight(asked('OPTIONS', APP))?.headers.get('access-control-allow-origin')).toBe(APP)
+    expect(preflight(asked('OPTIONS', 'https://elsewhere.example'))?.status).toBe(403)
+  })
+
+  it('can read answers, and other sites still cannot', async () => {
+    const plain = new Response('{}', { status: 200 })
+    const toApp = forApp(asked('GET', APP), plain)
+    expect(toApp.headers.get('access-control-allow-origin')).toBe(APP)
+    expect(await toApp.text()).toBe('{}')
+    expect(forApp(asked('GET', 'https://elsewhere.example'), new Response('{}')).headers.get('access-control-allow-origin')).toBeNull()
+    expect(forApp(asked('GET'), new Response('{}')).headers.get('access-control-allow-origin')).toBeNull()
+  })
 })

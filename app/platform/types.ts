@@ -22,6 +22,12 @@ export interface Platform {
     /** Asks for permission now, by taking one reading, so the app can use it later without asking. */
     requestPermission(): Promise<Result>
     watch(onFix: (fix: Fix) => void, onError: (reason: Failure) => void): Stop
+    /**
+     * Only where the app can keep running out of sight, as in the iPhone app: keeps reporting
+     * with the screen locked or another app open, after moving at least this far. Asks to use
+     * location all the time, and the phone shows that it is in use.
+     */
+    watchAlways?(metres: number, onFix: (fix: Fix) => void, onError: (reason: Failure) => void): Stop
   }
   compass: {
     /** Call from a tap: iOS only asks for permission in response to one. */

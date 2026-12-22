@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers'
 import { current, KEEP, readCode, type Member } from '../core/friends.ts'
-import { answer, type Store } from './relay.ts'
+import { answer, forApp, preflight, type Store } from './relay.ts'
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> }
@@ -48,8 +48,10 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const asked = /\/api\/friends\/([^/]+)$/.exec(new URL(request.url).pathname)?.[1]
     if (asked === undefined) return env.ASSETS.fetch(request)
+    const checked = preflight(request)
+    if (checked) return checked
     const code = readCode(asked)
-    if (code !== asked) return new Response('Not found', { status: 404 })
-    return env.GROUPS.get(env.GROUPS.idFromName(code)).fetch(request)
+    if (code !== asked) return forApp(request, new Response('Not found', { status: 404 }))
+    return forApp(request, await env.GROUPS.get(env.GROUPS.idFromName(code)).fetch(request))
   },
 }

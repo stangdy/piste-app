@@ -13,6 +13,8 @@ import { metres } from './words.ts'
 
 /** How often to send and fetch while the app is open. Milliseconds. */
 const EVERY = 30_000
+/** Out of sight, where the phone allows it, send after moving this far, and no more often than EVERY. Metres. */
+const MOVED = 50
 /** Older than this, a friend is drawn faded. Milliseconds. */
 const OLD = 10 * 60_000
 
@@ -51,7 +53,8 @@ interface Surroundings {
 
 /**
  * Friends: a group shares where each of them is, through a small relay that keeps
- * no accounts and wipes everything after a day. Only while the app is open.
+ * no accounts and wipes everything after a day. While the app is open, and, where the
+ * phone allows it, with the app out of sight too.
  */
 export async function setUpFriends({ platform, pack, views, real, show, say }: Surroundings) {
   const saved = await load<Membership | null>(platform, 'friends', null, isMembership)
@@ -60,13 +63,17 @@ export async function setUpFriends({ platform, pack, views, real, show, say }: S
   const codeBox = byId('friends-code') as HTMLInputElement
   const sharing = byId('friends-sharing') as HTMLInputElement
   const note = byId('friends-note')
+  if (platform.location.watchAlways) {
+    byId('friends-intro').textContent = t('See each other on the map. While you share, where you are is sent even with your phone locked, and wiped after a day. No account needed.')
+  }
   let online = false
   let friends: Friend[] = []
   /** The relay's clock less this phone's. */
   let skew = 0
   let trouble = ''
 
-  const address = (code: string) => `${import.meta.env.BASE_URL}api/friends/${code}`
+  // The installed app is told where the relay is; the website has it at home.
+  const address = (code: string) => `${import.meta.env.VITE_RELAY ?? import.meta.env.BASE_URL}api/friends/${code}`
   const send = async (method: 'GET' | 'POST' | 'DELETE', body?: unknown) => {
     const me = saved.get()
     if (!me) return
@@ -89,7 +96,33 @@ export async function setUpFriends({ platform, pack, views, real, show, say }: S
     }
   }
 
+  /** Out of sight, where the phone allows it, keeps sending where they are. */
+  let stopAlways: (() => void) | null = null
+  let sentAt = 0
+  const keepSharing = () => {
+    const me = saved.get()
+    const wanted = Boolean(me?.sharing && platform.location.watchAlways)
+    if (!wanted) {
+      stopAlways?.()
+      stopAlways = null
+      return
+    }
+    stopAlways ??= platform.location.watchAlways!(
+      MOVED,
+      (fix) => {
+        // In sight, the timer below does this.
+        const now = Date.now()
+        const me = saved.get()
+        if (document.visibilityState === 'visible' || !me?.sharing || now - sentAt < EVERY) return
+        sentAt = now
+        void send('POST', { secret: me.secret, id: me.id, name: me.name, at: { lat: fix.lat, lon: fix.lon } })
+      },
+      () => {},
+    )
+  }
+
   const draw = () => {
+    keepSharing()
     const me = saved.get()
     const now = Date.now() + skew
     views.showFriends(me ? friends.filter(({ at }) => insideBox(at, pack.bbox)).map(({ id, name, at, time }) => ({ id, name, at, old: now - time > OLD })) : [])
@@ -123,7 +156,7 @@ export async function setUpFriends({ platform, pack, views, real, show, say }: S
     )
     note.textContent = !online
       ? t('You’re offline: showing where friends were.')
-      : trouble || t(friends.length === 0 ? 'No one else yet. Invite friends with the button above.' : me.sharing ? 'They see you while this app is open.' : 'You’re hidden. They can’t see you.')
+      : trouble || t(friends.length === 0 ? 'No one else yet. Invite friends with the button above.' : !me.sharing ? 'You’re hidden. They can’t see you.' : platform.location.watchAlways ? 'They see you, even with your phone locked.' : 'They see you while this app is open.')
   }
 
   /** Sends where they are, if they share it, and fetches everyone else. */

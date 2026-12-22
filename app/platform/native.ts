@@ -1,4 +1,6 @@
 import { KeepAwake } from '@capacitor-community/keep-awake'
+import { registerPlugin } from '@capacitor/core'
+import type { BackgroundGeolocationPlugin, Location } from '@capacitor-community/background-geolocation'
 import { Geolocation, type Position } from '@capacitor/geolocation'
 import type { Fix } from '../../core/types'
 import type { Platform } from './types'
@@ -20,6 +22,19 @@ const fixOf = ({ coords, timestamp }: Position): Fix => ({
   course: known(coords.heading),
   speed: known(coords.speed),
   time: timestamp,
+})
+
+/** Keeps location coming with the app out of sight. Its own code is all on the phone's side. */
+const Background = registerPlugin<BackgroundGeolocationPlugin>('BackgroundGeolocation')
+
+const fixFrom = (location: Location): Fix => ({
+  lat: location.latitude,
+  lon: location.longitude,
+  accuracy: location.accuracy,
+  altitude: location.altitude,
+  course: known(location.bearing),
+  speed: known(location.speed),
+  time: location.time ?? Date.now(),
 })
 
 /**
@@ -69,6 +84,27 @@ export function createNativePlatform(win: Window = window): Platform {
           stopped = true
           void id.then((callbackId) => {
             if (callbackId) void Geolocation.clearWatch({ id: callbackId })
+          })
+        }
+      },
+      watchAlways(metres, onFix, onError) {
+        let stopped = false
+        const id = Background.addWatcher(
+          // Android shows this while it runs; iPhones show their own sign instead.
+          { backgroundMessage: 'Sharing where you are with your group.', requestPermissions: true, stale: false, distanceFilter: metres },
+          (location, error) => {
+            if (stopped) return
+            if (location) onFix(fixFrom(location))
+            else if (error) onError(error.code === 'NOT_AUTHORIZED' ? 'denied' : 'failed')
+          },
+        ).catch(() => {
+          if (!stopped) onError('failed')
+          return null
+        })
+        return () => {
+          stopped = true
+          void id.then((watcher) => {
+            if (watcher) void Background.removeWatcher({ id: watcher })
           })
         }
       },

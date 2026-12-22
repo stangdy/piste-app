@@ -310,5 +310,14 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - The boundaries test now also keeps `@capacitor` imports inside `app/platform/`.
 - Tried in the iPhone 17 Pro simulator (iOS 26.0.1): set-up, location, compass, 3D map, satellite with place names, saving maps to "Satellite and topo maps saved".
 - Not yet tried: flight mode on a real phone, keep-awake on a real phone, the compass on a real phone.
-- To build: `npm run build && npx cap sync ios`, then build the `App` scheme in Xcode.
+- To build: `npm run ios` (builds with `.env.ios`, which holds the relay's address, then syncs), then build the `App` scheme in Xcode.
 - Andy's part: sign in to Xcode with his Apple ID to put it on his own iPhone (free, lasts 7 days per install); enrol in the Apple Developer Program ($99/yr) for TestFlight and the App Store.
+
+## Friends share in the background on iPhone (22 Dec 2026, branch `iphone-app`)
+
+- While "Share where I am" is on, the iPhone app keeps sending your position with the phone locked or another app open: after moving 50 m, at most every 30 s. Turning sharing off, leaving, or the group ending stops it.
+- Uses `@capacitor-community/background-geolocation` behind `platform.location.watchAlways` (iPhone only). iPhone asks "Change to Always Allow" when sharing starts, and shows its blue arrow while it runs. Info.plist has the Always message and the `location` background mode.
+- The app reaches the relay at its full address (`VITE_RELAY` in `.env.ios`; the website keeps its own relative address). The relay now answers the app (`capacitor://localhost`) and still no other site: `preflight` and `forApp` in `server/relay.ts`, with tests.
+- Wording in the app says "even with your phone locked" (not "closed": swiping the app away stops it).
+- Tried in the simulator against a local copy of the relay: started a group, allowed Always, moved 400 m in the background and the relay got the new position; with sharing off, nothing was sent.
+- Needs publishing before the app can use the live relay. Then try on two real phones.
