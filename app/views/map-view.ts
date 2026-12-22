@@ -337,7 +337,7 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
   const leanPuck = () => {
     const tilt = Math.sin((map.getPitch() * Math.PI) / 180)
     container.style.setProperty('--lean', (1 - 0.45 * tilt).toFixed(3))
-    container.style.setProperty('--depth', `${(5 + 6 * tilt).toFixed(1)}px`)
+    container.style.setProperty('--depth', `${(3 + 2.5 * tilt).toFixed(1)}px`)
   }
   leanPuck()
   map.on('pitch', leanPuck)
