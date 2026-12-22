@@ -298,3 +298,17 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 
 - Cable cars (OSM `aerialway=cable_car`, type `tram`) now have one big cabin each way that shuttle, passing halfway and waiting 40 s at the stations (`core/cable.ts`: `sideOf`, `cabinsOn`). Gondolas still loop with many small cabins. Tignes' Grande Motte is the one cable car so far. Named "cable car" (fr téléphérique, de Pendelbahn) on its card.
 - Drag lifts keep what they pull with in the pack (`bar`): T-bars (and plain drag lifts) have a bar across for two, platters a disc for one, rope tows only a handle.
+
+## iPhone app started (22 Dec 2026, branch `iphone-app`)
+
+- Capacitor 9 wraps the same web build (`dist/`) into `ios/`. App id `com.mapiste.app`, name Ma Piste, the Ma Piste icon, and a plain blue launch screen that leads into the opening.
+- `app/platform/index.ts` picks the platform at start-up. `app/platform/native.ts` is the web platform plus:
+  - the phone's own location (one permission prompt, not two)
+  - keep-awake through the phone
+  - stored maps served by the app, because WKWebView has no service worker. `app/views/stored-maps.ts` sends web tile addresses through a `stored://` map protocol that reads the stored copy first, then fetches and keeps one (capped at 3000, like the web).
+  - the app's own built-in files (such as heights) are not stored again; the phone's cache refuses them.
+- The boundaries test now also keeps `@capacitor` imports inside `app/platform/`.
+- Tried in the iPhone 17 Pro simulator (iOS 26.0.1): set-up, location, compass, 3D map, satellite with place names, saving maps to "Satellite and topo maps saved".
+- Not yet tried: flight mode on a real phone, keep-awake on a real phone, the compass on a real phone.
+- To build: `npm run build && npx cap sync ios`, then build the `App` scheme in Xcode.
+- Andy's part: sign in to Xcode with his Apple ID to put it on his own iPhone (free, lasts 7 days per install); enrol in the Apple Developer Program ($99/yr) for TestFlight and the App Store.

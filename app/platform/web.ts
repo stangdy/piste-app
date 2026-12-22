@@ -3,7 +3,9 @@ import type { Failure, Platform, Result } from './types'
 
 const fail = (reason: Failure): { ok: false; reason: Failure } => ({ ok: false, reason })
 /** Also named in vite.config.ts, where the service worker reads it. */
-const MAP_STORE = 'offline-maps'
+export const MAP_STORE = 'offline-maps'
+/** Where the service worker keeps maps seen while browsing. Also named in vite.config.ts. */
+export const SEEN_STORE = 'map-tiles'
 
 /** Stored files need an address, though nothing is ever fetched from it. */
 const FILE_STORE = 'files'
@@ -166,6 +168,7 @@ export function createWebPlatform(win: Window = window): Platform {
       languages: () => (nav.languages?.length ? nav.languages : [nav.language ?? 'en']),
       // iPhones keep this to themselves.
       modest: () => ((nav as Navigator & { deviceMemory?: number }).deviceMemory ?? Infinity) < ENOUGH_MEMORY,
+      installed: () => false,
     },
 
     keepAwake: {

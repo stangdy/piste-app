@@ -16,7 +16,7 @@ import { setUpLines } from './lines.ts'
 import { setUpOffline } from './offline.ts'
 import { setUpPicker } from './picker.ts'
 import { setUpPins } from './pins.ts'
-import { createWebPlatform } from './platform/web.ts'
+import { createPlatform } from './platform/index.ts'
 import { setUpPosition } from './position.ts'
 import { liftVeil } from './veil.ts'
 import { savedLanguage, setLanguage, t, translatePage } from './i18n.ts'
@@ -32,8 +32,10 @@ import { setUpSos } from './sos.ts'
 import { createPisteMap } from './views/piste-map.ts'
 import { createRealMap } from './views/real-map.ts'
 import { createSwitcher } from './views/switcher.ts'
+import { serveStoredMaps } from './views/stored-maps.ts'
 
-const platform = createWebPlatform()
+const platform = await createPlatform()
+if (platform.offlineMaps.load) serveStoredMaps(platform.offlineMaps.load)
 // Before anything is shown: the language they chose, or else their phone's.
 const chosenLanguage = await savedLanguage(platform)
 setLanguage(chosenLanguage.get())
@@ -48,7 +50,7 @@ platform.connectivity.watch((online) => {
 const about = byId('about') as HTMLDialogElement
 for (const id of ['open-about', 'trip-menu']) byId(id).addEventListener('click', () => about.showModal())
 
-setUpOffline()
+setUpOffline(platform.device.installed())
 void setUpGlove(platform)
 setUpSheet()
 
