@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { destination, distance, nearestOnPath } from '../../core/geo'
-import type { ResortPack } from '../../core/resort'
-import { packScenery, rectangleAround, shareOf, treeLine, treetops, unpackScenery } from '../../core/scenery'
+import type { Box, ResortPack } from '../../core/resort'
+import { FULL, packScenery, rectangleAround, shareOf, treeLine, treesAlong, treetops, unpackScenery } from '../../core/scenery'
 import { decodePng, encodePng } from '../../pipeline/png'
 
 it('comes back from its file as it went in', () => {
@@ -73,4 +73,27 @@ it('has believable trees and buildings, and none on the runs', () => {
     const at = { lat: north - (trees.y[i]! / 65535) * (north - south), lon: west + (trees.x[i]! / 65535) * (east - west) }
     for (const run of runs) expect(nearestOnPath(at, run.path)!.distance).toBeGreaterThan(6)
   }
+})
+
+describe('treesAlong', () => {
+  // A made-up box about 1.1 km wide and tall, and trees placed by their share of it.
+  const box: Box = [45, 6, 45.01, 6.0142]
+  const at = (x: number, y: number) => ({ x: Math.round(x * FULL), y: Math.round(y * FULL) })
+  const trees = (...spots: { x: number; y: number }[]) => ({ x: Uint16Array.from(spots.map((s) => s.x)), y: Uint16Array.from(spots.map((s) => s.y)) })
+  // Straight down the middle, from north to south.
+  const middle = [{ lat: 45.01, lon: 6.0071 }, { lat: 45, lon: 6.0071 }]
+
+  it('finds the trees beside the route and leaves the rest', () => {
+    const found = treesAlong(trees(at(0.5, 0.5), at(0.505, 0.3), at(0.6, 0.5), at(0.1, 0.9)), box, [middle], 10)
+    expect(found).toEqual([0, 1])
+  })
+
+  it('finds none without a route', () => {
+    expect(treesAlong(trees(at(0.5, 0.5)), box, [], 10)).toEqual([])
+  })
+
+  it('measures from the nearest point of a bend, not only its corners', () => {
+    const bend = [{ lat: 45.01, lon: 6.0 }, { lat: 45.0, lon: 6.0142 }]
+    expect(treesAlong(trees(at(0.5, 0.5), at(0.5, 0.2)), box, [bend], 10)).toEqual([0])
+  })
 })

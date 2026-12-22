@@ -173,3 +173,50 @@ export function rectangleAround(ring: readonly LatLon[]): Rectangle {
     wide: Math.min(a, b),
   }
 }
+
+/**
+ * The trees standing within `within` metres of any of the paths, by their place in the columns.
+ * Cleared while a route is shown, so that none hides it on a tilted map.
+ */
+export function treesAlong(trees: Pick<Scenery['trees'], 'x' | 'y'>, box: Box, paths: LatLon[][], within: number): number[] {
+  const [south, west, north, east] = box
+  const wide = distance({ lat: (south + north) / 2, lon: west }, { lat: (south + north) / 2, lon: east })
+  const tall = distance({ lat: north, lon: west }, { lat: south, lon: west })
+  // Pieces of path, in metres east and south of the north-west corner, filed in squares a little bigger than `within`.
+  const cell = Math.max(within, 1) * 2
+  const squares = new Map<number, [number, number, number, number][]>()
+  const key = (column: number, row: number) => row * 100_000 + column
+  for (const path of paths) {
+    const points = path.map((p) => {
+      const [x, y] = shareOf(p, box)
+      return [x * wide, y * tall] as const
+    })
+    for (let i = 0; i + 1 < points.length; i++) {
+      const [[ax, ay], [bx, by]] = [points[i]!, points[i + 1]!]
+      const piece: [number, number, number, number] = [ax, ay, bx, by]
+      for (let column = Math.floor((Math.min(ax, bx) - within) / cell); column <= Math.floor((Math.max(ax, bx) + within) / cell); column++) {
+        for (let row = Math.floor((Math.min(ay, by) - within) / cell); row <= Math.floor((Math.max(ay, by) + within) / cell); row++) {
+          const list = squares.get(key(column, row))
+          if (list) list.push(piece)
+          else squares.set(key(column, row), [piece])
+        }
+      }
+    }
+  }
+  const found: number[] = []
+  if (squares.size === 0) return found
+  for (let i = 0; i < trees.x.length; i++) {
+    const [x, y] = [(trees.x[i]! / FULL) * wide, (trees.y[i]! / FULL) * tall]
+    const pieces = squares.get(key(Math.floor(x / cell), Math.floor(y / cell)))
+    if (pieces?.some((piece) => fromPiece(x, y, piece) <= within)) found.push(i)
+  }
+  return found
+}
+
+/** How far a point is from a straight piece of path. */
+function fromPiece(x: number, y: number, [ax, ay, bx, by]: [number, number, number, number]): number {
+  const [dx, dy] = [bx - ax, by - ay]
+  const long = dx * dx + dy * dy
+  const t = long === 0 ? 0 : Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / long))
+  return Math.hypot(x - (ax + t * dx), y - (ay + t * dy))
+}

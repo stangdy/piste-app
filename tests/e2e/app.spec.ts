@@ -1592,7 +1592,7 @@ test('sets up the first time only, over a few screens, and can switch resort fro
   await setup.getByRole('button', { name: 'Next' }).click()
   await setup.getByRole('button', { name: 'Next' }).click()
 
-  await expect(setup.getByRole('heading', { name: 'Allow location and compass' })).toBeVisible()
+  await expect(setup.getByRole('heading', { name: 'Allow access' })).toBeVisible()
   // As if they tap Allow in the phone's own question.
   await page.context().grantPermissions(['geolocation'])
   await setup.getByRole('button', { name: 'Allow location' }).click()

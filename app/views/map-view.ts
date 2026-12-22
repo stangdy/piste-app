@@ -430,6 +430,9 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
   })
 
   let faded = false
+  /** The route's paths, where the trees are cleared, and a short mark of them so the work isn't redone. */
+  let routePaths: LatLon[][] = []
+  let routeMark = ''
   let named = true
   let drawing: Drawing | null = null
   const placeDrawing = () =>
@@ -438,6 +441,7 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
       if (on) map.removeLayer('scenery')
       if (!drawing || !named) return
       drawing.fade(faded)
+      drawing.clear(routePaths)
       map.addLayer(drawing.layer, drawing.under)
     })
   const hidden = new Set(style.layers.filter((layer) => layer.layout?.visibility === 'none').map((layer) => layer.id))
@@ -546,8 +550,17 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
     showRoute(ahead, done) {
       const drawn = routeFeatures(ahead.map((piece) => ({ ...piece, path: projection.line(piece.path) })), done.map(projection.line))
       const fade = drawn.features.length > 0
+      // While navigating, the route only moves from ahead to done: the trees along it are the same.
+      const paths = [...done, ...ahead.map((piece) => piece.path)]
+      const ends = paths.flatMap((path) => [path[0], path.at(-1)]).filter((spot) => spot !== undefined)
+      const mark = ends.length === 0 ? '' : JSON.stringify([ends[0], ends.at(-1)])
       void loaded.then(() => {
         map.getSource<GeoJSONSource>('route')!.setData(drawn)
+        if (mark !== routeMark) {
+          routeMark = mark
+          routePaths = paths
+          drawing?.clear(paths)
+        }
         if (fade === faded) return
         faded = fade
         drawing?.fade(fade)
