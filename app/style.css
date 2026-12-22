@@ -171,7 +171,12 @@ body:not(.demo) #demo-badge { display: none; }
 #side .stack button + button { border-top: 1px solid var(--line); }
 #side #compass { border-radius: 50%; background: var(--panel); color: #77777d; box-shadow: var(--rim), var(--shadow); }
 #side #compass[aria-pressed='true'], #side #tilt[aria-pressed='true'] { background: var(--accent); color: #fff; }
-#compass svg { width: 32px; height: 32px; stroke: none; }
+/* As Apple Maps' compass: a dial of ticks, a red pointer to north and an N, all turning with the map. */
+#compass svg { width: 40px; height: 40px; stroke: none; }
+#compass .ticks { fill: none; stroke: currentcolor; stroke-width: 1.2; stroke-linecap: round; opacity: 0.7; }
+#compass .north { fill: #ff3b30; }
+#compass text { fill: var(--ink, #1c1c1e); font: 700 13px -apple-system, system-ui, sans-serif; }
+#side #compass[aria-pressed='true'] text { fill: #fff; }
 #locate[aria-pressed='true'] svg { fill: currentcolor; }
 
 /* Along the bottom: what floats, and the panel */
