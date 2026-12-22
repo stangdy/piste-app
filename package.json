@@ -22,9 +22,11 @@
     "heights": "node pipeline/heights.ts",
     "pictures": "node scripts/pictures.mjs",
     "topo-style": "node pipeline/topo-style.ts",
-    "roads": "node pipeline/roads.ts"
+    "roads": "node pipeline/roads.ts",
+    "ios": "vite build --mode ios && cap sync ios"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.2.0",
     "@playwright/test": "^1.66.1",
     "@types/geojson": "^7946.0.16",
     "@types/node": "^26.6.12",
@@ -35,6 +37,11 @@
     "workbox-window": "^7.4.1"
   },
   "dependencies": {
+    "@capacitor-community/background-geolocation": "^2.0.1",
+    "@capacitor-community/keep-awake": "^9.0.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/geolocation": "^9.0.1",
+    "@capacitor/ios": "^9.2.0",
     "maplibre-gl": "^6.23.0"
   }
 }

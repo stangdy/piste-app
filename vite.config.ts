@@ -22,6 +22,8 @@ function tileHosts(): string[] {
 
 export default defineConfig({
   root: 'app',
+  // Settings such as .env.ios sit at the top, beside this file.
+  envDir: '..',
   // Set when the app is served from a subfolder, as on GitHub Pages.
   base: process.env['BASE_PATH'] ?? '/',
   // Resort packs live beside app/, outside Vite's root.

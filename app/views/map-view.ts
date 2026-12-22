@@ -1,5 +1,6 @@
 import { Map, Marker, setWorkerUrl, type Coordinates, type GeoJSONSource, type ImageSource, type MapMouseEvent, type MapTouchEvent, type PaddingOptions, type StyleSpecification } from 'maplibre-gl'
 import { t } from '../i18n.ts'
+import { throughStore } from './stored-maps.ts'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { frameInView, hiddenShare, type Room, type Spot } from '../../core/frame.ts'
@@ -221,7 +222,7 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
   const { style, bounds, maxBounds, maxZoom, padding, projection, heights, address, upright, smooth = false } = options
   const map = new Map({
     container,
-    style: { ...style, state: { ...style.state, ...REACH_STATE } },
+    style: throughStore({ ...style, state: { ...style.state, ...REACH_STATE } }),
     bounds,
     bearing: upright,
     fitBoundsOptions: { padding, bearing: upright },

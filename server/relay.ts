@@ -78,3 +78,27 @@ export async function answer(request: Request, store: Store, now: number): Promi
   }
   return reply(405, { error: 'method' })
 }
+
+/** The installed iPhone app's own address. Only it, besides the website itself, may use the relay. */
+const APP = 'capacitor://localhost'
+const OPEN_TO_APP = {
+  'access-control-allow-origin': APP,
+  'access-control-allow-methods': 'GET, POST, DELETE',
+  'access-control-allow-headers': 'content-type',
+  'access-control-max-age': '86400',
+  vary: 'origin',
+}
+
+/** The answer to the app's check before it sends anything, or null if this isn't one. */
+export function preflight(request: Request): Response | null {
+  if (request.method !== 'OPTIONS') return null
+  return request.headers.get('origin') === APP ? new Response(null, { status: 204, headers: OPEN_TO_APP }) : new Response(null, { status: 403 })
+}
+
+/** Lets the app read an answer meant for it. */
+export function forApp(request: Request, response: Response): Response {
+  if (request.headers.get('origin') !== APP) return response
+  const opened = new Response(response.body, response)
+  for (const [name, value] of Object.entries(OPEN_TO_APP)) opened.headers.set(name, value)
+  return opened
+}

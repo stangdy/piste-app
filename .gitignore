@@ -8,6 +8,7 @@ docs/brief.md
 .env
 .env.*
 !.env.example
+!.env.ios
 
 # Dependencies and build output
 node_modules

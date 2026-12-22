@@ -22,6 +22,12 @@ export interface Platform {
     /** Asks for permission now, by taking one reading, so the app can use it later without asking. */
     requestPermission(): Promise<Result>
     watch(onFix: (fix: Fix) => void, onError: (reason: Failure) => void): Stop
+    /**
+     * Only where the app can keep running out of sight, as in the iPhone app: keeps reporting
+     * with the screen locked or another app open, after moving at least this far. Asks to use
+     * location all the time, and the phone shows that it is in use.
+     */
+    watchAlways?(metres: number, onFix: (fix: Fix) => void, onError: (reason: Failure) => void): Stop
   }
   compass: {
     /** Call from a tap: iOS only asks for permission in response to one. */
@@ -43,7 +49,7 @@ export interface Platform {
     set(key: string, value: Blob): Promise<Result>
     remove(key: string): Promise<Result>
   }
-  /** Map tiles kept on the device until removed. The service worker serves them offline. */
+  /** Map tiles kept on the device until removed. On the web, the service worker serves them offline. */
   offlineMaps: {
     /** Which of these addresses are not stored yet. */
     missing(urls: string[]): Promise<Result<string[]>>
@@ -52,12 +58,19 @@ export interface Platform {
     keepOnly(urls: string[]): Promise<Result>
     /** Asks the device not to clear stored maps when it runs short of space. */
     protect(): Promise<Result>
+    /**
+     * Only where no service worker can serve stored maps, as in the iPhone app:
+     * the stored copy of a tile, or else fetched and kept for next time.
+     */
+    load?(url: string, signal: AbortSignal): Promise<Response>
   }
   device: {
     /** The languages the person reads, most wanted first, as tags like "fr-FR". */
     languages(): readonly string[]
     /** Whether it says it has little memory, and so is likely to be slow. Many devices don't say. */
     modest(): boolean
+    /** Whether the app's own files came installed, as from an app store, so need no service worker. */
+    installed(): boolean
   }
   keepAwake: {
     /** Keeps the screen on until the returned function is called, including after a trip to another app. */

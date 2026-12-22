@@ -3,12 +3,12 @@ import { expect, it } from 'vitest'
 
 // App code must reach the device through app/platform/, never directly.
 const DEVICE_API =
-  /\bnavigator\b|\bDevice(Orientation|Motion)Event\b|['"]deviceorientation|\b(indexedDB|localStorage|sessionStorage)\b|\bshow(Open|Save)FilePicker\b|type=["']file["']|\.type\s*=\s*["']file["']/
+  /['"]@capacitor|\bnavigator\b|\bDevice(Orientation|Motion)Event\b|['"]deviceorientation|\b(indexedDB|localStorage|sessionStorage)\b|\bshow(Open|Save)FilePicker\b|type=["']file["']|\.type\s*=\s*["']file["']/
 
 const appFiles = globSync('app/**/*.{ts,html}').filter((path) => !path.startsWith('app/platform/'))
 
 it('recognises device API use', () => {
-  for (const code of ['navigator.geolocation', 'window.localStorage', "addEventListener('deviceorientationabsolute'", '<input type="file">']) {
+  for (const code of ["from '@capacitor/geolocation'", 'navigator.geolocation', 'window.localStorage', "addEventListener('deviceorientationabsolute'", '<input type="file">']) {
     expect(code).toMatch(DEVICE_API)
   }
 })
