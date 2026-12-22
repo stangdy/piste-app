@@ -262,21 +262,137 @@ export function hanging({ type, bubble }: LiftStyle): ArrayBuffer {
   return shape.finish()
 }
 
-/** Paint for cars: the usual run of red, white, black, blue and silver. */
-export const CAR_PAINT: Colour[] = [[0.75, 0.12, 0.14], [0.94, 0.94, 0.95], [0.16, 0.17, 0.2], [0.16, 0.33, 0.62], [0.66, 0.69, 0.73]]
-const TYRE: Colour = [0.12, 0.12, 0.14]
+/** Paint for cars: black, white, greys and a deep blue, as large off-roaders mostly come. */
+export const CAR_PAINT: Colour[] = [[0.08, 0.09, 0.1], [0.93, 0.93, 0.92], [0.42, 0.44, 0.46], [0.7, 0.72, 0.74], [0.12, 0.2, 0.34], [0.36, 0.1, 0.12]]
+const TYRE: Colour = [0.1, 0.1, 0.11]
+const RIM: Colour = [0.56, 0.58, 0.61]
+const TRIM: Colour = [0.06, 0.06, 0.07]
+const TINT: Colour = [0.13, 0.16, 0.2]
+const HEADLIGHT: Colour = [1, 1, 0.96]
+const TAIL_LIGHT: Colour = [0.85, 0.08, 0.1]
 const COACH: Colour = [0.93, 0.95, 0.97]
+/** Where the car's wheels are along it, front and back. Metres. */
+const WHEELS = [-1.45, 1.55]
 const COACH_STRIPE: Colour = [0.05, 0.4, 0.78]
+
+/**
+ * A side view, (along, up) in order round its edge and bulging outwards, made solid
+ * between two sides. For shapes that a box would make too blocky.
+ */
+function extrude(shape: Shape, side: Flat[], from: number, to: number, colour: Colour): void {
+  const at = ([x, z]: Flat, y: number): Spot => [x, y, 0, z]
+  side.forEach((a, i) => {
+    const b = side[(i + 1) % side.length]!
+    shape.square(at(a, from), at(b, from), at(b, to), at(a, to), colour)
+  })
+  for (let i = 1; i < side.length - 1; i++) {
+    shape.triangle([at(side[0]!, to), at(side[i]!, to), at(side[i + 1]!, to)], colour)
+    shape.triangle([at(side[0]!, from), at(side[i + 1]!, from), at(side[i]!, from)], colour)
+  }
+}
+
+/**
+ * A rounded solid from a side view, (along, up, half its width there) in order round its edge.
+ * Each point can be narrower than the last, so glass leans in and a nose tapers, as on a real car.
+ */
+function solid(shape: Shape, side: [x: number, z: number, half: number][], colour: Colour): void {
+  const at = ([x, z, half]: [number, number, number], sign: number): Spot => [x, sign * half, 0, z]
+  side.forEach((a, i) => {
+    const b = side[(i + 1) % side.length]!
+    shape.square(at(a, -1), at(b, -1), at(b, 1), at(a, 1), colour)
+  })
+  for (let i = 1; i < side.length - 1; i++) {
+    shape.triangle([at(side[0]!, 1), at(side[i]!, 1), at(side[i + 1]!, 1)], colour)
+    shape.triangle([at(side[0]!, -1), at(side[i + 1]!, -1), at(side[i]!, -1)], colour)
+  }
+}
+
+/** A circle as a side view, or part of one. */
+const arc = (x: number, z: number, r: number, from = 0, to = 2 * Math.PI, steps = 12): Flat[] =>
+  Array.from({ length: steps }, (_, i) => {
+    const angle = from + ((to - from) * i) / (steps - (to - from < 2 * Math.PI ? 1 : 0))
+    return [x + r * Math.cos(angle), z + r * Math.sin(angle)]
+  })
+
+/** A flat shape facing outwards from the side at `y`, seen only from that side. Kept light, as there are many cars. */
+function face(shape: Shape, outline: Flat[], y: number, colour: Colour): void {
+  const at = ([x, z]: Flat): Spot => [x, y, 0, z]
+  for (let i = 1; i < outline.length - 1; i++) {
+    const corners: [Spot, Spot, Spot] = [at(outline[0]!), at(outline[i]!), at(outline[i + 1]!)]
+    shape.triangle(y > 0 ? corners : [corners[0], corners[2], corners[1]], colour)
+  }
+}
+
+/** A wheel: a round tyre, a dark wheel face, and a bright rim with five spokes and a hub. */
+function wheel(shape: Shape, x: number, inner: number, outer: number): void {
+  const out = Math.sign(outer)
+  const [z, ROUND] = [0.41, 18]
+  extrude(shape, arc(x, z, 0.41, 0, 2 * Math.PI, ROUND), inner, outer, TYRE)
+  face(shape, arc(x, z, 0.3, 0, 2 * Math.PI, ROUND), outer + out * 0.006, TRIM)
+  const [rimOut, rimIn] = [arc(x, z, 0.3, 0, 2 * Math.PI, ROUND), arc(x, z, 0.265, 0, 2 * Math.PI, ROUND)]
+  for (let i = 0; i < ROUND; i++) {
+    const j = (i + 1) % ROUND
+    face(shape, [rimOut[i]!, rimOut[j]!, rimIn[j]!, rimIn[i]!], outer + out * 0.012, RIM)
+  }
+  for (let i = 0; i < 5; i++) {
+    const angle = (i * 2 * Math.PI) / 5 + Math.PI / 2
+    const along = (r: number, side: number): Flat => [x + r * Math.cos(angle) - side * Math.sin(angle), z + r * Math.sin(angle) + side * Math.cos(angle)]
+    face(shape, [along(0.06, -0.035), along(0.27, -0.022), along(0.27, 0.022), along(0.06, 0.035)], outer + out * 0.012, RIM)
+  }
+  face(shape, arc(x, z, 0.07, 0, 2 * Math.PI, 8), outer + out * 0.016, RIM)
+}
 
 /** A car or a bus on the road, pointing along x, its wheels on the ground. Metres. */
 export function vehicle(kind: 'car' | 'bus', paint: Colour = COACH): ArrayBuffer {
   const shape = new Shape()
   if (kind === 'car') {
-    shape.box([-2.1, -0.85], [2.1, 0.85], 0, 0.3, 0.85, paint)
-    shape.box([-1.2, -0.78], [0.9, 0.78], 0, 0.85, 1.38, GLASS_PANE)
+    // A large luxury off-roader, about 4.9 m long: a long flat bonnet, short overhangs,
+    // a raked windscreen and tailgate, and tinted glass all round under a black floating roof.
+    // Proportions from the side: wheelbase 3 m, sills 0.3 m up, the window line 1.2 m,
+    // the roof 1.77 m, a long flat bonnet and a raked windscreen.
+    solid(shape, [
+      [-2.25, 0.36, 0.97], [2.19, 0.36, 0.97], [2.32, 0.56, 0.97], [2.33, 0.9, 0.97], [2.25, 1.02, 0.97],
+      [2.05, 1.08, 0.97], [1.02, 1.2, 0.97], [-2.3, 1.22, 0.97], [-2.35, 1.1, 0.97], [-2.36, 0.56, 0.97],
+    ], paint)
+    // A thin black sill between the wheels, dark lower grilles, and black arches over the wheels.
+    extrude(shape, [[-0.92, 0.3], [1.02, 0.3], [1.02, 0.4], [-0.92, 0.4]], -0.99, 0.99, TRIM)
+    shape.box([2.29, -0.7], [2.34, 0.7], 0, 0.4, 0.52, TRIM)
+    shape.box([-2.38, -0.6], [-2.34, 0.6], 0, 0.38, 0.46, TRIM)
+    for (const y of [-1, 1]) {
+      for (const x of WHEELS) {
+        const [outer, inner] = [arc(x, 0.41, 0.53, 0, Math.PI, 13), arc(x, 0.41, 0.44, 0, Math.PI, 13)]
+        for (let i = 1; i < 13; i++) face(shape, [outer[i - 1]!, outer[i]!, inner[i]!, inner[i - 1]!], y * 0.985, TRIM)
+      }
+    }
+    // Glass leaning in towards the roof, and the roof floating above it, black, with a small spoiler.
+    solid(shape, [[1.02, 1.2, 0.92], [-2.28, 1.22, 0.92], [-2.16, 1.68, 0.76], [0.25, 1.72, 0.76]], TINT)
+    solid(shape, [[-2.2, 1.67, 0.78], [0.29, 1.71, 0.78], [0.23, 1.77, 0.76], [-2.22, 1.75, 0.76]], TRIM)
+    shape.box([-2.28, -0.72], [-2.0, 0.72], 0, 1.72, 1.79, TRIM)
+    // Black pillars between the side windows.
+    for (const y of [-1, 1]) for (const x of [-0.4, -1.5]) shape.box([x, y * 0.75], [x + 0.1, y * 0.935], 0, 1.21, 1.7, TRIM)
+    // The bonnet: a raised middle, and a black line where it meets the windscreen.
+    solid(shape, [[2, 1.08, 0.55], [1.1, 1.2, 0.6], [1.1, 1.23, 0.52], [1.95, 1.11, 0.48]], paint)
+    shape.box([0.94, -0.92], [1.1, 0.92], 0, 1.19, 1.23, TRIM)
+    for (const y of [-1, 1]) {
+      const at = (x: number, half: number, z: number): Spot => [x, y * (half + 0.006), 0, z]
+      shape.square(at(1.04, 0.925, 1.2), at(0.86, 0.925, 1.2), at(0.11, 0.765, 1.72), at(0.27, 0.765, 1.72), TRIM)
+      shape.square(at(0.27, 0.765, 1.72), at(0.11, 0.765, 1.72), at(0.86, 0.925, 1.2), at(1.04, 0.925, 1.2), TRIM)
+    }
     // Snow on the roof, as on every car up a mountain in winter.
-    shape.box([-1.1, -0.7], [0.8, 0.7], 0, 1.38, 1.46, SNOW)
-    for (const x of [-1.35, 1.35]) shape.box([x - 0.32, -0.88], [x + 0.32, 0.88], 0, 0, 0.62, TYRE)
+    solid(shape, [[-2.0, 1.75, 0.7], [0.12, 1.77, 0.7], [0.07, 1.82, 0.64], [-1.95, 1.8, 0.64]], SNOW)
+    // Slim headlights wrapping round the nose, a dark grille, and a light bar across the tailgate.
+    for (const y of [-1, 1]) {
+      shape.box([2.23, y * 0.42], [2.34, y * 0.9], 0, 0.9, 0.96, HEADLIGHT)
+      shape.box([2.05, y * 0.88], [2.27, y * 0.93], 0, 0.91, 0.95, HEADLIGHT)
+      shape.box([-2.37, y * 0.62], [-2.2, y * 0.97], 0, 1.04, 1.1, TAIL_LIGHT)
+      // The vent on each front wing, a black mirror and the door seams.
+      shape.box([1.6, y * 0.98], [1.9, y * 0.99], 0, 0.95, 0.99, TRIM)
+      shape.box([0.84, y * 0.97], [1.09, y * 1.16], 0, 1.2, 1.34, TRIM)
+      for (const x of [0.95, -0.35]) shape.box([x, y * 0.975], [x + 0.02, y * 0.99], 0, 0.5, 1.2, TRIM)
+      for (const x of WHEELS) wheel(shape, x, y * 0.76, y * 1.0)
+    }
+    shape.box([-2.38, -0.62], [-2.34, 0.62], 0, 1.05, 1.09, TAIL_LIGHT)
+    shape.box([2.31, -0.42], [2.35, 0.42], 0, 0.55, 0.8, TRIM)
   } else {
     shape.box([-4.6, -1.2], [4.6, 1.2], 0, 0.35, 1.3, COACH_STRIPE)
     shape.box([-4.6, -1.2], [4.6, 1.2], 0, 1.3, 2.45, GLASS_PANE)

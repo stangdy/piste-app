@@ -24,10 +24,14 @@ export interface PisteMap extends MapView {
 /** Grows like the ground itself when zooming in: the first value at zoom 13, the second at zoom 17. */
 const growing = (far: number, near: number): ExpressionSpecification => ['interpolate', ['exponential', 1.6], ['zoom'], 13, far, 17, near]
 
-/** Like `growing`, but small roads are narrower. Zoom must come first, so the choice goes inside. */
-const roadWidth = (far: number, near: number): ExpressionSpecification => {
-  const width = (pixels: number): ExpressionSpecification => ['case', ['get', 'main'], pixels, pixels * 0.7]
-  return ['interpolate', ['exponential', 1.6], ['zoom'], 13, width(far), 17, width(near)]
+/**
+ * A width in metres on the ground, so roads keep their true size against the land and the
+ * cars on them at every zoom. Small roads are narrower. Zoom must come first, so the choice goes inside.
+ */
+const metresWide = (metres: number, latitude: number, small = 0.7): ExpressionSpecification => {
+  const metresPerPixel = (zoom: number) => (40_075_017 * Math.cos((latitude * Math.PI) / 180)) / (512 * 2 ** zoom)
+  const width = (zoom: number): ExpressionSpecification => ['case', ['get', 'main'], metres / metresPerPixel(zoom), (metres * small) / metresPerPixel(zoom)]
+  return ['interpolate', ['exponential', 2], ['zoom'], 12, width(12), 22, width(22)]
 }
 
 /** The roads, for drawing. */
@@ -43,6 +47,7 @@ const roadLines = ({ roads }: ResortPack): GeoJSON.FeatureCollection => ({
 /** The app's own piste map: snowy mountain, runs, lifts and places. All of it works offline. */
 export function createPisteMap(container: HTMLElement, pack: ResortPack, up: number, terrainUrl: string, heights: Heights, smooth: boolean): PisteMap {
   const [south, west, north, east] = pack.terrain
+  const latitude = (south + north) / 2
   const round = { 'line-cap': 'round', 'line-join': 'round' } as const
   const tiles = heightSource(heights)
   const view = createScaleView(container, pack, up, {
@@ -70,11 +75,11 @@ export function createPisteMap(container: HTMLElement, pack: ResortPack, up: num
       // Ploughed roads: grey, with a soft edge of banked snow.
       {
         id: 'roads-casing', type: 'line', source: 'roads', layout: round, minzoom: 12,
-        paint: { 'line-color': '#fff', 'line-opacity': 0.8, 'line-width': roadWidth(3, 16), 'line-blur': growing(0.5, 3) },
+        paint: { 'line-color': '#fff', 'line-opacity': 0.8, 'line-width': metresWide(13, latitude), 'line-blur': metresWide(2.5, latitude, 1) },
       },
       {
         id: 'roads', type: 'line', source: 'roads', layout: round, minzoom: 12,
-        paint: { 'line-color': '#8e98a6', 'line-width': roadWidth(1.5, 10) },
+        paint: { 'line-color': '#8e98a6', 'line-width': metresWide(7, latitude) },
       },
       { id: 'areas', type: 'fill', source: 'areas', paint: { 'fill-color': '#fff', 'fill-opacity': 0.55 } },
       ...pathLayers(9, 22),
@@ -118,8 +123,12 @@ export function createPisteMap(container: HTMLElement, pack: ResortPack, up: num
       {
         id: 'peak-names', type: 'symbol', source: 'places', minzoom: 13.5,
         filter: ['in', ['get', 'kind'], ['literal', ['col', 'peak']]],
-        layout: { 'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': 13, 'text-anchor': 'top', 'text-offset': [0, 0.7] },
-        paint: { 'text-color': '#37445a', 'text-halo-color': '#fff', 'text-halo-width': 2 },
+        // Named like an old paper map: spaced capitals, set apart from the runs' and lifts' names.
+        layout: {
+          'text-field': ['upcase', ['get', 'name']], 'text-font': FONT, 'text-size': 13, 'text-letter-spacing': 0.22,
+          'text-anchor': 'top', 'text-offset': [0, 0.8], 'text-max-width': 12,
+        },
+        paint: { 'text-color': '#28344a', 'text-halo-color': 'rgba(255,255,255,0.9)', 'text-halo-width': 2, 'text-halo-blur': 0.5 },
       },
       {
         id: 'run-names', type: 'symbol', source: 'runs', minzoom: 13,
