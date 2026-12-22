@@ -268,11 +268,11 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
           }),
         }]
       })
-      // A light on the map for each car in a tunnel, the same size however far away, glowing.
+      // A light on the map for each car in a tunnel, glowing, and growing as the map zooms in, as a car would.
       if (trains.some((train) => train.underground) && !map.getSource(LIGHTS)) {
         map.addSource(LIGHTS, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
-        map.addLayer({ id: `${LIGHTS}-glow`, type: 'circle', source: LIGHTS, paint: { 'circle-radius': 17, 'circle-color': '#ffd34d', 'circle-opacity': 0.7, 'circle-blur': 1, 'circle-pitch-alignment': 'viewport' } })
-        map.addLayer({ id: LIGHTS, type: 'circle', source: LIGHTS, paint: { 'circle-radius': 6.5, 'circle-color': '#fff3c4', 'circle-stroke-color': '#5b1a8b', 'circle-stroke-width': 2, 'circle-pitch-alignment': 'viewport' } })
+        map.addLayer({ id: `${LIGHTS}-glow`, type: 'circle', source: LIGHTS, paint: { 'circle-radius': ['interpolate', ['exponential', 2], ['zoom'], 12, 3, 15, 8, 18, 22], 'circle-color': '#ffd34d', 'circle-opacity': 0.7, 'circle-blur': 1, 'circle-pitch-alignment': 'viewport' } })
+        map.addLayer({ id: LIGHTS, type: 'circle', source: LIGHTS, paint: { 'circle-radius': ['interpolate', ['exponential', 2], ['zoom'], 12, 1.2, 15, 3, 18, 8], 'circle-color': '#fff3c4', 'circle-stroke-color': '#5b1a8b', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 12, 0.5, 16, 1.5], 'circle-pitch-alignment': 'viewport' } })
       }
       let lit = 0
       const toLngLat = (x: number, y: number) => new MercatorCoordinate(corner.x + x * metre, corner.y + y * metre).toLngLat()
