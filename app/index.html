@@ -109,6 +109,11 @@
             <button id="line-close" class="x" type="button" aria-label="Close details"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
           </div>
           <div id="line-body">
+            <div class="actions">
+              <button id="line-go" type="button">Directions</button>
+              <button id="line-favourite" class="plain" type="button" data-symbol="star" aria-pressed="false">Favourite</button>
+            </div>
+            <p id="line-way"></p>
             <p id="line-summary" hidden></p>
             <dl id="line-figures"></dl>
             <div class="group">
@@ -120,11 +125,6 @@
               <label><span class="sr">Time of day</span><input id="line-sun-time" class="range day" type="range" /></label>
               <p id="line-sun-read"></p>
             </div>
-            <div class="actions">
-              <button id="line-go" type="button">Directions</button>
-              <button id="line-favourite" class="plain" type="button" data-symbol="star" aria-pressed="false">Favourite</button>
-            </div>
-            <p id="line-way"></p>
             <ul id="line-facts"></ul>
           </div>
         </section>

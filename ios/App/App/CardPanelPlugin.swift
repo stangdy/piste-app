@@ -408,7 +408,7 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
         let full = sheetModel.sizes.full
         let gap = sheetHost?.view.window?.safeAreaInsets.bottom ?? bridge?.viewController?.view.window?.safeAreaInsets.bottom ?? 0
         sheet.animateChanges {
-            sheet.detents = [.custom(identifier: CardPanelPlugin.fitted) { context in min(max(200, full - gap + 8), context.maximumDetentValue) }, .large()]
+            sheet.detents = [.custom(identifier: CardPanelPlugin.fitted) { context in min(max(MIN_SHEET, full - gap + 8), context.maximumDetentValue) }, .large()]
             if sheet.selectedDetentIdentifier == nil { sheet.selectedDetentIdentifier = CardPanelPlugin.fitted }
             sheet.invalidateDetents()
         }
@@ -763,6 +763,10 @@ private struct BottomsKey: PreferenceKey {
     static func reduce(value: inout [Int: CGFloat], nextValue: () -> [Int: CGFloat]) { value.merge(nextValue()) { $1 } }
 }
 
+/// The least a sheet is tall, only so it never shrinks to nothing while it is measured: a short card is as tall
+/// as what it shows, never padded out with empty space at the bottom.
+private let MIN_SHEET: CGFloat = 80
+
 /// Space above the first block, for the grabber, and below the last.
 private let TOP: CGFloat = 22
 private let BOTTOM: CGFloat = 12
@@ -810,7 +814,7 @@ struct PanelView: View {
         .onPreferenceChange(BottomsKey.self) { bottoms in
             let blocks = model.card.blocks
             let last = bottoms.keys.max().flatMap { bottoms[$0] } ?? 0
-            // Down to the search bar where there is one, otherwise the title.
+                // Down to the search bar where there is one, otherwise the title.
             let index = blocks.firstIndex(where: \.isSearch) ?? blocks.firstIndex(where: \.isTop)
             let top = index.flatMap { bottoms[$0] } ?? 0
             let sizes = PanelSizes(compact: top > 0 ? top + BOTTOM : 0, full: last + BOTTOM)
