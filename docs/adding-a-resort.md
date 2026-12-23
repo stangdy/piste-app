@@ -14,6 +14,7 @@ A resort is data, not code: everything below goes in `resorts/<id>/`.
      `standalone` for beginners' areas of their own, `toiletsAtLifts` for toilets the resort lists but the map lacks.
    - Check each restaurant appears once, and that run names look right (a run mapped in pieces is shown whole).
 3. `npm run heights <id>`, `npm run roads <id>`, `npm run terrain <id>` (shading, trees and buildings), then `npm run pack <id>` again.
+   The heights step smooths the mountains for you. IGN repeats rows of identical heights where its data is coarse, which a tilted map shows as terraces down the slopes and stripes on far peaks. Then look at a steep slope close up in 3D: if steps still show (a resort outside France, or another height source), raise `SOFTEN` in `pipeline/heights.ts` a little and run the step again.
 4. `npm run pictures <id>` for the map chooser's small pictures (never of the official map).
 5. The official piste map: its file stays in `private/` (never in git); `node scripts/fingerprint.mjs <id>` records
    how it looks, in `official-map.json`.
