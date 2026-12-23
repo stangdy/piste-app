@@ -181,7 +181,7 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
     return Number.isFinite(metresAway) ? metres(metresAway) : ''
   }
   const rowOf = (to: Destination): SheetRow => {
-    const words = to.kind === 'run' ? (to.difficulty ? runName(to.difficulty) : t('Run')) : t(KIND_WORDS[to.kind])
+    const words = to.kind === 'run' ? t('Run') : t(KIND_WORDS[to.kind])
     const kind = words.charAt(0).toUpperCase() + words.slice(1)
     const far = away(to)
     const detail = far ? `${kind} · ${far}` : kind

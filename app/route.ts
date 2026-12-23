@@ -15,7 +15,7 @@ import { mode, setMode } from './mode.ts'
 import type { Platform, Stop } from './platform/types.ts'
 import type { Switcher } from './views/switcher.ts'
 import { t } from './i18n.ts'
-import { colourName, describeLine, metres, runName, sign } from './words.ts'
+import { describeLine, lineName, metres, runName, sign } from './words.ts'
 
 /** Off the pistes, routes start at the nearest run, if it is this close. Metres. */
 const REACH = 500
@@ -37,7 +37,7 @@ const LONGEST_FRAME = 0.1
 const LIMITS: Difficulty[] = ['novice', 'easy', 'intermediate', 'advanced']
 
 const minutes = (seconds: number) => `${Math.max(1, Math.round(seconds / 60))}\u00a0min`
-const called = (step: Step) => (step.kind === 'lift' ? (step.name ? t('the {name} lift', { name: step.name }) : t('the lift')) : describeLine(step))
+const called = (step: Step) => (step.kind === 'lift' ? (step.name ? t('the {name} lift', { name: step.name }) : t('the lift')) : lineName(step))
 /** `short` leaves out a run's colour in words, for where its colour mark is beside it, as in the banner. */
 const instruction = (step: Step, short = false) =>
   step.kind === 'lift'
@@ -175,9 +175,14 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
       ...route.steps.flatMap((step, i) => [i ? ' › ' : '', sign(step), step.name ?? called(step)]),
     )
     const hard = harderThan(preferred, route)
-    const names = [...new Set(hard.map((step) => `${step.name ?? t('unnamed run')} (${colourName(step.difficulty!)})`))].join(', ')
+    // Each with its colour mark, not its colour in words.
+    const harder = hard.filter((step, i) => hard.findIndex((other) => lineName(other) === lineName(step)) === i)
+    const names = harder.flatMap((step, i) => [i ? ', ' : '', sign(step), lineName(step)])
     byId('preview-warning').hidden = hard.length === 0 && !stretched
-    byId('preview-warning').textContent = names ? t('Harder than you chose: {names}', { names }) : t('Has a short stretch that’s harder than you chose')
+    if (names.length) {
+      const [before = '', after = ''] = t('Harder than you chose: {names}', { names: '\u0000' }).split('\u0000')
+      byId('preview-warning').replaceChildren(before, ...names, after)
+    } else byId('preview-warning').textContent = t('Has a short stretch that’s harder than you chose')
     const notes = []
     if (!fix) notes.push(t('From the {lift} lift, as you’re not at the resort. Preview it to see how navigation works.', { lift: graph.edges[origin()!.edge]!.name ?? '' }))
     if (route.end.away > OFF_PISTE) {

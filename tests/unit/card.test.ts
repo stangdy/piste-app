@@ -5,6 +5,14 @@ import { toBlocks, toCard, type Part } from '../../core/card'
 const part = (tag: string, more: Partial<Part> = {}, ...children: Part[]): Part => ({ tag, id: '', classes: [], text: '', attrs: {}, children, ...more })
 const text = (tag: string, words: string, more: Partial<Part> = {}) => part(tag, { text: words, ...more })
 
+it('puts the run’s colour mark before the title, not its colour in words', () => {
+  const kind = text('p', 'Run', { pieces: [{ mark: '#e0202b' }, { text: 'Run' }] })
+  const heading = part('div', { classes: ['heading'] }, part('div', {}, text('p', 'La Chapelle', { classes: ['card-title'] }), kind))
+  expect(toCard('line', part('section', {}, heading)).blocks).toEqual([{ type: 'title', text: 'La Chapelle', detail: 'Run', mark: { mark: '#e0202b' } }])
+  const here = text('p', 'Grand Plan lift', { classes: ['card-title'], pieces: [{ mark: '#6e3fa3', square: true }, { text: 'Grand Plan lift' }] })
+  expect(toBlocks(here)).toEqual([{ type: 'title', text: 'Grand Plan lift', mark: { mark: '#6e3fa3', square: true } }])
+})
+
 it('turns a heading with a ✕ into a title that closes the card', () => {
   const heading = part('div', { classes: ['heading'] }, part('div', {}, text('p', 'La Chapelle', { classes: ['card-title'] }), text('p', 'Red run')), part('button', { id: 'line-close', classes: ['x'], attrs: { 'aria-label': 'Close details' } }))
   const card = toCard('line', part('section', {}, heading))

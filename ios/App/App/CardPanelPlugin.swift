@@ -593,7 +593,7 @@ struct PanelFigure: Decodable, Hashable {
 }
 
 enum PanelBlock: Decodable, Hashable {
-    case title(text: String, detail: String?, close: String?)
+    case title(text: String, detail: String?, close: String?, mark: PanelPiece?)
     case text(text: String, tone: String, pieces: [PanelPiece]?)
     case search(go: PanelAction, menu: PanelAction?)
     case shortcuts([PanelShortcut])
@@ -609,12 +609,12 @@ enum PanelBlock: Decodable, Hashable {
     case choice(label: String, options: [PanelOption], note: String?)
     case unknown
 
-    private enum Keys: String, CodingKey { case type, text, detail, close, tone, go, menu, items, id, label, on, min, max, step, value, pieces, tiles, code, options, note, details, track }
+    private enum Keys: String, CodingKey { case type, text, detail, close, mark, tone, go, menu, items, id, label, on, min, max, step, value, pieces, tiles, code, options, note, details, track }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
         switch try c.decode(String.self, forKey: .type) {
-        case "title": self = .title(text: try c.decode(String.self, forKey: .text), detail: try c.decodeIfPresent(String.self, forKey: .detail), close: try c.decodeIfPresent(String.self, forKey: .close))
+        case "title": self = .title(text: try c.decode(String.self, forKey: .text), detail: try c.decodeIfPresent(String.self, forKey: .detail), close: try c.decodeIfPresent(String.self, forKey: .close), mark: try c.decodeIfPresent(PanelPiece.self, forKey: .mark))
         case "text": self = .text(text: try c.decode(String.self, forKey: .text), tone: try c.decode(String.self, forKey: .tone), pieces: try c.decodeIfPresent([PanelPiece].self, forKey: .pieces))
         case "search": self = .search(go: try c.decode(PanelAction.self, forKey: .go), menu: try c.decodeIfPresent(PanelAction.self, forKey: .menu))
         case "shortcuts": self = .shortcuts(try c.decode([PanelShortcut].self, forKey: .items))
@@ -745,8 +745,8 @@ struct FullScreenView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     ForEach(Array(middle.enumerated()), id: \.offset) { index, block in
-                        if index == 0, case let .title(text, _, _) = block {
-                            Text(text).font(.largeTitle.bold()).fixedSize(horizontal: false, vertical: true).padding(.top, 8)
+                        if index == 0, case let .title(text, _, _, mark) = block {
+                            ((mark.map { marked([$0]) } ?? Text("")) + Text(text)).font(.largeTitle.bold()).fixedSize(horizontal: false, vertical: true).padding(.top, 8)
                         } else {
                             BlockView(block: block, model: model)
                         }
@@ -781,10 +781,11 @@ struct BlockView: View {
 
     var body: some View {
         switch block {
-        case let .title(text, detail, close):
+        case let .title(text, detail, close, mark):
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(text).font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
+                    // The run's dot, or the lift's square, before its name: its colour is never in words.
+                    ((mark.map { marked([$0]) } ?? Text("")) + Text(text)).font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
                     if let detail { Text(detail).font(.subheadline).foregroundStyle(.secondary) }
                 }
                 Spacer(minLength: 0)

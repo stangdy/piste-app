@@ -467,7 +467,9 @@ test.describe('runs and lifts', () => {
     const card = page.locator('#line')
     await page.mouse.click(width / 2, height / 2)
     await expect(card).toContainText('La Savonnette')
-    await expect(card).toContainText('Red run')
+    await expect(card.locator('#line-kind')).toHaveText('Run')
+    await expect(card.locator('#line-kind .sign')).toBeVisible()
+    await expect(card).not.toContainText('red run', { ignoreCase: true })
     await expect(card).toContainText('Steepest')
     await expect(card).toContainText('You’re on it')
     await page.waitForTimeout(800)
@@ -951,7 +953,8 @@ test.describe('where you are', () => {
     await page.screenshot({ path: testInfo.outputPath('on-a-lift.png') })
 
     await context.setGeolocation(ON_RUN)
-    await expect(card).toContainText('La Savonnette, red run')
+    await expect(page.locator('#here-name')).toHaveText('La Savonnette')
+    await expect(page.locator('#here-name .sign')).toHaveCount(1)
     await expect(card).toContainText('Nearest lift: Grand Plan')
     await page.waitForTimeout(800)
     await page.screenshot({ path: testInfo.outputPath('on-a-run.png') })
@@ -1382,7 +1385,7 @@ test.describe('sun, lifts and webcams', () => {
     const { width, height } = page.viewportSize()!
     await page.mouse.click(width / 2, height / 2)
     await expect(page.locator('#line-title')).toHaveText('La Savonnette')
-    await expect(page.locator('#line-summary')).toContainText(/^An? .*red run\./)
+    await expect(page.locator('#line-summary')).toContainText(/^An? .*run\./)
     await expect(page.locator('#line-sun-say')).toHaveText(/^(Sun \d\d:\d\d–\d\d:\d\d|In the shade all day|No sun today)/, { timeout: 20_000 })
     // Midday, wherever the slider's day starts and ends.
     await page.locator('#line-sun-time').evaluate((input: HTMLInputElement) => {

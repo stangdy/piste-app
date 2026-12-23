@@ -14,7 +14,7 @@ import type { RouteGuide } from './route.ts'
 import { COLOURS, LIFT_COLOUR, UNGRADED } from './views/layers.ts'
 import type { Switcher } from './views/switcher.ts'
 import { en, number, phrase, t } from './i18n.ts'
-import { colourName, describeLine, metres, runName, sign } from './words.ts'
+import { colourName, describeLine, lineName, metres, sign } from './words.ts'
 
 /** Places this close to a run are on the way. Metres. */
 const BESIDE = 60
@@ -101,8 +101,9 @@ export function setUpLines({ pack, views, here, route, sun, liftsOpen, follow }:
     const { edge, length, rise, seconds, steepest, samples } = open
     const lift = edge.kind === 'lift'
     const style = edge.name ? pack.liftStyles[edge.name] : undefined
-    const kind = !lift ? (edge.difficulty ? runName(edge.difficulty) : t('connecting path')) : t(style ? LIFT_NAMES[style.type] : 'lift')
-    byId('line-title').textContent = edge.name ?? t('Unnamed {run}', { run: kind })
+    // A run's colour is its mark, not words.
+    const kind = !lift ? (edge.difficulty ? t('Run') : t('connecting path')) : t(style ? LIFT_NAMES[style.type] : 'lift')
+    byId('line-title').textContent = edge.name ?? (lift ? t('Unnamed {run}', { run: kind }) : lineName(edge))
     byId('line-kind').replaceChildren(sign({ ...edge, kind: edge.kind }), kind[0]!.toUpperCase() + kind.slice(1))
     byId('line-figures').replaceChildren(
       ...[

@@ -23,9 +23,9 @@ function run(difficulty: Difficulty, stretches: [metres: number, slope: number][
 
 describe('summariseRun', () => {
   it('says how long and steep it is, in a word or two', () => {
-    expect(run('easy', [[2400, 0.12]])[0]).toBe('A long, steady blue run.')
-    expect(run('novice', [[500, 0.06]])[0]).toBe('A short, gentle green run.')
-    expect(run('advanced', [[1000, 0.35]])[0]).toBe('A very steep black run.')
+    expect(run('easy', [[2400, 0.12]])[0]).toBe('A long, steady run.')
+    expect(run('novice', [[500, 0.06]])[0]).toBe('A short, gentle run.')
+    expect(run('advanced', [[1000, 0.35]])[0]).toBe('A very steep run.')
   })
 
   it('points out a steep part that stands out, and where it is', () => {
@@ -46,7 +46,7 @@ describe('summariseRun', () => {
 
   it('keeps the wording apart from the values, for translating', () => {
     const [first] = summariseRun({ edge: { kind: 'run', difficulty: 'easy' } as never, length: 2400, rise: -290, steepest: { slope: 0.12, from: 0, to: 50 }, samples: [], facing: 90 })
-    expect(first).toEqual({ text: 'A {size}, {feel} {kind}.', vars: { size: 'long', feel: 'steady', kind: 'blue run' } })
+    expect(first).toEqual({ text: 'A {size}, {feel} {kind}.', vars: { size: 'long', feel: 'steady', kind: 'run' } })
   })
 
   it('says what facing north or south means for the snow', () => {

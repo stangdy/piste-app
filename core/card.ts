@@ -46,6 +46,9 @@ export interface Part {
 /** Some words, or a colour mark: a run's dot, or a lift's square. */
 export type Piece = { text: string } | { mark: string; square?: boolean }
 
+/** The first colour mark among a piece of the page's words, if it has one. */
+const markOf = (part: Part | undefined): Piece | undefined => part?.pieces?.find((piece) => 'mark' in piece)
+
 export interface Action {
   id: string
   label: string
@@ -92,7 +95,8 @@ export interface Option {
 }
 
 export type Block =
-  | { type: 'title'; text: string; detail?: string; close?: string }
+  /** `mark`: the run's dot or the lift's square, drawn before the title, as the page shows it beside it. */
+  | { type: 'title'; text: string; detail?: string; close?: string; mark?: Piece }
   | { type: 'text'; text: string; tone: 'body' | 'secondary' | 'warning' | 'small'; pieces?: Piece[] }
   | { type: 'search'; go: Action; menu?: Action }
   | { type: 'shortcuts'; items: Shortcut[] }
@@ -266,11 +270,15 @@ export function toBlocks(part: Part): Block[] {
     const title = find(part, (child) => has(child, 'card-title') || child.tag === 'h1')
     const detail = find(part, (child) => child.tag === 'p' && !has(child, 'card-title') && child.text !== '')
     const close = find(part, (child) => child.tag === 'button' && (has(child, 'x') || has(child, 'grab')))
+    const mark = markOf(title) ?? markOf(detail)
     return title || detail
-      ? [{ type: 'title', text: title?.text ?? '', ...(detail && { detail: detail.text }), ...(close && { close: close.id }) }]
+      ? [{ type: 'title', text: title?.text ?? '', ...(detail && { detail: detail.text }), ...(close && { close: close.id }), ...(mark && { mark }) }]
       : []
   }
-  if (has(part, 'card-title')) return part.text ? [{ type: 'title', text: part.text }] : []
+  if (has(part, 'card-title')) {
+    const mark = markOf(part)
+    return part.text ? [{ type: 'title', text: part.text, ...(mark && { mark }) }] : []
+  }
   if (has(part, 'actions')) {
     const items = part.children.filter((child) => child.tag === 'button').map(button)
     return items.length > 0 ? [{ type: 'buttons', items }] : []
