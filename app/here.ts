@@ -7,7 +7,7 @@ import { mainLifts, nextLift } from '../core/route.ts'
 import type { Fix } from '../core/types.ts'
 import { byId } from './dom.ts'
 import type { Switcher } from './views/switcher.ts'
-import { describeLine, metres, sign } from './words.ts'
+import { lineName, metres, sign } from './words.ts'
 
 /** Closer than this, they are at the lift. Metres. */
 const AT_THE_LIFT = 40
@@ -44,7 +44,7 @@ export function setUpHere(pack: ResortPack, views: Switcher, gauge: HeightGauge 
     if (yielding) return
     const edge = spot && graph.edges[spot.edge]!
     if (fix) {
-      byId('here-name').replaceChildren(...(edge ? [sign(edge), describeLine(edge)] : [t('Not on a run or lift')]))
+      byId('here-name').replaceChildren(...(edge ? [sign(edge), lineName(edge)] : [t('Not on a run or lift')]))
       byId('here-lift').textContent = liftText(fix)
     }
     const key = edge && `${edge.kind}:${edge.name ?? edge.line}`

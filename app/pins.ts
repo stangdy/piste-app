@@ -15,7 +15,7 @@ import type { RouteGuide } from './route.ts'
 import { load } from './saved.ts'
 import type { Pointed } from './views/map-view.ts'
 import type { Switcher } from './views/switcher.ts'
-import { describeLine, metres } from './words.ts'
+import { lineName, metres } from './words.ts'
 
 /** A pin within this of a run moves onto it. Metres. */
 const ON_THE_RUN = 50
@@ -40,7 +40,7 @@ const isPins = (value: unknown): value is SavedPin[] =>
   Array.isArray(value) && value.every((pin) => typeof pin?.name === 'string' && Number.isFinite(pin.at?.lat) && Number.isFinite(pin.at?.lon))
 
 const describe = (choice: PinChoice) =>
-  choice.end ? t(choice.end === 'top' ? 'Top of {line}' : 'Bottom of {line}', { line: describeLine(choice) }) : describeLine(choice)
+  choice.end ? t(choice.end === 'top' ? 'Top of {line}' : 'Bottom of {line}', { line: lineName(choice) }) : lineName(choice)
 
 export type Pins = Awaited<ReturnType<typeof setUpPins>>
 

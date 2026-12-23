@@ -25,6 +25,15 @@ export function describeLine({ kind, name, difficulty }: Named): string {
   return name ? `${name}, ${run}` : t('Unnamed {run}', { run })
 }
 
+/**
+ * What to call a line beside its colour mark: its own name, with no colour in words, as the mark shows it.
+ * "Plan Bois", "Grand Plan lift", "Unnamed run".
+ */
+export function lineName(line: Named): string {
+  if (line.kind === 'lift' || !line.difficulty) return describeLine(line)
+  return line.name ?? t('Unnamed run')
+}
+
 /** "80 m", "450 m", "1.2 km", never split across two lines. */
 export const metres = (value: number) =>
   value < 995 ? `${Math.max(10, Math.round(value / 10) * 10)}\u00a0m` : `${number(value / 1000, 1)}\u00a0km`

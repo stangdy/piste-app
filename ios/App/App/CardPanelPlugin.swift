@@ -35,6 +35,8 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
     private let controlsModel = ControlsModel()
     /// Short messages over the map, along the top.
     private let noticesModel = NoticesModel()
+    /// The sheet to open once the one going has gone.
+    private var comingSheet: PanelCard?
     private var noticesHost: UIHostingController<NoticesView>?
     private var noticesTop: NSLayoutConstraint?
     private var noticesRight: NSLayoutConstraint?
@@ -308,13 +310,33 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
                 withAnimation(.easeInOut(duration: 0.2)) { self.sheetModel.card = card }
                 return
             }
-            // Another one: the one up goes, and this one comes.
+            // Another one over one that's up, as the menu's Friends: the sheet changes into it where it is, as
+            // Apple Maps does, rather than going and coming back, which would show the map's panel between.
+            if let host = self.sheetHost, host.presentingViewController != nil, !host.isBeingDismissed, card.full != true, self.sheetModel.card.full != true {
+                self.sheetName = card.name
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    self.sheetModel.card = card
+                }
+                host.sheetPresentationController?.animateChanges {
+                    host.sheetPresentationController?.selectedDetentIdentifier = CardPanelPlugin.fitted
+                }
+                return
+            }
+            // Another one, with none up, or to or from the whole screen: the one up goes, and this one comes.
             self.sheetName = card.name
+            // A change-over already under way opens with the latest; a second would flash up and away.
+            if self.comingSheet != nil {
+                self.comingSheet = card
+                return
+            }
+            self.comingSheet = card
             let old = self.sheetHost
             self.sheetHost = nil
             let open = {
+                guard let next = self.comingSheet else { return }
+                self.comingSheet = nil
                 self.sheetModel.sizes = PanelSizes()
-                self.sheetModel.card = card
+                self.sheetModel.card = next
                 self.presentSheet()
             }
             if let old, old.presentingViewController != nil { old.dismiss(animated: true, completion: open) } else { open() }
@@ -324,6 +346,7 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
     @objc func dismiss(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
             self.sheetName = ""
+            self.comingSheet = nil
             self.sheetHost?.dismiss(animated: true)
             self.sheetHost = nil
             call.resolve()
@@ -582,7 +605,7 @@ struct PanelFigure: Decodable, Hashable {
 }
 
 enum PanelBlock: Decodable, Hashable {
-    case title(text: String, detail: String?, close: String?)
+    case title(text: String, detail: String?, close: String?, mark: PanelPiece?)
     case text(text: String, tone: String, pieces: [PanelPiece]?)
     case search(go: PanelAction, menu: PanelAction?)
     case shortcuts([PanelShortcut])
@@ -598,12 +621,12 @@ enum PanelBlock: Decodable, Hashable {
     case choice(label: String, options: [PanelOption], note: String?)
     case unknown
 
-    private enum Keys: String, CodingKey { case type, text, detail, close, tone, go, menu, items, id, label, on, min, max, step, value, pieces, tiles, code, options, note, details, track }
+    private enum Keys: String, CodingKey { case type, text, detail, close, mark, tone, go, menu, items, id, label, on, min, max, step, value, pieces, tiles, code, options, note, details, track }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
         switch try c.decode(String.self, forKey: .type) {
-        case "title": self = .title(text: try c.decode(String.self, forKey: .text), detail: try c.decodeIfPresent(String.self, forKey: .detail), close: try c.decodeIfPresent(String.self, forKey: .close))
+        case "title": self = .title(text: try c.decode(String.self, forKey: .text), detail: try c.decodeIfPresent(String.self, forKey: .detail), close: try c.decodeIfPresent(String.self, forKey: .close), mark: try c.decodeIfPresent(PanelPiece.self, forKey: .mark))
         case "text": self = .text(text: try c.decode(String.self, forKey: .text), tone: try c.decode(String.self, forKey: .tone), pieces: try c.decodeIfPresent([PanelPiece].self, forKey: .pieces))
         case "search": self = .search(go: try c.decode(PanelAction.self, forKey: .go), menu: try c.decodeIfPresent(PanelAction.self, forKey: .menu))
         case "shortcuts": self = .shortcuts(try c.decode([PanelShortcut].self, forKey: .items))
@@ -684,6 +707,8 @@ struct PanelView: View {
 
     private var panel: some View {
         ScrollView {
+          // One card over the other while they change, rather than one under the other, which would slide.
+          ZStack(alignment: .topLeading) {
             VStack(alignment: .leading, spacing: 14) {
                 ForEach(Array(model.card.blocks.enumerated()), id: \.offset) { index, block in
                     BlockView(block: block, model: model)
@@ -697,6 +722,10 @@ struct PanelView: View {
             .padding(.bottom, BOTTOM)
             .frame(maxWidth: .infinity, alignment: .leading)
             .coordinateSpace(name: "card")
+            // Another card fades in over the last, rather than its pieces sliding from where the last one's were.
+            .id(model.card.name)
+            .transition(.opacity)
+          }
         }
         .scrollDisabledWhenFits()
         .dynamicTypeSize(model.card.big ? .xxLarge : .large)
@@ -734,8 +763,8 @@ struct FullScreenView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     ForEach(Array(middle.enumerated()), id: \.offset) { index, block in
-                        if index == 0, case let .title(text, _, _) = block {
-                            Text(text).font(.largeTitle.bold()).fixedSize(horizontal: false, vertical: true).padding(.top, 8)
+                        if index == 0, case let .title(text, _, _, mark) = block {
+                            ((mark.map { marked([$0]) } ?? Text("")) + Text(text)).font(.largeTitle.bold()).fixedSize(horizontal: false, vertical: true).padding(.top, 8)
                         } else {
                             BlockView(block: block, model: model)
                         }
@@ -770,10 +799,11 @@ struct BlockView: View {
 
     var body: some View {
         switch block {
-        case let .title(text, detail, close):
+        case let .title(text, detail, close, mark):
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(text).font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
+                    // The run's dot, or the lift's square, before its name: its colour is never in words.
+                    ((mark.map { marked([$0]) } ?? Text("")) + Text(text)).font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
                     if let detail { Text(detail).font(.subheadline).foregroundStyle(.secondary) }
                 }
                 Spacer(minLength: 0)
@@ -865,13 +895,25 @@ struct BlockView: View {
                     }
                 }
             }
-        case let .figures(items) where items.count <= 3:
-            // As Apple Maps' trip card: a few big figures, spread across and centred.
+        case let .figures(items) where items.count <= 3 && model.card.name != "line":
+            // As Apple Maps' trip card: a few big figures, spread across and centred. Not on a run's or a
+            // lift's card, whose figures are details, the same size whether there are three or four.
             HStack(alignment: .firstTextBaseline, spacing: 0) {
                 ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                     VStack(spacing: 0) {
                         Text(item.value).font(.system(size: model.card.big ? 40 : 34, weight: .semibold, design: .rounded)).monospacedDigit()
                         Text(item.label).font(.title3).foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+        case let .figures(items) where model.card.name == "line":
+            // A run's or a lift's details: normal size, spread across and centred.
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                    VStack(spacing: 1) {
+                        Text(item.value).font(.title3.bold()).monospacedDigit()
+                        Text(item.label).font(.caption).foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity)
                 }

@@ -2,7 +2,7 @@
 
 Installable web app showing a skier's GPS position on the resort's piste map and on a real satellite/topo map, with a one-tap switch between them. First resort: Sainte Foy Tarentaise. Adding a resort must be a data task, not a code change.
 
-Read `docs/brief.md` (local only, not in git) and `docs/progress.md` at the start of each session.
+Read `docs/brief.md` (local only, not in git), `docs/progress.md` and `docs/design.md` (how the app looks and moves: fonts, colours, cards, motion) at the start of each session. Add Andy's new look-and-feel decisions to `docs/design.md`. Also in `docs/`: `trip.md` (the January trip and what must work by then), `friends.md` (sharing decisions), `app-store.md` (what needs the paid account) and `phone-checks.md` (what only a real iPhone shows).
 
 ## Layout
 
@@ -25,6 +25,8 @@ Read `docs/brief.md` (local only, not in git) and `docs/progress.md` at the star
 - Secrets go in environment variables, never in git. Tile URLs go in configuration, not code.
 - Credit OpenStreetMap (ODbL) and each tile provider on screen.
 - The app must work offline after its first load. No account, no server; data stays on the device. The one exception, agreed by Andy: the friends relay (`server/`), which holds a group's last positions, without accounts, and wipes them a day later.
+- A run's colour is shown by its coloured dot (`sign()` in `app/words.ts`), never in words such as "red run". Name it with `lineName()`. Words for the colour only where the colour is the point of a sentence, such as a warning that a route needs a red run.
+- On iPhone, a card opened from another changes into it in place and cross-fades (old fades out, new fades in on top), as in Apple Maps: never close one and open the next, never let pieces slide in from below. Film the change in the simulator and check it frame by frame.
 - UI: large controls, high contrast, usable with gloves, from 360 px wide. Every UI change gets a Playwright screenshot at iPhone size and is tested on iPhone and Pixel profiles.
 - Work on branches. Andy approves anything that deploys.
 - End each session with a short note in `docs/progress.md`.

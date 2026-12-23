@@ -77,12 +77,12 @@ test('shows the map without errors or overflow', async ({ page, app }, testInfo)
 
   await page.goto(app.url)
   await mapReady(page)
-  await expect(page.locator('#inset-name')).toHaveText('Satellite')
+  await expect(page.locator('#inset')).toHaveCount(0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
   await expect(page.locator('#map-credit')).toHaveText(/OpenStreetMap.*IGN/)
   await page.locator('#update').evaluate((button) => button.removeAttribute('hidden'))
   await page.screenshot({ path: testInfo.outputPath('piste-map.png') })
-  await page.locator('#inset').click()
+  await choose(page, 'Satellite')
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
   await page.waitForTimeout(500)
   await page.screenshot({ path: testInfo.outputPath('real-map.png') })
@@ -142,10 +142,6 @@ test('switches between satellite and topo', async ({ page, app, tiles }) => {
   await choose(page, 'Topo')
   await expect(page.locator('#map-tiles').locator('[aria-pressed=true]')).toHaveText('Topo')
   await expect(page.locator('#real-map')).not.toHaveClass(/inset/)
-  // The small map now leads back, and remembers which of the real maps it came from.
-  await expect(page.locator('#inset-name')).toHaveText('Piste map')
-  await page.locator('#inset').click()
-  await expect(page.locator('#inset-name')).toHaveText('Topo')
 })
 
 test.describe('position', () => {
@@ -202,13 +198,12 @@ test.describe('turning the map', () => {
     // Facing south-east puts north to the back left, and the beam straight up.
     await expect.poll(async () => near(await pointing(page, '#needle'), 240)).toBeLessThan(4)
     expect(near(await pointing(page, '#piste-map .you'), 0)).toBeLessThan(4)
-    expect(near(await pointing(page, '#real-map .you'), 0)).toBeLessThan(4)
     await expect.poll(() => dotOffset(page)).toBeLessThan(3)
     await page.screenshot({ path: testInfo.outputPath('facing.png') })
 
-    await page.locator('#inset').click()
+    await choose(page, 'Satellite')
     await expect.poll(async () => near(await pointing(page, '#needle'), 240)).toBeLessThan(4)
-    await page.locator('#inset').click()
+    await expect.poll(async () => near(await pointing(page, '#real-map .you'), 0)).toBeLessThan(4)
     await choose(page, 'Resort’s drawing')
     await expect(page.locator('#official-map')).toBeVisible()
     await expect.poll(async () => near(await pointing(page, '#needle'), 240)).toBeLessThan(4)
@@ -255,7 +250,7 @@ test.describe('turning the map', () => {
     const turned = await pointing(page, '#needle')
     expect(near(turned, normal)).toBeGreaterThan(40)
     expect(near(turned, normal)).toBeLessThan(90)
-    await page.locator('#inset').click()
+    await choose(page, 'Satellite')
     await expect.poll(() => pointing(page, '#needle')).toBe(turned)
 
     await page.getByRole('button', { name: 'Turn the map back to normal' }).click()
@@ -370,7 +365,8 @@ test.describe('routes', () => {
     await expect(page.locator('#picker-problem')).toContainText('without a red run')
     await page.screenshot({ path: testInfo.outputPath('harder.png') })
     await page.getByRole('button', { name: 'Show with a red run' }).click()
-    await expect(page.locator('#preview-warning')).toContainText(/Harder than you chose: .*\(red\)/)
+    await expect(page.locator('#preview-warning')).toContainText(/^Harder than you chose: /)
+    await expect(page.locator('#preview-warning .sign').first()).toBeVisible()
     await page.waitForTimeout(800)
     await page.screenshot({ path: testInfo.outputPath('harder-preview.png') })
 
@@ -472,7 +468,9 @@ test.describe('runs and lifts', () => {
     const card = page.locator('#line')
     await page.mouse.click(width / 2, height / 2)
     await expect(card).toContainText('La Savonnette')
-    await expect(card).toContainText('Red run')
+    await expect(card.locator('#line-kind')).toHaveText('Run')
+    await expect(card.locator('#line-kind .sign')).toBeVisible()
+    await expect(card).not.toContainText('red run', { ignoreCase: true })
     await expect(card).toContainText('Steepest')
     await expect(card).toContainText('You’re on it')
     await page.waitForTimeout(800)
@@ -647,7 +645,8 @@ test.describe('SOS', () => {
     await expect(page.getByRole('link', { name: 'Call ski patrol' })).toHaveAttribute('href', 'tel:+33479069515')
     await expect(page.getByRole('link', { name: 'Call 112' })).toHaveAttribute('href', 'tel:112')
     await expect(page.locator('#sos-position')).toHaveText(`${ON_RUN.latitude.toFixed(5)}, ${ON_RUN.longitude.toFixed(5)}`)
-    await expect(page.locator('#sos-where')).toContainText('run')
+    await expect(page.locator('#sos-where')).toHaveText('La Savonnette')
+    await expect(page.locator('#sos-where .sign')).toHaveCount(1)
     await expect(page.getByRole('link', { name: 'Show my what3words address ›' })).toHaveAttribute('href', `https://what3words.com/${ON_RUN.latitude.toFixed(6)},${ON_RUN.longitude.toFixed(6)}`)
     await page.waitForTimeout(400)
     await page.screenshot({ path: testInfo.outputPath('sos.png') })
@@ -925,7 +924,7 @@ test.describe('3D', () => {
     await page.waitForTimeout(1500)
     await expect.poll(() => dotOffset(page, '#piste-map'), { timeout: 45_000 }).toBeLessThan(4)
     await page.screenshot({ path: testInfo.outputPath('3d-app.png') })
-    await page.locator('#inset').click()
+    await choose(page, 'Satellite')
     await expect(button).toHaveAttribute('aria-pressed', 'true')
     await expect.poll(() => heights.length).toBeGreaterThan(0)
     await page.waitForTimeout(1500)
@@ -935,7 +934,6 @@ test.describe('3D', () => {
     await page.waitForTimeout(800)
     await page.screenshot({ path: testInfo.outputPath('3d-topo.png') })
 
-    await page.locator('#inset').click()
     await choose(page, 'Resort’s drawing')
     await expect(page.locator('#official-map')).toBeVisible()
     await expect(button).toBeHidden()
@@ -957,11 +955,12 @@ test.describe('where you are', () => {
     await page.screenshot({ path: testInfo.outputPath('on-a-lift.png') })
 
     await context.setGeolocation(ON_RUN)
-    await expect(card).toContainText('La Savonnette, red run')
+    await expect(page.locator('#here-name')).toHaveText('La Savonnette')
+    await expect(page.locator('#here-name .sign')).toHaveCount(1)
     await expect(card).toContainText('Nearest lift: Grand Plan')
     await page.waitForTimeout(800)
     await page.screenshot({ path: testInfo.outputPath('on-a-run.png') })
-    await page.locator('#inset').click()
+    await choose(page, 'Satellite')
     await page.waitForTimeout(800)
     await page.screenshot({ path: testInfo.outputPath('on-a-run-real-map.png') })
 
@@ -1026,8 +1025,8 @@ test.describe('facing', () => {
 test.describe('switching', () => {
   test.use({ permissions: ['geolocation'], geolocation: ON_LIFT })
 
-  for (const control of ['the small map', 'the panel'] as const) {
-    test(`keeps the same area on screen using ${control}`, async ({ page, app }) => {
+  {
+    test('keeps the same area on screen', async ({ page, app }) => {
       await page.goto(app.url)
       await mapReady(page)
       await expect.poll(() => dotOffset(page)).toBeLessThan(3)
@@ -1035,20 +1034,11 @@ test.describe('switching', () => {
       const before = await dotFromCentre(page, '#piste-map')
       expect(Math.hypot(before.x, before.y)).toBeGreaterThan(50)
 
-      // The inset shows the other view, centred on the skier.
-      expect((await page.locator('#real-map').boundingBox())!.width).toBe(72)
-      expect(await dotOffset(page, '#real-map')).toBeLessThan(3)
-
-      const change = (map: 'Satellite' | 'Piste map') => (control === 'the panel' ? choose(page, map) : page.locator('#inset').click())
-      await change('Satellite')
-      await expect(page.locator('#inset-name')).toHaveText('Piste map')
-      expect((await page.locator('#piste-map').boundingBox())!.width).toBe(72)
+      await choose(page, 'Satellite')
       const after = await dotFromCentre(page, '#real-map')
       expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThan(3)
-      expect(await dotOffset(page, '#piste-map')).toBeLessThan(3)
 
-      await change('Piste map')
-      await expect(page.locator('#inset-name')).toHaveText('Satellite')
+      await choose(page, 'Piste map')
       const back = await dotFromCentre(page, '#piste-map')
       expect(Math.hypot(back.x - before.x, back.y - before.y)).toBeLessThan(3)
     })
@@ -1057,11 +1047,10 @@ test.describe('switching', () => {
   test('keeps following after a switch', async ({ page, context, app }) => {
     await page.goto(app.url)
     await mapReady(page)
-    await page.locator('#inset').click()
+    await choose(page, 'Satellite')
     await context.setGeolocation({ ...ON_LIFT, longitude: ON_LIFT.longitude + 0.004 })
     await page.waitForTimeout(800)
     await expect.poll(() => dotOffset(page, '#real-map')).toBeLessThan(3)
-    await expect.poll(() => dotOffset(page, '#piste-map')).toBeLessThan(3)
   })
 })
 
@@ -1090,7 +1079,7 @@ test.describe('official map', () => {
     await choose(page, 'Resort’s drawing')
     await expect(page.locator(RESORT)).toHaveAttribute('data-ready', '')
     await shown(page, 'Resort’s drawing')
-    await expect(page.locator('#map-credit')).toContainText('Official map')
+    await expect(page.locator('#map-credit')).toHaveAttribute('aria-label', /^Official map/)
     await expect(page.locator('#notice')).toBeHidden()
     await keptFile(page, 'official-map')
     await expect.poll(() => dotOffset(page, RESORT)).toBeLessThan(3)
@@ -1099,9 +1088,8 @@ test.describe('official map', () => {
     // There and back, after moving the view.
     await drag(page, 70, -50)
     const before = await dotFromCentre(page, RESORT)
-    await page.locator('#inset').click()
-    expect(await dotOffset(page, RESORT)).toBeLessThan(3)
-    await page.locator('#inset').click()
+    await choose(page, 'Satellite')
+    await choose(page, 'Resort’s drawing')
     const after = await dotFromCentre(page, RESORT)
     expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThan(5)
 
@@ -1206,7 +1194,6 @@ test.describe('saving maps', () => {
     await reopened.reload()
     await mapReady(reopened)
     await expect(reopened.locator('#maps-ready')).toHaveText('Satellite and topo maps saved')
-    await reopened.locator('#inset').click()
     await choose(reopened, 'Topo')
     await reopened.getByRole('button', { name: '3D' }).click()
     await reopened.waitForTimeout(2500)
@@ -1400,7 +1387,7 @@ test.describe('sun, lifts and webcams', () => {
     const { width, height } = page.viewportSize()!
     await page.mouse.click(width / 2, height / 2)
     await expect(page.locator('#line-title')).toHaveText('La Savonnette')
-    await expect(page.locator('#line-summary')).toContainText(/^An? .*red run\./)
+    await expect(page.locator('#line-summary')).toContainText(/^An? .*run\./)
     await expect(page.locator('#line-sun-say')).toHaveText(/^(Sun \d\d:\d\d–\d\d:\d\d|In the shade all day|No sun today)/, { timeout: 20_000 })
     // Midday, wherever the slider's day starts and ends.
     await page.locator('#line-sun-time').evaluate((input: HTMLInputElement) => {

@@ -5,7 +5,7 @@ import type { ResortPack } from '../core/resort.ts'
 import type { Fix } from '../core/types.ts'
 import { byId } from './dom.ts'
 import type { Platform } from './platform/types.ts'
-import { describeLine, metres } from './words.ts'
+import { lineName, metres, sign } from './words.ts'
 
 /** Older than this, a position may no longer be where they are. Seconds. */
 const OLD = 30
@@ -48,7 +48,8 @@ export function setUpSos(platform: Platform, pack: ResortPack, real: () => Fix |
     }
     const spot = locate(pack.graph, fix, null)
     const edge = spot && pack.graph.edges[spot.edge]!
-    byId('sos-where').textContent = edge ? describeLine(edge) : insideBox(fix, pack.bbox) ? t('Not on a run or lift') : t('Away from {resort}', { resort: pack.name })
+    if (edge) byId('sos-where').replaceChildren(sign(edge), lineName(edge))
+    else byId('sos-where').textContent = insideBox(fix, pack.bbox) ? t('Not on a run or lift') : t('Away from {resort}', { resort: pack.name })
     byId('sos-position').textContent = `${fix.lat.toFixed(5)}, ${fix.lon.toFixed(5)}`
     const age = (Date.now() - fix.time) / 1000
     byId('sos-more').textContent = [

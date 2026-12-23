@@ -45,7 +45,7 @@ const SKIER = fix(45.579, 6.91)
 function setUp() {
   const [piste, real] = [fakeView(13), fakeView(13)]
   let userMoves = 0
-  const views = createSwitcher(piste.view, real.view, [45.54, 6.85, 45.62, 6.98], () => userMoves++)
+  const views = createSwitcher(piste.view, real.view, () => userMoves++)
   return { piste, real, views, userMoves: () => userMoves }
 }
 
@@ -74,24 +74,18 @@ describe('switcher', () => {
     expect(real.view.camera()).toEqual(camera)
   })
 
-  it('points the inset at the skier, or at the main view when they are far away', () => {
-    const { piste, real, views } = setUp()
-    views.showPosition(SKIER)
-    expect(real.view.camera().centre).toEqual({ lat: SKIER.lat, lon: SKIER.lon })
-    views.showPosition(fix(51.5, -0.12))
-    expect(real.view.camera().centre).toEqual(piste.view.camera().centre)
-  })
-
   it('keeps both maps turned the same way, whoever turned them', () => {
     const { piste, real, views } = setUp()
     piste.drag({ centre: { lat: 45.575, lon: 6.92 }, zoom: 14, bearing: 70 })
     expect(views.turned).toBe('turned')
+    views.swap()
     expect(real.view.camera().bearing).toBe(70)
     views.straighten()
     expect(views.turned).toBe('upright')
     views.showPosition(SKIER)
-    expect(piste.view.camera().bearing).toBeNull()
     expect(real.view.camera().bearing).toBeNull()
+    views.swap()
+    expect(piste.view.camera().bearing).toBeNull()
   })
 
   it('turns with the user until they move the map', () => {
@@ -102,7 +96,6 @@ describe('switcher', () => {
     views.showHeading(0)
     views.showHeading(120)
     expect(piste.view.camera().bearing).toBe(120)
-    expect(real.view.camera().bearing).toBe(120)
     expect(piste.view.camera().centre).toEqual({ lat: SKIER.lat, lon: SKIER.lon })
     views.swap()
     expect(real.view.camera().bearing).toBe(120)

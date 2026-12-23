@@ -45,7 +45,8 @@ export function summariseRun(details: Pick<LineDetails, 'edge' | 'length' | 'ris
   const out: Phrase[] = []
   const size = length < 700 ? en('short') : length > 2000 ? en('long') : null
   const feel = average < 0.1 ? en('gentle') : average < 0.2 ? en('steady') : average < 0.3 ? en('steep') : en('very steep')
-  const kind = edge.difficulty ? RUNS[edge.difficulty] : en('path')
+  // Its colour is the dot beside the name, not words here.
+  const kind = edge.difficulty ? en('run') : en('path')
   out.push(size ? { text: 'A {size}, {feel} {kind}.', vars: { size, feel, kind } } : { text: 'A {feel} {kind}.', vars: { feel, kind } })
 
   if (edge.difficulty) {
