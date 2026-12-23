@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test'
 import { test } from './server'
 
 /** What the piste map shows beyond the ground it draws (its background, in piste-map.ts). */
-const BEYOND = [0xcf, 0xde, 0xee]
+const BEYOND = [0xee, 0xf2, 0xf6]
 
 /** How much of the middle of the screen (the half across and down that is held on the map) is the colour of nothing at all. */
 async function emptyShare(page: Page): Promise<number> {
