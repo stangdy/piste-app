@@ -103,6 +103,20 @@ describe('frameInView', () => {
     expect(hiddenShare(level, { ...leaning, pitch: fit.pitch }, fit, ridged)).toBeLessThanOrEqual(0.05)
   })
 
+  it('checks a long run at a dozen points, every 100 m, and still finds the ridge', () => {
+    // The same run, with ten times the points.
+    const dense: Spot[] = Array.from({ length: 101 }, (_, i) => ({ lat: 45.58, lon: 6.894 + i * 0.000128, ele: 1000 }))
+    const fit = frameTilted(dense, leaning, room, 16, ridged)!
+    let asked = 0
+    const counted = (at: { lat: number; lon: number }) => {
+      asked++
+      return ridged(at)
+    }
+    expect(hiddenShare(dense, leaning, fit, counted)).toBe(1)
+    // A dozen lines of sight, each a few kilometres long, tested every 100 m (and once at the centre).
+    expect(asked).toBeLessThanOrEqual(12 * 60 + 1)
+  })
+
   it('takes the clearest look it can when nothing is clear', () => {
     const wall = ({ lat }: { lat: number }) => (Math.abs(metresNorth(lat) + 300) < 100 ? 9000 : 1000)
     const fit = frameInView(level, leaning, room, 16, wall)!

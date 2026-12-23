@@ -121,6 +121,12 @@ export function frameTilted(
 /** How far short of a point a ridge may stand without hiding it, and by how much it must rise above the line. Metres. */
 const NEAR_END = 60
 const CLEARANCE = 15
+/**
+ * A line of sight is tested every this far, and only this many points along a run or lift: mountains
+ * big enough to hide one are far wider, and the test runs while the map is about to move. Metres.
+ */
+const SIGHT_STEP = 100
+const SIGHT_POINTS = 12
 /** Looks this close to clear are clear enough. */
 const MOSTLY_SEEN = 0.05
 
@@ -129,8 +135,13 @@ const MOSTLY_SEEN = 0.05
  * Points and ground whose height isn't known are taken as seen.
  */
 export function hiddenShare(spots: readonly Spot[], view: View, fit: { centre: LatLon; zoom: number }, groundAt: (at: LatLon) => number | undefined): number {
-  const known = spots.filter((spot) => spot.ele !== undefined)
-  if (known.length === 0) return 0
+  const heighted = spots.filter((spot) => spot.ele !== undefined)
+  if (heighted.length === 0) return 0
+  // Evenly spread, ends included.
+  const known =
+    heighted.length <= SIGHT_POINTS
+      ? heighted
+      : Array.from({ length: SIGHT_POINTS }, (_, i) => heighted[Math.round((i * (heighted.length - 1)) / (SIGHT_POINTS - 1))]!)
   const { lat, lon } = fit.centre
   const [across, along] = [Math.cos(lat * RAD) * (EARTH / 360), EARTH / 360]
   const scale = (WORLD * 2 ** fit.zoom) / EARTH / Math.cos(lat * RAD)
@@ -142,7 +153,7 @@ export function hiddenShare(spots: readonly Spot[], view: View, fit: { centre: L
   const hidden = known.filter((spot) => {
     const [east, north] = [(spot.lon - lon) * across, (spot.lat - lat) * along]
     const length = Math.hypot(east - camera.east, north - camera.north)
-    const steps = Math.max(8, Math.ceil(length / 40))
+    const steps = Math.max(8, Math.ceil(length / SIGHT_STEP))
     for (let i = 1; i < steps; i++) {
       const share = i / steps
       if (length * (1 - share) < NEAR_END) break

@@ -453,4 +453,6 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - A greyed-back lift's end circles grey with it.
 - Heights are fetched with a margin and blurred about a pixel (pipeline/heights.ts): IGN repeats rows and columns where its data is coarser, which showed as terraces.
 - Favourites: a star on run and lift cards (app/favourites.ts, kept per resort), listed first in Where to, and a Saved page in the menu with favourites and pins (app/saved-card.ts). Choosing from Saved fades the sheet into the run's card (dismiss with fade in CardPanelPlugin).
+- Smoother 3D: choosing a run's best view checks 12 points every 100 m (was every point every 40 m), with each height read once per tap: the same views on all 163 named lines, about 7x fewer lookups. The sun along a run is worked out 0.4 s after its card opens.
+- Closing a run's card no longer flashes the search: the card only turns into the search while a finger drags it.
 

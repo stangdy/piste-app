@@ -50,6 +50,9 @@ interface Surroundings {
 }
 
 /** Tap a run or lift: it stands out, everything else fades, and a card says what it is like. */
+/** How long after a run's card opens its sun is worked out, so the map's move starts smoothly. Milliseconds. */
+const SUN_AFTER = 400
+
 export function setUpLines({ ask, pack, views, here, route, sun, liftsOpen, favourites, follow }: Surroundings) {
   const { graph } = pack
   const chart = byId('line-chart')
@@ -219,8 +222,12 @@ export function setUpLines({ ask, pack, views, here, route, sun, liftsOpen, favo
     byId('line-body').scrollTop = 0
     draw()
     fit()
-    // Lifts carry people up whatever the light.
-    sun.showRun(edge.kind === 'run' ? open.samples.map((sample) => sample.at) : null)
+    // Lifts carry people up whatever the light. The sun is worked out once the map has set off, not while it starts.
+    sun.showRun(null)
+    if (edge.kind === 'run') {
+      const shown = open
+      setTimeout(() => open === shown && sun.showRun(shown.samples.map((sample) => sample.at)), SUN_AFTER)
+    }
   }
 
   const close = () => {

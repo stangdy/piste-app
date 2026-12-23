@@ -290,6 +290,18 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
   const spotsOf = (points: [number, number][]): Spot[] =>
     points.map(([lon, lat]) => ({ lat, lon, ele: map.queryTerrainElevation([lon, lat]) ?? undefined }))
   const groundAt = ({ lat, lon }: LatLon) => map.queryTerrainElevation([lon, lat]) ?? undefined
+  /**
+   * The same, each height read once while choosing a view: the lines of sight from each side cross the
+   * same ground, and asking the map is slow. To about 20 m, finer than the mountain's shape is known.
+   */
+  const groundOnce = () => {
+    const known = new globalThis.Map<string, number | undefined>()
+    return (at: LatLon) => {
+      const key = `${Math.round(at.lat * 5000)},${Math.round(at.lon * 3500)}`
+      if (!known.has(key)) known.set(key, groundAt(at))
+      return known.get(key)
+    }
+  }
   const tiltedView = (lean = pitch, bearing = upright) => ({ bearing, pitch: lean, width: container.clientWidth, height: container.clientHeight, padding: space() })
   /**
    * Leaning back, how high the ground is also changes where it shows on screen, and that is
@@ -656,7 +668,7 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
         const room = { top: top + 24, bottom: bottom + 24, left: 40, right: SIDE }
         // From the side that shows it best, as a piste map is drawn: up the slope at its face, with no
         // mountain in front, large on screen; leaning back less if that still helps.
-        const fit = frameBest(spotsOf(points), tiltedView(pitch, map.getBearing()), room, Math.min(maxZoom, 16), groundAt)
+        const fit = frameBest(spotsOf(points), tiltedView(pitch, map.getBearing()), room, Math.min(maxZoom, 16), groundOnce())
         if (!fit) return
         map.easeTo({ center: [fit.centre.lon, fit.centre.lat], zoom: fit.zoom, bearing: fit.bearing, pitch: fit.pitch, padding: space(), duration: over })
         moves++

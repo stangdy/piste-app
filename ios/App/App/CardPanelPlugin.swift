@@ -563,6 +563,9 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
             if pullModel.progress != 0 { pullModel.progress = 0 }
             return
         }
+        // Only a finger pulling it up turns the card into the search. A card that changes while the panel is
+        // taller, as when a run's card closes back to Where to, would otherwise flash the search on its way down.
+        if pullModel.progress == 0, !fingerOnPanel() { return }
         let height = window.bounds.height
         let fullTop = height - min(model.sizes.full, height)
         let largeTop = window.safeAreaInsets.top + 10
@@ -570,6 +573,16 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
         let progress = min(1, max(0, (travelled - 0.1) / 0.75))
         if progress > 0, pullModel.progress == 0, let content = SearchSheetPlugin.lastContent { pullModel.preview.content = content }
         if abs(progress - pullModel.progress) >= 0.01 || (progress == 0) != (pullModel.progress == 0) { pullModel.progress = progress }
+    }
+
+    /// Whether a finger is dragging the panel now: the sheet's own drag, on the panel or anything holding it.
+    private func fingerOnPanel() -> Bool {
+        var view: UIView? = host?.sheetPresentationController?.presentedView ?? host?.view
+        while let each = view {
+            if each.gestureRecognizers?.contains(where: { $0 is UIPanGestureRecognizer && ($0.state == .began || $0.state == .changed) }) == true { return true }
+            view = each.superview
+        }
+        return false
     }
 
     /// How far ahead, in seconds, a moving panel's place is told: about the time the page takes to draw it.
