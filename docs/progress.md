@@ -227,13 +227,13 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 ## Plan: lift queue times and groomed pistes (asked 21 Dec 2026, not built)
 
 **Queue times**
-- Best source: the resort's own gate counts (lift passes scanned per minute at each turnstile, from Skidata/Axess systems). Ask Altta in January; build it like `liftFeed`, off until they approve.
+- Best source: the resort's own gate counts (lift passes scanned per minute at each turnstile, from Skidata/Axess systems). Ask the resort; build it like `liftFeed`, off until they approve.
 - No server of our own, so no crowd-sourced waits from other users for now. A later option, if the native app has an opt-in, anonymous relay: time from joining the queue area to the lift starting.
 - On screen: minutes in a small badge at each lift bottom, colour-coded; "about 5 min wait" on the lift card; routes count the wait, so a quiet lift can win over a busy one.
 - Until there is data: show nothing, never a guess.
 
 **Groomed status**
-- Source: the resort's daily grooming report ("pistes damées"), often published through the same feed as lift status (Lumiplan / Skiplan). Ask Altta; same approval switch.
+- Source: the resort's daily grooming report ("pistes damées"), often published through the same feed as lift status (Lumiplan / Skiplan). Ask the resort; same approval switch.
 - On screen: fine corduroy lines on groomed runs, a "Groomed this morning" line on the run card, and a "groomed only" choice beside difficulty when routing.
 - Update when the phone has signal; offline, show the last report with its time.
 

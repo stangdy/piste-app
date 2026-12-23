@@ -2,7 +2,6 @@
 
 - **When:** **3 to 10 January 2027**, at **Sainte Foy Tarentaise** only. No day at Tignes is planned.
 - **What must work by then:** Sainte Foy on Andy's iPhone, offline once saved. That means the GPS dot on both maps, the toggle between them, navigation with a preview, SOS, friends sharing (including with the phone locked), sun and shade, and lift and run cards.
-- **Tignes** is the second resort, added partly to show Altta. It won't be skied on this trip, so it only needs to look good in a demo; Sainte Foy comes first.
-- **Meet Altta** (the operator of Sainte Foy and Tignes) during the week. Prepare a short pitch and a way to contact them first. Background is in Claude's memory: `resort-deals-altta`.
+- **Tignes** is the second resort. It won't be skied on this trip, so Sainte Foy comes first.
 - **After the trip:** the App Store (see `docs/app-store.md`), and what Andy learned on the slopes.
 - **Until then**, prefer fixes and polish to big new features, so nothing breaks before 3 January.
