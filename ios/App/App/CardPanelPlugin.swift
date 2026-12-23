@@ -895,8 +895,9 @@ struct BlockView: View {
                     }
                 }
             }
-        case let .figures(items) where items.count <= 3:
-            // As Apple Maps' trip card: a few big figures, spread across and centred.
+        case let .figures(items) where items.count <= 3 && model.card.name != "line":
+            // As Apple Maps' trip card: a few big figures, spread across and centred. Not on a run's or a
+            // lift's card, whose figures are details, the same size whether there are three or four.
             HStack(alignment: .firstTextBaseline, spacing: 0) {
                 ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                     VStack(spacing: 0) {
