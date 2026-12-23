@@ -448,4 +448,8 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - The card's icons now match the search's (Home #0a84ff, Pin #d6246e with mappin.and.ellipse, Lift purple, same symbol size).
 - Pulling the card up opens the search. On iPhone the search's contents fade in through the card as it rises (PullOverlay in CardPanelPlugin.swift, fed by SearchSheet.prepare), and a picture of the screen covers the handover.
 - "Save maps offline" no longer gives the size.
+- Picking a run or lift in 3D now chooses its best side (frameBest in core/frame.ts), not always north.
+- Save maps offline moved to the menu, with a green "Recommended" tag and a green dot on the menu button until saved.
+- A greyed-back lift's end circles grey with it.
+- Heights are fetched with a margin and blurred about a pixel (pipeline/heights.ts): IGN repeats rows and columns where its data is coarser, which showed as terraces.
 

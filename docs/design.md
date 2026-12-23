@@ -40,6 +40,10 @@ Andy's decisions so far, gathered from feedback. Follow them in every change; as
 
 ## On the map
 
+- Picking a run or lift in 3D turns the map to the side that shows it best, as a piste map is drawn: looking up the slope at its face, with no mountain in front, large on screen. It turns far only when that is clearly better, and goes back to the old view on closing.
+- Runs and lifts too hard for the chosen difficulty are greyed back, and so are a greyed lift's end circles.
+- The mountains' heights are smoothed a little, so slopes don't show terraces close up.
+- Save maps offline lives in the menu, with "Recommended" in a small green capsule; until the maps are saved, a small green dot sits on the menu button. The size isn't shown.
 - Credits: one short line ("© OpenStreetMap · © IGN") in a small frosted box, bottom left. The full wording is in the menu.
 - No picture-in-picture corner map. Maps switch from the layers button.
 - The camera can't go far past the mapped area, in 2D or 3D. Beyond it, the hillshade keeps the ground from going grey.
