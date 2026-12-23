@@ -6,6 +6,7 @@ import type { LatLon } from '../core/types.ts'
 import { byId } from './dom.ts'
 import type { Heights } from './resorts.ts'
 import type { Switcher } from './views/switcher.ts'
+import type { SunAnswer, SunSetUp } from './sun-worker.ts'
 
 /** The height tiles used: fine enough for ridges, few enough to read quickly. */
 const LEVEL = 12
@@ -72,36 +73,109 @@ export function setUpSun(pack: ResortPack, heights: Heights, views: Switcher, mo
   const clamp = (time: number, day: { rise: number; set: number }) => Math.min(day.set, Math.max(day.rise, Math.round(time / MINUTE) * MINUTE))
 
   const canvas = document.createElement('canvas')
-  let painting: number | null = null
+  /**
+   * Each picture of the shade, by grid size and minute, once worked out. The whole day is worked out in the
+   * background as soon as the sun is shown, nearest the time asked for first, so moving the slider only swaps
+   * pictures. A time not worked out yet shows the nearest one that is, until its own comes.
+   */
+  const frames = new Map<string, string>()
+  // Chosen once: the helper works on one grid.
+  let chosen: number | null = null
+  const size = () => (chosen ??= modest() ? COARSE : FINE)
+  const keyOf = (time: number) => `${size()}:${Math.round(time / MINUTE)}`
   let wanted: number | null = null
-  /** Shows the shade at this time, or none. Only the latest of quick changes is drawn. */
+  let shown: string | null = null
+  let painting: number | null = null
+  let ahead: number[] = []
+  let working: string | null = null
+  let worker: Promise<{ ask: (time: number) => void } | null> | null = null
+
+  const show = (url: string) => {
+    if (url === shown) return
+    shown = url
+    painting ??= requestAnimationFrame(() => {
+      painting = null
+      if (wanted !== null && shown) views.showShade({ url: shown, box: pack.terrain })
+    })
+  }
+  const picture = (shade: Uint8Array, columns: number) => {
+    const rows = shade.length / columns
+    canvas.width = columns
+    canvas.height = rows
+    const context = canvas.getContext('2d')!
+    const image = context.createImageData(columns, rows)
+    shade.forEach((dark, i) => {
+      if (dark) image.data.set(SHADE, i * 4)
+    })
+    context.putImageData(image, 0, 0)
+    return canvas.toDataURL()
+  }
+  /** The nearest time already worked out, at the grid size in use, if one is. */
+  const nearestFrame = (time: number) => {
+    let best: [gap: number, url: string] | null = null
+    const prefix = `${size()}:`
+    for (const [key, url] of frames) {
+      if (!key.startsWith(prefix)) continue
+      const gap = Math.abs(Number(key.slice(prefix.length)) * MINUTE - time)
+      if (!best || gap < best[0]) best = [gap, url]
+    }
+    return best?.[1] ?? null
+  }
+  /** Asks for the time wanted if it isn't known yet, or else the next of the day's. */
+  const next = () => {
+    if (working || !worker) return
+    void worker.then((helper) => {
+      if (!helper || working) return
+      const time = wanted !== null && !frames.has(keyOf(wanted)) ? wanted : ahead.find((each) => !frames.has(keyOf(each)))
+      if (time === undefined) return
+      working = keyOf(time)
+      helper.ask(time)
+    })
+  }
+  const arrived = (time: number, url: string) => {
+    frames.set(keyOf(time), url)
+    working = null
+    if (wanted !== null && keyOf(wanted) === keyOf(time)) show(url)
+    next()
+  }
+  /** The helper that works the shade out off the page; or, where there can't be one, the page itself. */
+  const start = () =>
+    (worker ??= ready().then((grid) => {
+      const [columns, rows] = cells(pack.terrain, size())
+      const setUp: SunSetUp = { grid, box: pack.terrain, columns, rows, place: middle }
+      try {
+        const helper = new Worker(new URL('./sun-worker.ts', import.meta.url), { type: 'module' })
+        helper.addEventListener('message', (event: MessageEvent<SunAnswer>) => arrived(event.data.time, picture(event.data.shade, event.data.columns)))
+        helper.postMessage(setUp)
+        return { ask: (time: number) => helper.postMessage({ time }) }
+      } catch {
+        return {
+          ask: (time: number) =>
+            setTimeout(() => arrived(time, picture(shadeOver(pack.terrain, columns, rows, grid, sunAt(time, middle)), columns))),
+        }
+      }
+    }))
+
+  /** Shows the shade at this time, or none. */
   const shadeAt = (time: number | null) => {
     wanted = time
     if (time === null) {
       if (painting !== null) cancelAnimationFrame(painting)
       painting = null
+      shown = null
       views.showShade(null)
       return
     }
-    painting ??= requestAnimationFrame(() => {
-      painting = null
-      const at = wanted
-      if (at === null) return
-      void ready().then((heightGrid) => {
-        if (wanted !== at) return
-        const [columns, rows] = cells(pack.terrain, modest() ? COARSE : FINE)
-        const shade = shadeOver(pack.terrain, columns, rows, heightGrid, sunAt(at, middle))
-        canvas.width = columns
-        canvas.height = rows
-        const context = canvas.getContext('2d')!
-        const picture = context.createImageData(columns, rows)
-        shade.forEach((dark, i) => {
-          if (dark) picture.data.set(SHADE, i * 4)
-        })
-        context.putImageData(picture, 0, 0)
-        views.showShade({ url: canvas.toDataURL(), box: pack.terrain })
-      })
-    })
+    const day = today()
+    // The whole day, every ten minutes, nearest this time first.
+    if (day && ahead.length === 0) {
+      for (let at = day.rise; at <= day.set; at += EVERY * MINUTE) ahead.push(clamp(at, day))
+      ahead.sort((a, b) => Math.abs(a - time) - Math.abs(b - time))
+    }
+    const url = frames.get(keyOf(time)) ?? nearestFrame(time)
+    if (url) show(url)
+    void start()
+    next()
   }
 
   // Over the whole map, from the map settings.
@@ -181,6 +255,10 @@ export function setUpSun(pack: ResortPack, heights: Heights, views: Switcher, mo
         const span = day.set - day.rise
         const stops = times.map((time, i) => `${shares[i]! >= 0.5 ? 'var(--sunny)' : 'var(--shady)'} ${(((time - day.rise) / span) * 100).toFixed(1)}%`)
         runSlider.style.setProperty('--day', `linear-gradient(90deg, ${stops.join(', ')})`)
+        // The same, for a slider the phone draws itself.
+        const style = getComputedStyle(document.documentElement)
+        const [sunny, shady] = ['--sunny', '--shady'].map((name) => style.getPropertyValue(name).trim())
+        runSlider.dataset['track'] = times.map((time, i) => `${shares[i]! >= 0.5 ? sunny : shady} ${((time - day.rise) / span).toFixed(3)}`).join(', ')
         showRunTime(mapTime ?? Date.now(), mapTime !== null)
       })
     },

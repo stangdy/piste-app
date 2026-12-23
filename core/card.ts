@@ -5,6 +5,22 @@
  */
 
 /** As much of a piece of the page as a card needs. Only pieces that can be seen are included. */
+
+/** A colour along a slider's track, from 0 at the start to 1 at the end. */
+export interface Stop {
+  at: number
+  colour: string
+}
+
+/** `data-track`: "colour place" pairs, comma apart, as "#ffc93c 0, #8f9bb3 0.4". Null if missing or unreadable. */
+function stops(text: string | undefined): Stop[] | null {
+  if (!text) return null
+  const read = text.split(',').map((pair) => {
+    const [colour, at] = pair.trim().split(/\s+/)
+    return { colour: colour ?? '', at: Number(at) }
+  })
+  return read.length > 0 && read.every(({ colour, at }) => /^#[0-9a-f]{6}$/i.test(colour) && at >= 0 && at <= 1) ? read : null
+}
 export interface Part {
   /** Lower case, such as 'p' or 'button'. */
   tag: string
@@ -84,7 +100,7 @@ export type Block =
   | { type: 'figures'; items: { value: string; label: string }[] }
   | { type: 'list'; items: string[]; pieces?: (Piece[] | null)[]; details?: (string | null)[] }
   | { type: 'toggle'; id: string; label: string; on: boolean }
-  | { type: 'slider'; id: string; label: string; min: number; max: number; step: number; value: number }
+  | { type: 'slider'; id: string; label: string; min: number; max: number; step: number; value: number; track?: Stop[] }
   | ({ type: 'chart'; id: string } & Chart)
   | { type: 'section'; text: string }
   | { type: 'rows'; items: Row[]; tiles?: boolean }
@@ -323,7 +339,9 @@ export function toBlocks(part: Part): Block[] {
         const value = Number(input.attrs[name])
         return Number.isFinite(value) && input.attrs[name] !== '' && input.attrs[name] !== undefined ? value : otherwise
       }
-      return [{ type: 'slider', id: input.id, label, min: number('min', 0), max: number('max', 100), step: number('step', 1), value: number('value', 50) }]
+      const slider: Block = { type: 'slider', id: input.id, label, min: number('min', 0), max: number('max', 100), step: number('step', 1), value: number('value', 50) }
+      const track = stops(input.attrs['data-track'])
+      return [track ? { ...slider, track } : slider]
     }
     return []
   }

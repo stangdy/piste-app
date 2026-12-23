@@ -410,3 +410,9 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 
 - The pack drops the type codes French maps put in front of lift names, and the "des"/"du" left behind: "TSD6 Chaudannes" is "Chaudannes", "TCD10 des Boisses" is "Boisses" (`liftName` in `core/names.ts`, with tests). 12 Tignes lifts renamed in `resort.json`; the pack changed in names only.
 - `docs/adding-a-resort.md` brought up to date with what we've built: the data steps, a check-on-the-phone list, and the big letters being searchable.
+
+## Smooth sun slider (23 Dec 2026, branch `smooth-sun`)
+
+- Andy found the sun and shade slider laggy on iPhone. Each step worked out the whole map's shade on the page (26,000 points at Sainte Foy, 90,000 at Tignes, each looking up to 20 km towards the sun: 130–200 ms on a Mac), which held up the slider itself.
+- Now a helper (`app/sun-worker.ts`, a Web Worker) works it out off the page. Once the sun is shown it does the whole day, every ten minutes, nearest the time asked for first, and keeps each picture. Moving the slider swaps pictures; a time not yet worked out shows the nearest one until its own arrives.
+- The run card's slider on iPhone lost its sun and shade colours when cards went native. The page now gives them in `data-track` ("colour place" pairs), read into the slider block (`core/card.ts`), and `TrackSlider` in `CardPanelPlugin.swift` draws the bands with a white thumb.
