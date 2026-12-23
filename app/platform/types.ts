@@ -44,6 +44,26 @@ export interface Controls {
   hidden: boolean
 }
 
+/** Short messages over the map, for the phone to draw as its own, one under another. */
+export interface Notices {
+  items: {
+    id: string
+    text: string
+    /** An SF Symbol. */
+    symbol: string
+    tone?: 'warning'
+    /** Buttons beside the words, by the page's button ids. */
+    actions?: { id: string; label: string }[]
+    /** The page's close button, if it has one. */
+    close?: { id: string; label: string }
+  }[]
+  /** From the top of the screen. Points. */
+  top: number
+  /** From the right of the screen, clear of the buttons there. Points. */
+  right: number
+  hidden: boolean
+}
+
 /** The next turn, along the top while on the way, for the phone to draw as its own. */
 export interface Banner {
   id: string
@@ -139,6 +159,7 @@ export interface Platform {
     /** The buttons floating on the map, drawn by the phone. */
     controls(state: Controls): void
     banner(state: Banner): void
+    notices(state: Notices): void
     listen(listener: (event: CardEvent) => void): void
   }
   /** Only in the iPhone app: the phone's own sliding sheet for "Where to?". */

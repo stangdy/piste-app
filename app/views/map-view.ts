@@ -1,4 +1,5 @@
-import { Map, Marker, setWorkerUrl, type Coordinates, type GeoJSONSource, type ImageSource, type MapMouseEvent, type MapTouchEvent, type PaddingOptions, type StyleSpecification } from 'maplibre-gl'
+import { LngLat, Map, Marker, setWorkerUrl, type Coordinates, type GeoJSONSource, type ImageSource, type MapMouseEvent, type MapTouchEvent, type PaddingOptions, type StyleSpecification } from 'maplibre-gl'
+import { viewInside } from '../../core/inside.ts'
 import { t } from '../i18n.ts'
 import { throughStore } from './stored-maps.ts'
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -143,6 +144,8 @@ const WHEELING = 200
 /** Let go within this many degrees of the normal way up, and the map straightens itself. */
 const NEARLY_UPRIGHT = 7
 const MARGIN = 0.1
+/** How much of the screen, across and down, is kept over the map; the rest may look beyond it. */
+const HELD = 0.5
 
 /** As far as the map can be moved: a little beyond the resort, so its edges can be centred. */
 export function surroundings({ bbox: [south, west, north, east] }: ResortPack): Box {
@@ -186,6 +189,8 @@ export interface ViewOptions {
   smooth?: boolean
   /** Changes the address of things the map fetches. */
   address?: (url: string) => string
+  /** Nothing beyond this is ever in view, turned or leaning back: the view stops at its edge, or closes in. */
+  inside?: Box
 }
 
 const TRUE_TO_LIFE: Projection = {
@@ -203,7 +208,7 @@ const TRUE_TO_LIFE: Projection = {
  * A view drawn to scale, opening on all the runs and lifts. `up` is the compass direction
  * at the top: the same on every map, so that switching never turns someone round.
  */
-export function createScaleView(container: HTMLElement, pack: ResortPack, up: number, style: StyleSpecification, extras: Pick<ViewOptions, 'heights' | 'address' | 'smooth'> = {}): MapView {
+export function createScaleView(container: HTMLElement, pack: ResortPack, up: number, style: StyleSpecification, extras: Pick<ViewOptions, 'heights' | 'address' | 'smooth' | 'inside'> = {}): MapView {
   const [south, west, north, east] = surroundings(pack)
   const points = pack.graph.edges.flatMap((edge) => edge.path)
   const lats = points.map((p) => p.lat)
@@ -217,12 +222,13 @@ export function createScaleView(container: HTMLElement, pack: ResortPack, up: nu
     maxZoom: MAX_ZOOM,
     padding: { top: 150, bottom: 150, left: 24, right: 24 },
     projection: TRUE_TO_LIFE,
+    inside: [south, west, north, east],
     ...extras,
   })
 }
 
 export function createMapView(container: HTMLElement, options: ViewOptions): MapView {
-  const { style, bounds, maxBounds, maxZoom, padding, projection, heights, address, upright, smooth = false } = options
+  const { style, bounds, maxBounds, maxZoom, padding, projection, heights, address, upright, smooth = false, inside } = options
   const map = new Map({
     container,
     style: throughStore({ ...style, state: { ...style.state, ...REACH_STATE } }),
@@ -242,6 +248,19 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
     attributionControl: false,
   })
   map.touchPitch.disable()
+  if (inside) {
+    // Asking the map how it is turned from in here would ask this again, so it is noted as it moves.
+    let bearing = upright
+    map.on('move', () => {
+      bearing = map.getBearing()
+    })
+    map.setTransformConstrain((lngLat, zoom) => {
+      // Only the middle of the screen is held on the map: the edges may look a little way beyond it.
+      const view = { centre: { lat: lngLat.lat, lon: lngLat.lng }, zoom, bearing, width: container.clientWidth * HELD, height: container.clientHeight * HELD }
+      const kept = viewInside(view, inside, maxZoom)
+      return { center: new LngLat(kept.centre.lon, kept.centre.lat), zoom: Math.min(maxZoom, kept.zoom) }
+    })
+  }
 
   /** How far to turn the view itself, for a compass direction to be at the top. */
   const turnFor = (bearing: Camera['bearing']) => (bearing === null ? upright : bearing + projection.north)

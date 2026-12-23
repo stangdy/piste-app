@@ -19,6 +19,9 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
         CAPPluginMethod(name: "dismiss", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "controls", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "banner", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "share", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "notices", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "copy", returnType: CAPPluginReturnPromise),
     ]
 
     /// The next turn, along the top, while on the way.
@@ -28,6 +31,11 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
 
     /// The buttons floating on the map: drawn here, placed from the top, or just above the panel as it moves.
     private let controlsModel = ControlsModel()
+    /// Short messages over the map, along the top.
+    private let noticesModel = NoticesModel()
+    private var noticesHost: UIHostingController<NoticesView>?
+    private var noticesTop: NSLayoutConstraint?
+    private var noticesRight: NSLayoutConstraint?
     private var controlsHost: UIHostingController<ControlsView>?
     private var controlsTop: NSLayoutConstraint?
     private var controlsRight: NSLayoutConstraint?
@@ -88,6 +96,71 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
                 // Measured by the next moment or two; after that, they choose.
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { self.wanted = nil }
             }
+            call.resolve()
+        }
+    }
+
+    @objc func notices(_ call: CAPPluginCall) {
+        guard let data = try? JSONSerialization.data(withJSONObject: call.options ?? [:]),
+              let state = try? JSONDecoder().decode(NoticesState.self, from: data)
+        else { return call.reject("Not notices") }
+        DispatchQueue.main.async {
+            defer { call.resolve() }
+            if self.noticesHost == nil { self.addNotices() }
+            guard let host = self.noticesHost else { return }
+            let items = state.hidden ? [] : state.items
+            self.noticesTop?.constant = CGFloat(state.top)
+            self.noticesRight?.constant = -CGFloat(state.right)
+            // Only what is shown takes touches: the map under an empty strip stays in use.
+            host.view.isUserInteractionEnabled = !items.isEmpty
+            withAnimation(.spring(response: 0.42, dampingFraction: 0.82)) {
+                self.noticesModel.items = items
+                host.view.superview?.layoutIfNeeded()
+            }
+        }
+    }
+
+    private func addNotices() {
+        guard let parent = bridge?.viewController else { return }
+        let host = UIHostingController(rootView: NoticesView(model: noticesModel, tap: { [weak self] id in self?.notifyListeners("tap", data: ["id": id]) }))
+        host.view.backgroundColor = .clear
+        host.sizingOptions = .intrinsicContentSize
+        host.view.translatesAutoresizingMaskIntoConstraints = false
+        parent.addChild(host)
+        parent.view.addSubview(host.view)
+        host.didMove(toParent: parent)
+        let top = host.view.topAnchor.constraint(equalTo: parent.view.topAnchor, constant: 60)
+        let right = host.view.trailingAnchor.constraint(equalTo: parent.view.trailingAnchor, constant: -12)
+        NSLayoutConstraint.activate([
+            top,
+            right,
+            host.view.leadingAnchor.constraint(equalTo: parent.view.safeAreaLayoutGuide.leadingAnchor, constant: 12),
+        ])
+        noticesTop = top
+        noticesRight = right
+        noticesHost = host
+    }
+
+    /// The phone's own share sheet, over whatever is showing.
+    @objc func share(_ call: CAPPluginCall) {
+        guard let text = call.getString("url"), let url = URL(string: text) else { return call.reject("No link") }
+        DispatchQueue.main.async {
+            var top = self.bridge?.viewController
+            while let next = top?.presentedViewController, !next.isBeingDismissed { top = next }
+            guard let top else { return call.reject("Nothing to show it over") }
+            // The link alone, so Messages shows it as a card; its name travels in the link.
+            let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+            // On an iPad it opens as a bubble, which needs a place to point at.
+            sheet.popoverPresentationController?.sourceView = top.view
+            sheet.popoverPresentationController?.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.maxY - 80, width: 1, height: 1)
+            sheet.completionWithItemsHandler = { _, completed, _, _ in call.resolve(["shared": completed]) }
+            top.present(sheet, animated: true)
+        }
+    }
+
+    @objc func copy(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            UIPasteboard.general.string = call.getString("text") ?? ""
             call.resolve()
         }
     }
@@ -1252,6 +1325,94 @@ private extension View {
     @ViewBuilder func glass<S: Shape>(_ shape: S) -> some View {
         if #available(iOS 26, *) { self.glassEffect(.regular.interactive(), in: shape) }
         else { self.background(.regularMaterial, in: shape).shadow(color: .black.opacity(0.15), radius: 6, y: 2) }
+    }
+}
+
+struct NoticeAction: Decodable, Equatable {
+    let id: String
+    let label: String
+}
+
+struct NoticeItem: Decodable, Equatable, Identifiable {
+    let id: String
+    let text: String
+    let symbol: String
+    var tone: String?
+    var actions: [NoticeAction]?
+    var close: NoticeAction?
+}
+
+struct NoticesState: Decodable {
+    var items: [NoticeItem]
+    var top: Double
+    var right: Double
+    var hidden: Bool
+}
+
+final class NoticesModel: ObservableObject {
+    @Published var items: [NoticeItem] = []
+}
+
+/// Short messages over the map, as the phone shows its own: frosted capsules that drop in from the top, each
+/// with a coloured picture of what it is about.
+struct NoticesView: View {
+    @ObservedObject var model: NoticesModel
+    let tap: (String) -> Void
+
+    private func colour(_ item: NoticeItem) -> Color {
+        if item.tone == "warning" || item.symbol.hasPrefix("exclamationmark") { return .orange }
+        if item.symbol.hasPrefix("checkmark") { return .green }
+        if item.symbol.hasPrefix("wifi.slash") { return .secondary }
+        if item.symbol.hasPrefix("mountain") { return .indigo }
+        return .accentColor
+    }
+
+    var body: some View {
+        VStack(spacing: 8) {
+            ForEach(model.items) { item in
+                HStack(spacing: 12) {
+                    Image(systemName: item.symbol)
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(colour(item))
+                        .frame(width: 26)
+                    Text(item.text)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    ForEach(item.actions ?? [], id: \.id) { action in
+                        Button { tap(action.id) } label: {
+                            Text(action.label)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 8)
+                                .background(Color.accentColor, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    if let close = item.close {
+                        Button { tap(close.id) } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 13, weight: .bold))
+                                .foregroundStyle(.secondary)
+                                .frame(width: 30, height: 30)
+                                .background(Color(.tertiarySystemFill), in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text(close.label))
+                    }
+                }
+                .padding(.leading, 16)
+                .padding(.trailing, item.close == nil && item.actions == nil ? 18 : 10)
+                .padding(.vertical, 12)
+                .frame(minHeight: 52)
+                .glass(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                .accessibilityElement(children: .contain)
+                .transition(.move(edge: .top).combined(with: .opacity).combined(with: .scale(scale: 0.92, anchor: .top)))
+            }
+        }
+        .padding(.vertical, 2)
     }
 }
 

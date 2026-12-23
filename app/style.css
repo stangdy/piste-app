@@ -122,7 +122,8 @@ button:not(.plain, .chip, .soft, .tinted, .x, .grab, .tile, .choice, .setup-card
   gap: 8px;
   pointer-events: none;
 }
-.note { padding: 10px 15px; border-radius: 20px; background: var(--dark); color: #fff; font-weight: 600; box-shadow: var(--gleam), var(--shadow); }
+/* Short messages over the map: frosted, light, softly shadowed, as the phone's own. */
+.note { padding: 13px 18px; border-radius: 26px; background: rgb(255 255 255 / 80%); color: var(--ink); font-size: 15px; font-weight: 600; line-height: 1.3; box-shadow: 0 0 0 0.5px rgb(0 0 0 / 6%), 0 8px 28px rgb(0 0 0 / 16%); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); }
 #demo-badge { width: 100%; padding-bottom: 0; background: rgb(255 214 10 / 86%); color: var(--ink); pointer-events: auto; }
 #demo-badge label { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 .range { flex: 1; min-width: 0; height: 44px; margin: 0; appearance: none; background: none; touch-action: none; }
@@ -668,16 +669,19 @@ dialog .choice { min-height: 50px; margin-bottom: 8px; padding: 8px 14px; border
 #veil .tile { position: absolute; inset: 0; background: #fff; opacity: 0; will-change: opacity; animation: veil-whiten 0.75s 0.3s ease-in-out forwards; }
 #veil .lift { position: absolute; left: 50%; top: 50%; width: 300px; margin: -41px 0 0 -150px; transition: transform 0.45s var(--ease), opacity 0.4s; }
 /* At first only the peaks show, centred like the icon; then the logo grows into place. */
-#veil .logo { display: block; width: 300px; height: auto; will-change: transform; transform-origin: 79.7px 41.4px; transform: translateX(70.3px) scale(0.65); animation: veil-settle 0.7s 0.5s var(--ease) forwards; }
-#veil .l { opacity: 0; transform-box: fill-box; animation: veil-rise 0.42s var(--ease) forwards; }
-#veil .l:nth-child(1) { animation-delay: 0.8s; }
-#veil .l:nth-child(2) { animation-delay: 0.87s; }
-#veil .l:nth-child(3) { animation-delay: 0.94s; }
-#veil .l:nth-child(4) { animation-delay: 1.01s; }
-#veil .l:nth-child(5) { animation-delay: 1.08s; }
+/* Each letter is a layer of its own, so the phone's graphics chip plays them in turn however busy the app is
+   loading: drawn inside one picture, they waited for the app and could all appear at once. */
+#veil .logo > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#veil .logo { position: relative; display: block; width: 300px; aspect-ratio: 572 / 158; will-change: transform; transform-origin: 79.7px 41.4px; transform: translateX(70.3px) scale(0.65); animation: veil-settle 0.7s 0.5s var(--ease) forwards; }
+#veil .l { opacity: 0; will-change: transform, opacity; animation: veil-rise 0.42s var(--ease) forwards; }
+#veil .l:nth-child(2) { animation-delay: 0.8s; }
+#veil .l:nth-child(3) { animation-delay: 0.87s; }
+#veil .l:nth-child(4) { animation-delay: 0.94s; }
+#veil .l:nth-child(5) { animation-delay: 1.01s; }
+#veil .l:nth-child(6) { animation-delay: 1.08s; }
 @keyframes veil-whiten { to { opacity: 1; } }
 @keyframes veil-settle { to { transform: none; } }
-@keyframes veil-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes veil-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 #veil.gone { opacity: 0; }
 #veil.gone .lift { transform: translateY(-40px) scale(0.92); opacity: 0; }
 @media (prefers-reduced-motion: reduce) {
@@ -704,3 +708,4 @@ body:has(#setup[open]) #veil { animation-play-state: paused; }
 .native-cards dialog.native-sheet::backdrop { display: none; }
 .native-cards #side { visibility: hidden; }
 .native-cards #banner { visibility: hidden; }
+.native-cards :is(#offline-badge, #other-resort, #message, #notice, #download-problem) { visibility: hidden; }

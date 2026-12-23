@@ -4,7 +4,7 @@ import type { Scenery } from '../../core/scenery.ts'
 import { ACCURACY_LAYER, directions, EDGE, pathLayers, byZoom, ROUTE_NAMES, routeLayers, stepBack, FONT, GLOW, LIFT_COLOUR, resortSources, RUN_COLOUR } from './layers.ts'
 import type { Heights } from '../resorts.ts'
 import { heightSource, SKY, tiltable } from './heights.ts'
-import { createScaleView, type MapView, type Pose } from './map-view.ts'
+import { createScaleView, type MapView } from './map-view.ts'
 import { createScenery } from './scenery.ts'
 
 /** The plainer mountains all around, which show only when leaning back. */
@@ -66,9 +66,10 @@ export function createPisteMap(container: HTMLElement, pack: ResortPack, up: num
       roads: { type: 'geojson', data: roadLines(pack) },
     },
     layers: stepBack([
-      { id: 'background', type: 'background', paint: { 'background-color': '#cfdeee' } },
+      { id: 'background', type: 'background', paint: { 'background-color': '#eef2f6' } },
       {
-        id: SHADE, type: 'hillshade', source: SHADE, layout: { visibility: 'none' },
+        // Under the drawn ground, so that it shows only beyond it: the mountains carry on past the edge.
+        id: SHADE, type: 'hillshade', source: SHADE,
         paint: { 'hillshade-shadow-color': '#6d8fc0', 'hillshade-highlight-color': '#fff', 'hillshade-exaggeration': 0.5 },
       },
       { id: 'terrain', type: 'raster', source: 'terrain', paint: { 'raster-fade-duration': 0 } },
@@ -163,16 +164,9 @@ export function createPisteMap(container: HTMLElement, pack: ResortPack, up: num
       },
       ROUTE_NAMES(13, 19),
     ]),
-  }, { ...tiltable(heights), smooth })
-  let tilted = false
+  }, { ...tiltable(heights), smooth, inside: pack.terrain })
   return {
     ...view,
-    pose(pose: Pose, over) {
-      view.pose(pose, over)
-      if (pose.tilted === tilted) return
-      tilted = pose.tilted
-      view.showLayers([SHADE], tilted)
-    },
     showScenery: (scenery) => view.showDrawing(scenery && createScenery(pack, scenery, 'heights')),
   }
 }

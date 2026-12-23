@@ -5,7 +5,7 @@ import { distance, insideBox } from '../core/geo.ts'
 import { tidyName } from '../core/pin-link.ts'
 import type { ResortPack } from '../core/resort.ts'
 import type { Fix, LatLon } from '../core/types.ts'
-import { byId } from './dom.ts'
+import { byId, sharedLink } from './dom.ts'
 import type { Platform } from './platform/types.ts'
 import { load } from './saved.ts'
 import type { Switcher } from './views/switcher.ts'
@@ -48,7 +48,7 @@ interface Surroundings {
   real: () => Fix | null
   /** Shows a friend's place, with the way there. */
   show: (friend: { name: string; at: LatLon }) => void
-  say: (text: string) => void
+  say: (text: string, symbol?: string) => void
 }
 
 /**
@@ -223,7 +223,7 @@ export async function setUpFriends({ platform, pack, views, real, show, say }: S
   byId('friends-invite').addEventListener('click', async () => {
     const me = saved.get()
     if (!me) return
-    const link = new URL(location.pathname + friendsHash(me.code), location.origin).href
+    const link = sharedLink(location.pathname + friendsHash(me.code))
     const shared = await platform.share.url(t('Join my group on Ma Piste'), link)
     if (shared.ok) return
     note.textContent = (await platform.share.copy(link)).ok ? t('Link copied. Paste it into a message.') : t('Send them the code {code}.', { code: showCode(me.code) })

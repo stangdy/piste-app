@@ -4,6 +4,9 @@ export function byId(id: string): HTMLElement {
   return element
 }
 
+/** Where a link sent to someone else should point: the website, never the app's own pages. */
+export const sharedLink = (hash: string) => new URL(hash, import.meta.env['VITE_SITE'] ?? location.href).href
+
 export function makeButton(className: string, ...content: (string | Node)[]): HTMLButtonElement {
   const button = document.createElement('button')
   button.type = 'button'
