@@ -31,6 +31,7 @@ const BADGES: Record<Exclude<Destination['kind'], 'lift' | 'run'>, [colour: stri
   col: ['#a2845e', 'mountain.2.fill'],
   peak: ['#a2845e', 'mountain.2.fill'],
   pin: ['#d6246e', 'mappin'],
+  sign: ['#5856d6', 'camera.fill'],
 }
 const KIND_WORDS: Record<Exclude<Destination['kind'], 'run'>, string> = {
   lift: en('Lift'),
@@ -41,6 +42,7 @@ const KIND_WORDS: Record<Exclude<Destination['kind'], 'run'>, string> = {
   col: en('Pass'),
   peak: en('Peak'),
   pin: en('Pin'),
+  sign: en('Big letters'),
 }
 /** Someone else in their group, for the sheet. */
 export interface Member {
@@ -56,6 +58,7 @@ const GROUPS: [title: string, kinds: Destination['kind'][]][] = [
   [en('Toilets'), ['toilets']],
   [en('Car parks'), ['parking']],
   [en('Villages and passes'), ['settlement', 'col', 'peak']],
+  [en('Big letters for photos'), ['sign']],
 ]
 
 const NEAREST: [id: string, kind: Place['kind']][] = [['nearest-toilets', 'toilets'], ['nearest-restaurant', 'restaurant']]

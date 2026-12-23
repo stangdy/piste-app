@@ -401,3 +401,8 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 
 - The app's own piste map now names villages and hamlets (`village-names` in `app/views/piste-map.ts`), from zoom 11, dark grey and larger than run names, as Apple Maps names towns. They come from the pack's `settlement` places (OSM `place=village|hamlet` inside the ski area).
 - Sainte Foy has only Bonconseil (the station) and l'Arpettaz inside its area; Sainte-Foy-Tarentaise village itself is down in the valley, outside it. Tignes has Tignes, Val-d'Isère, Le Fornet, les Boisses, La Daille and Le Laisinant.
+
+## Photo letters in "Where to?" (23 Dec 2026, branch `searchable-signs`)
+
+- The big photo letters can be searched for and navigated to, under what they say ("#Ste FOY", "#TIGNES"), with a camera badge, in their own "Big letters for photos" group (`signName` in `core/signs.ts`, added in `destinations` in `core/places.ts`). French and German words added.
+- Andy asked why navigating doesn't need "Always Allow": iPhone keeps giving location in the background to a session the user started in the app (blue badge), as Apple Maps does. Always is only asked for when friends sharing starts.

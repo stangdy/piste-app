@@ -295,6 +295,8 @@ export default {
   "Update ready: tap to install": "Mise à jour prête : touchez pour l’installer",
   "Version {version}": "Version {version}",
   "Very fast": "Très rapide",
+  "Big letters": "Lettres géantes",
+  "Big letters for photos": "Lettres géantes pour les photos",
   "Villages and passes": "Villages et cols",
   "Webcams": "Webcams",
   "Webcams need signal, and you’re offline.": "Les webcams ont besoin de réseau, et vous êtes hors ligne.",

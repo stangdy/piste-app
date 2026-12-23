@@ -57,6 +57,11 @@ export interface Sign extends SignLook {
   wide?: number
 }
 
+/** What a sign says, to find it by: its pieces in order, a word on a plank of its own set apart, as "#Ste FOY". */
+export function signName({ pieces }: Pick<SignLook, 'pieces'>): string {
+  return pieces.map(({ text, plank }) => (plank ? `${text} ` : text)).join('').trim()
+}
+
 /** Where a sign stands. `liftEnd` finds the end of a lift, or null if there is no such lift. */
 export function placeSign({ place, ...look }: SignConfig, liftEnd: (lift: string, end: 'top' | 'bottom') => LatLon | null): Sign | null {
   if ('osm' in place) {
