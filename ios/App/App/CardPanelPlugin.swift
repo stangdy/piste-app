@@ -310,7 +310,19 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
                 withAnimation(.easeInOut(duration: 0.2)) { self.sheetModel.card = card }
                 return
             }
-            // Another one: the one up goes, and this one comes.
+            // Another one over one that's up, as the menu's Friends: the sheet changes into it where it is, as
+            // Apple Maps does, rather than going and coming back, which would show the map's panel between.
+            if let host = self.sheetHost, host.presentingViewController != nil, !host.isBeingDismissed, card.full != true, self.sheetModel.card.full != true {
+                self.sheetName = card.name
+                withAnimation(.easeInOut(duration: 0.25)) {
+                    self.sheetModel.card = card
+                }
+                host.sheetPresentationController?.animateChanges {
+                    host.sheetPresentationController?.selectedDetentIdentifier = CardPanelPlugin.fitted
+                }
+                return
+            }
+            // Another one, with none up, or to or from the whole screen: the one up goes, and this one comes.
             self.sheetName = card.name
             // A change-over already under way opens with the latest; a second would flash up and away.
             if self.comingSheet != nil {

@@ -440,3 +440,4 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - iPhone: going from one sheet to another (menu → Switch resort) no longer flashes the next sheet up and away; a change-over under way opens once with the latest content (`comingSheet`).
 - Map credits: one short line in a small frosted capsule ("© OpenStreetMap · © IGN", from `shortCredit` in `core/credit.ts`); the full wording is its accessible label and stays in the menu.
 - Rule (in CLAUDE.md): a run's colour is its dot, never "red run" in words. `lineName()` names a line beside its dot; card titles carry the mark (`mark` on the title block) and the phone draws it before the name. Only sentences where the colour is the point (warnings, "steeper than most red runs") keep the word.
+- iPhone: a sheet opened from another (menu → Friends, Switch resort, Language…) now changes in place, as in Apple Maps, instead of closing and reopening, so the map's own panel no longer shows between.
