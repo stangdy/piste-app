@@ -1,8 +1,13 @@
 import { expect, it } from 'vitest'
 import { bearing, distance } from '../../core/geo'
-import { clearing, glyphFor, layOut, pieceWidth, placeSign, STROKE, type Sign, type SignConfig, type SignLook } from '../../core/signs'
+import { clearing, glyphFor, layOut, pieceWidth, placeSign, signName, STROKE, type Sign, type SignConfig, type SignLook } from '../../core/signs'
 
 const look: SignLook = { pieces: [{ text: 'AB', tall: 2 }], look: 'wood', thick: 0.3 }
+
+it('is found by what it says, a word on a plank of its own set apart', () => {
+  expect(signName({ pieces: [{ text: '#', tall: 2 }, { text: 'TIGNES', tall: 2 }] })).toBe('#TIGNES')
+  expect(signName({ pieces: [{ text: '#', tall: 2 }, { text: 'Ste', tall: 2, plank: true }, { text: 'F', tall: 2 }, { text: 'OY', tall: 2 }] })).toBe('#Ste FOY')
+})
 
 it('stands a mapped sign between its two ends, reading from left to right', () => {
   const left = { lat: 45.5, lon: 6.9 }

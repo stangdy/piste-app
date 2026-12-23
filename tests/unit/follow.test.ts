@@ -78,6 +78,10 @@ describe('destinations', () => {
     expect(find('parking', 'P4').goals.length).toBeGreaterThan(1)
   })
 
+  it('includes the big letters people have their photo taken by, under what they say', () => {
+    expect(find('sign', '#Ste FOY').goals.length).toBeGreaterThan(0)
+  })
+
   it('can be reached from the village, unless only by a black run', () => {
     const unreachable = destinations(pack).filter((d) => !findRoute(graph, village, d.goals, upTo('intermediate')))
     expect(unreachable.map((d) => d.name)).toEqual([])

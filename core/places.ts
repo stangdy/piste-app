@@ -1,11 +1,12 @@
 import type { Difficulty, Edge } from './graph.ts'
 import { nearestRuns, type Spot } from './locate.ts'
 import type { Place, ResortPack } from './resort.ts'
+import { signName } from './signs.ts'
 import { findRoute, startsFrom, type upTo } from './route.ts'
 
 /** Somewhere the app can guide people to. */
 export interface Destination {
-  kind: 'lift' | 'run' | 'pin' | Place['kind']
+  kind: 'lift' | 'run' | 'pin' | 'sign' | Place['kind']
   name: string
   difficulty: Difficulty | null
   /** Any of these will do: the foot of a lift, the top of a run, or the nearest points on a run. */
@@ -16,7 +17,7 @@ export interface Destination {
 const WALK = 400
 
 /** Everywhere worth going in a resort, in alphabetical order. */
-export function destinations({ graph, places }: ResortPack): Destination[] {
+export function destinations({ graph, places, signs = [] }: ResortPack): Destination[] {
   const found = new Map<string, Destination & { height: number }>()
   graph.edges.forEach((edge: Edge, index) => {
     if (edge.kind === 'link' || !edge.name) return
@@ -33,6 +34,11 @@ export function destinations({ graph, places }: ResortPack): Destination[] {
     const same = found.get(key)
     if (same) same.goals.push(...goals)
     else found.set(key, { kind, name, difficulty: null, goals, height: at.ele })
+  }
+  // The big letters people have their photo taken by.
+  for (const sign of signs) {
+    const goals = nearestRuns(graph, sign.at, WALK)
+    if (goals.length > 0) found.set(`sign:${signName(sign)}`, { kind: 'sign', name: signName(sign), difficulty: null, goals, height: 0 })
   }
   return [...found.values()]
     .map(({ height: _height, ...destination }) => destination)
