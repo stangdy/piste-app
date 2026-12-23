@@ -907,6 +907,17 @@ struct BlockView: View {
                     .frame(maxWidth: .infinity)
                 }
             }
+        case let .figures(items) where model.card.name == "line":
+            // A run's or a lift's details: normal size, spread across and centred.
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                    VStack(spacing: 1) {
+                        Text(item.value).font(.title3.bold()).monospacedDigit()
+                        Text(item.label).font(.caption).foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
         case let .figures(items):
             HStack(alignment: .firstTextBaseline, spacing: 22) {
                 ForEach(Array(items.enumerated()), id: \.offset) { _, item in
