@@ -37,6 +37,8 @@ const percent = (slope: number) => `${Math.round(slope * 100)}%`
 const height = (ele: number) => `${number(Math.round(ele))}\u00a0m`
 
 interface Surroundings {
+  /** Asks yes or no, as the phone's own alert. */
+  ask: (question: { title: string; message: string; yes: string; no: string }) => Promise<boolean>
   pack: ResortPack
   views: Switcher
   here: Here
@@ -48,7 +50,7 @@ interface Surroundings {
 }
 
 /** Tap a run or lift: it stands out, everything else fades, and a card says what it is like. */
-export function setUpLines({ pack, views, here, route, sun, liftsOpen, favourites, follow }: Surroundings) {
+export function setUpLines({ ask, pack, views, here, route, sun, liftsOpen, favourites, follow }: Surroundings) {
   const { graph } = pack
   const chart = byId('line-chart')
   let open: LineDetails | null = null
@@ -137,7 +139,8 @@ export function setUpLines({ pack, views, here, route, sun, liftsOpen, favourite
     const way = route.estimate(destination(open))
     const on = progress(graph, open, here.spot()) !== null
     byId('line-way').textContent = on && !way.harder ? way.text.replace(' away', ' to get back to its start') : way.text
-    byId('line-go').textContent = way.harder ? 'Show it anyway' : 'Directions'
+    // Always Directions: if the way there needs a harder run, it asks first.
+    byId('line-go').textContent = t('Directions')
     byId('line-go').hidden = way.route === false
     drawStar()
 
@@ -272,8 +275,14 @@ export function setUpLines({ pack, views, here, route, sun, liftsOpen, favourite
     if (!open) return
     const { edge } = open
     const to = destination(open)
-    route.preview(to, route.estimate(to).harder, (how) => {
-      if (how === 'back') show(edge, true)
+    const way = route.estimate(to)
+    const go = () =>
+      route.preview(to, way.harder, (how) => {
+        if (how === 'back') show(edge, true)
+      })
+    if (!way.harder) return go()
+    void ask({ title: t('Go with a harder run?'), message: way.text, yes: t('Show the way'), no: t('Cancel') }).then((yes) => {
+      if (yes) go()
     })
   })
 

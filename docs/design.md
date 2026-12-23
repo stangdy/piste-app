@@ -49,6 +49,7 @@ Andy's decisions so far, gathered from feedback. Follow them in every change; as
 - Every card is exactly as tall as what it shows: no empty space below the last row. Never give a card or sheet a minimum height that is more than its contents (a 200-point minimum once padded short cards such as Saved). When adding a short card, look at its bottom edge in the simulator.
 - A run's or lift's card puts its buttons (Directions, Favourite) straight under the name, as Apple Maps does, then how long to get there, then the details.
 - Anything you can go to can be a favourite: runs and lifts from their card, restaurants, toilets and other places from their way-there card. Saved lists them all with their own icons.
+- The Directions button always says Directions. If the way needs a run harder than they chose, pressing it shows the phone's own alert ("Go with a harder run?", Cancel / Show the way) rather than changing the button's words.
 - Credits: one short line ("© OpenStreetMap · © IGN") in a small frosted box, bottom left. The full wording is in the menu.
 - No picture-in-picture corner map. Maps switch from the layers button.
 - The camera can't go far past the mapped area, in 2D or 3D. Beyond it, the hillshade keeps the ground from going grey.

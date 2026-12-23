@@ -1863,3 +1863,38 @@ test('stars a run, finds it in Saved, and opens its card from there', async ({ p
   await expect(page.locator('#saved-none')).toBeVisible()
 })
 })
+
+test.describe('harder ways', () => {
+  test.use({ permissions: ['geolocation'], geolocation: ON_RUN })
+
+  test('a run’s card always says Directions, and asks before a way with a harder run', async ({ page, app }, testInfo) => {
+    await page.goto(app.url)
+    await mapReady(page)
+    await page.getByRole('button', { name: 'Menu and SOS' }).click()
+    await page.locator('#open-difficulty').click()
+    await page.locator('[data-hardest="easy"]').click()
+    await expect(page.locator('#here')).toBeVisible()
+    await page.waitForTimeout(800)
+    const { width, height } = page.viewportSize()!
+    await page.mouse.click(width / 2, height / 2)
+    await expect(page.locator('#line-title')).toHaveText('La Savonnette')
+    await expect(page.locator('#line-go')).toHaveText('Directions')
+    await page.screenshot({ path: testInfo.outputPath('directions.png') })
+
+    // No: nothing changes.
+    let asked = ''
+    page.once('dialog', (dialog) => {
+      asked = dialog.message()
+      void dialog.dismiss()
+    })
+    await page.locator('#line-go').click()
+    await expect.poll(() => asked).toMatch(/^Go with a harder run\?\n\n.*red run/)
+    await expect(page.locator('#line-title')).toBeVisible()
+    await expect(page.locator('#preview-title')).toBeHidden()
+
+    // Yes: the way there, with the harder run.
+    page.once('dialog', (dialog) => void dialog.accept())
+    await page.locator('#line-go').click()
+    await expect(page.locator('#preview-title')).toContainText('To La Savonnette')
+  })
+})

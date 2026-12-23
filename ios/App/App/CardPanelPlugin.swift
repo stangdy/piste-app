@@ -17,6 +17,7 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
         CAPPluginMethod(name: "hide", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "present", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "dismiss", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "ask", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "controls", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "banner", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "share", returnType: CAPPluginReturnPromise),
@@ -348,6 +349,20 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
                 self.presentSheet()
             }
             if let old, old.presentingViewController != nil { old.dismiss(animated: true, completion: open) } else { open() }
+        }
+    }
+
+    /// A yes-or-no question, as the phone's own alert, over whatever is up.
+    @objc func ask(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard var top = self.bridge?.viewController else { return call.resolve(["yes": false]) }
+            while let above = top.presentedViewController, !above.isBeingDismissed { top = above }
+            let alert = UIAlertController(title: call.getString("title"), message: call.getString("message"), preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: call.getString("no") ?? "Cancel", style: .cancel) { _ in call.resolve(["yes": false]) })
+            let yes = UIAlertAction(title: call.getString("yes") ?? "OK", style: .default) { _ in call.resolve(["yes": true]) }
+            alert.addAction(yes)
+            alert.preferredAction = yes
+            top.present(alert, animated: true)
         }
     }
 

@@ -100,7 +100,7 @@ const sun = setUpSun(pack, heights, views, () => !detail.rich())
 setUpWebcams(platform, pack)
 const liftsOpen = setUpLiftsOpen(platform, pack, () => lines.redraw())
 setUpSaved(() => picker.favourites(), pins, (kind, name) => lines.showNamed(kind, name))
-const lines = setUpLines({ pack, views, here, route, sun, liftsOpen, favourites, follow: () => position.follow() })
+const lines = setUpLines({ ask: (question) => platform.ask(question), pack, views, here, route, sun, liftsOpen, favourites, follow: () => position.follow() })
 let found: () => void = () => {}
 const firstFix = new Promise<void>((resolve) => (found = resolve))
 const otherResort = setUpOtherResort(resort.id, resort.switchTo)

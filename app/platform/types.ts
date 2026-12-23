@@ -230,6 +230,8 @@ export interface Platform {
     /** Whether the app's own files came installed, as from an app store, so need no service worker. */
     installed(): boolean
   }
+  /** Asks a yes-or-no question, as the phone's own alert; true for yes. */
+  ask(question: { title: string; message: string; yes: string; no: string }): Promise<boolean>
   /** A feel in the hand: a light tap, a turn coming up, something wrong, or arrived. Silent where the device can't. */
   feel(kind: 'tap' | 'turn' | 'warning' | 'arrived'): void
   keepAwake: {

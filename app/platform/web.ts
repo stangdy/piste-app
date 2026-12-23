@@ -172,6 +172,8 @@ export function createWebPlatform(win: Window = window): Platform {
       installed: () => false,
     },
 
+    ask: async ({ title, message }) => window.confirm(`${title}\n\n${message}`),
+
     feel(kind) {
       const buzz = BUZZES[kind]
       if (buzz.length && 'vibrate' in nav) nav.vibrate([...buzz])

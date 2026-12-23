@@ -97,6 +97,7 @@ interface CardPanelPlugin {
   hide(): Promise<void>
   present(card: Card): Promise<void>
   dismiss(options?: { fade: boolean }): Promise<void>
+  ask(question: { title: string; message: string; yes: string; no: string }): Promise<{ yes: boolean }>
   controls(state: Controls): Promise<void>
   banner(state: Banner): Promise<void>
   notices(state: Notices): Promise<void>
@@ -265,6 +266,8 @@ export function createNativePlatform(win: Window = window): Platform {
         void LiveActivity.end().catch(() => {})
       },
     },
+    ask: async (question) => (await Panel.ask(question).catch(() => ({ yes: false }))).yes,
+
     feel(kind) {
       const done = () => {}
       if (kind === 'tap') void Haptics.impact({ style: ImpactStyle.Light }).catch(done)
