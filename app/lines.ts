@@ -287,8 +287,8 @@ export function setUpLines({ ask, pack, views, here, route, sun, liftsOpen, favo
       route.preview(to, way.harder, (how) => {
         if (how === 'back') show(edge, true)
       })
-    if (!way.harder) return go()
-    void ask({ title: t('Go with a harder run?'), message: way.text, yes: t('Show the way'), no: t('Cancel') }).then((yes) => {
+    if (!way.harder && !way.warns) return go()
+    void ask({ title: t('Go with a harder run?'), message: way.why ?? way.text, yes: t('Show the way'), no: t('Cancel') }).then((yes) => {
       if (yes) go()
     })
   })

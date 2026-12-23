@@ -1912,4 +1912,29 @@ test.describe('harder ways', () => {
     await page.locator('#line-go').click()
     await expect(page.locator('#preview-title')).toContainText('To Aiguille')
   })
+
+  test('asks too when the way keeps to their colours but for the run they are on', async ({ page, app }) => {
+    await page.goto(app.url)
+    await mapReady(page)
+    await page.getByRole('button', { name: 'Menu and SOS' }).click()
+    await page.locator('#open-difficulty').click()
+    await page.locator('[data-hardest="easy"]').click()
+    await expect(page.locator('#here')).toBeVisible()
+    await page.waitForTimeout(800)
+    let asked = ''
+    page.once('dialog', (dialog) => {
+      asked = dialog.message()
+      void dialog.dismiss()
+    })
+    // Anywhere from the red run they stand on is down it first.
+    await page.getByRole('button', { name: 'Where to?' }).click()
+    await page.locator('summary', { hasText: 'Lifts' }).click()
+    await page.locator('#picker').getByRole('button', { name: 'Grand Plan', exact: true }).click()
+    await expect.poll(() => asked).toMatch(/^Go with a harder run\?\n\nThe way there takes La Savonnette/)
+    await expect(page.locator('#preview-title')).toBeHidden()
+    page.once('dialog', (dialog) => void dialog.accept())
+    await page.locator('#picker').getByRole('button', { name: 'Grand Plan', exact: true }).click()
+    await expect(page.locator('#preview-title')).toContainText('To Grand Plan')
+    await expect(page.locator('#preview-warning')).toContainText('La Savonnette')
+  })
 })

@@ -456,3 +456,4 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - Smoother 3D: choosing a run's best view checks 12 points every 100 m (was every point every 40 m), with each height read once per tap: the same views on all 163 named lines, about 7x fewer lookups. The sun along a run is worked out 0.4 s after its card opens.
 - Closing a run's card no longer flashes the search: the card only turns into the search while a finger drags it.
 - Preview speed: the yellow Slow/Fast bar (hidden under the turn banner on iPhone) is gone. The preview card says Preview and has a frosted Speed button that opens the phone's own menu: ½×, 1×, 2×, 4×, 8×.
+- Any way that uses a run harder than chosen now asks first, from Where to, a run or lift card, a pin or Home: also when the run is unavoidable, such as the one they're on.
