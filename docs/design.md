@@ -56,3 +56,5 @@ Andy's decisions so far, gathered from feedback. Follow them in every change; as
 - 3D: a dramatic, low angle. A detailed piste map: trees, chalets with windows and stone, moving lifts with loops at each end, cars and buses on the roads.
 - Your position is a 3D puck, like Apple Maps, and friends get the same.
 - Notices are native frosted capsules along the top, clear of the buttons down the right. None during a preview.
+
+- A preview's speed is a frosted button in its card ("Speed: 1×") opening the phone's own menu of ½× to 8×, ticked at the current one, as video players do. No bars under the turn banner.

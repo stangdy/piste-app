@@ -180,7 +180,7 @@ export function useNativeCards(platform: Platform): void {
   }
   const watch = { subtree: true, childList: true, characterData: true, attributes: true }
   new MutationObserver(soon).observe(sheet, watch)
-  for (const id of ['pins-pop']) new MutationObserver(soon).observe(byId(id), watch)
+  for (const id of ['pins-pop', 'pace-pop']) new MutationObserver(soon).observe(byId(id), watch)
   new MutationObserver(soon).observe(document.body, { attributes: true, attributeFilter: ['data-mode', 'class'] })
 
   // A panel on the page, such as the menu, opens as the phone's own sheet over the panel, drawn the same way
@@ -330,8 +330,8 @@ export function useNativeCards(platform: Platform): void {
   // Short messages over the map, drawn by the phone as frosted capsules along the top; the page's stay, out of
   // sight, to be read. Each says what it is with a picture: data-symbol, set on the page.
   const NOTES = ['sun-bar', 'offline-badge', 'other-resort', 'message', 'notice', 'download-problem']
-  /** What sits along the top above the messages: the turn banner, the preview's speed. */
-  const ABOVE_NOTES = ['banner', 'demo-badge']
+  /** What sits along the top above the messages: the turn banner. */
+  const ABOVE_NOTES = ['banner']
   /** Where a message's words are, when it holds more than words. */
   const WORDS: Record<string, string> = { 'other-resort': '#other-resort-text', 'sun-bar': 'p > span' }
   let noticesSent = ''

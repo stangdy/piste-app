@@ -26,10 +26,6 @@
         <span id="banner-next"></span>
         <span id="banner-hint" hidden>Shows all steps</span>
       </button>
-      <div id="demo-badge" class="note">
-        <p>Preview: not your real position</p>
-        <label><span class="sr">Speed</span><span aria-hidden="true">Slow</span><input id="demo-speed" class="range" type="range" min="-2" max="4.5" step="0.25" value="0" /><span aria-hidden="true">Fast</span></label>
-      </div>
       <div id="sun-bar" class="note" data-symbol="sun.max.fill" hidden>
         <p><span>Sun at <b id="sun-clock"></b></span><button id="sun-now" class="chip" type="button">Now</button><button id="sun-off" class="x" type="button" aria-label="Hide sun and shade"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button></p>
         <label><span class="sr">Time of day</span><input id="sun-time" class="range" type="range" /></label>
@@ -144,10 +140,12 @@
         </section>
         <section id="trip" aria-label="Time left">
           <p id="trip-arrived" class="card-title" hidden>Arrived</p>
+          <p id="trip-preview" class="card-title" hidden>Preview</p>
           <p class="figure"><b id="trip-clock"></b> <small>arrive</small></p>
           <p class="figure"><b id="trip-time"></b> <small>min</small></p>
           <p class="figure"><b id="trip-far"></b> <small id="trip-unit"></small></p>
           <button id="trip-menu" class="soft" type="button" aria-label="Menu and SOS" data-symbol="line.3.horizontal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" /></svg></button>
+          <button id="trip-pace" class="soft" type="button" popovertarget="pace-pop" aria-label="Speed" hidden>1×</button>
           <button id="trip-end" type="button">End</button>
         </section>
       </div>
@@ -187,6 +185,14 @@
       <h2 id="saved-pins-title">Your pins</h2>
       <div id="saved-pins-list" data-card="rows"></div>
     </dialog>
+
+    <div id="pace-pop" popover aria-label="Speed">
+      <button type="button" data-pace="-1" aria-pressed="false">½×</button>
+      <button type="button" data-pace="0" aria-pressed="true">1×</button>
+      <button type="button" data-pace="1" aria-pressed="false">2×</button>
+      <button type="button" data-pace="2" aria-pressed="false">4×</button>
+      <button type="button" data-pace="3" aria-pressed="false">8×</button>
+    </div>
 
     <div id="pins-pop" popover aria-label="Your pins">
       <div id="pins-list"></div>

@@ -87,7 +87,7 @@ button svg { display: block; width: 24px; height: 24px; fill: none; stroke: curr
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .glass:not(.gloves), .glass:not(.gloves) :is(#sheet, dialog) { --panel: #fff; --dark: rgb(16 36 63); }
 }
-button:not(.plain, .chip, .soft, .tinted, .x, .grab, .tile, .choice, .setup-card, .levels *, #pins-pop *, #go, #grabber, #side *, #shortcuts *), .disc, .call { box-shadow: var(--gleam); }
+button:not(.plain, .chip, .soft, .tinted, .x, .grab, .tile, .choice, .setup-card, .levels *, #pins-pop *, #pace-pop *, #go, #grabber, #side *, #shortcuts *), .disc, .call { box-shadow: var(--gleam); }
 
 /* Along the top */
 #top {
@@ -103,8 +103,6 @@ button:not(.plain, .chip, .soft, .tinted, .x, .grab, .tile, .choice, .setup-card
 }
 /* Short messages over the map: frosted, light, softly shadowed, as the phone's own. */
 .note { padding: 13px 18px; border-radius: 26px; background: rgb(255 255 255 / 80%); color: var(--ink); font-size: 15px; font-weight: 600; line-height: 1.3; box-shadow: 0 0 0 0.5px rgb(0 0 0 / 6%), 0 8px 28px rgb(0 0 0 / 16%); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); }
-#demo-badge { width: 100%; padding-bottom: 0; background: rgb(255 214 10 / 86%); color: var(--ink); pointer-events: auto; }
-#demo-badge label { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 .range { flex: 1; min-width: 0; height: 44px; margin: 0; appearance: none; background: none; touch-action: none; }
 /* A thin track, filled as far as a wide thumb that turns to clear glass while held. */
 .range::-webkit-slider-runnable-track {
@@ -114,9 +112,7 @@ button:not(.plain, .chip, .soft, .tinted, .x, .grab, .tile, .choice, .setup-card
 }
 .range::-webkit-slider-thumb { appearance: none; width: 38px; height: 24px; margin-top: -9px; border-radius: 12px; background: #fff; box-shadow: 0 1px 6px rgb(0 0 0 / 30%); transition: scale 0.2s, background 0.2s; }
 .range:active::-webkit-slider-thumb { scale: 1.35; background: rgb(255 255 255 / 30%); box-shadow: var(--rim), 0 3px 10px rgb(0 0 0 / 30%); }
-#demo-badge label > span { font-size: 15px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.gloves #demo-badge label, .gloves .range { min-height: 64px; }
 /* Sun and shade: over the map, and along a run through the day. */
 :root { --sunny: #ffc93c; --shady: #8f9bb3; }
 #sun-bar { width: 100%; padding: 6px 8px 0 15px; background: rgb(255 255 255 / 88%); color: var(--ink); pointer-events: auto; -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
@@ -135,7 +131,6 @@ button:not(.plain, .chip, .soft, .tinted, .x, .grab, .tile, .choice, .setup-card
 #line-sun-read { color: var(--grey, #6b7280); font-size: 15px; }
 .range.day::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; background: var(--day, var(--shady)); }
 .range.day::-webkit-slider-thumb { margin-top: -7px; }
-body:not(.demo) #demo-badge { display: none; }
 
 /* Down the right */
 #side {
@@ -317,6 +312,14 @@ body.folded:not(.gloves) #shortcuts { display: none; }
 .demo .figure:has(#trip-clock) { display: none; }
 #trip-menu { margin-left: auto; }
 #trip-end { margin-left: -8px; background: var(--danger); }
+/* A preview's speed: a frosted button that opens the speeds, as video players do. */
+#trip-pace { min-width: 64px; min-height: 52px; padding: 0 14px; border-radius: 26px; font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; margin-left: -8px; }
+#pace-pop { position: fixed; inset: auto; margin: 0; padding: 8px; border: none; border-radius: 28px; background: rgba(255,255,255,0.82); backdrop-filter: blur(20px) saturate(1.8); -webkit-backdrop-filter: blur(20px) saturate(1.8); box-shadow: 0 10px 30px rgba(0,0,0,0.22); transform-origin: 50% 100%;
+  opacity: 0; translate: 0 12px; transition: opacity 0.22s, translate 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2), scale 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2), display 0.28s allow-discrete, overlay 0.28s allow-discrete; }
+#pace-pop:popover-open { display: grid; gap: 4px; opacity: 1; translate: 0 0; @starting-style { opacity: 0; translate: 0 12px; scale: 0.6; } }
+#pace-pop.leaving { opacity: 0; scale: 0.35; translate: 0 26px; transition: opacity 0.3s ease-in, scale 0.32s cubic-bezier(0.4, 0, 0.2, 1), translate 0.32s cubic-bezier(0.4, 0, 0.2, 1); }
+#pace-pop button { min-width: 96px; min-height: 52px; border-radius: 22px; background: transparent; color: var(--ink); font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; box-shadow: none; }
+#pace-pop button[aria-pressed='true'] { background: rgba(0,0,0,0.08); }
 
 /* What each moment needs */
 [data-mode='navigate'] #top { right: var(--gap); }
