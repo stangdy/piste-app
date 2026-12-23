@@ -4,10 +4,12 @@ import { test } from './server'
 /** What the piste map shows beyond the ground it draws (its background, in piste-map.ts). */
 const BEYOND = [0xcf, 0xde, 0xee]
 
-/** How much of the map, above the panel, is the colour of nothing at all. */
+/** How much of the middle of the screen (the half across and down that is held on the map) is the colour of nothing at all. */
 async function emptyShare(page: Page): Promise<number> {
   const panel = (await page.locator('#sheet').boundingBox())!
-  const shot = (await page.screenshot({ scale: 'css', clip: { x: 0, y: 0, width: page.viewportSize()!.width, height: panel.y } })).toString('base64')
+  const { width, height } = page.viewportSize()!
+  const top = height / 4
+  const shot = (await page.screenshot({ scale: 'css', clip: { x: width / 4, y: top, width: width / 2, height: Math.min(height * 0.75, panel.y) - top } })).toString('base64')
   return page.evaluate(async ([shot, [r, g, b]]) => {
     const image = new Image()
     image.src = `data:image/png;base64,${shot}`

@@ -144,6 +144,8 @@ const WHEELING = 200
 /** Let go within this many degrees of the normal way up, and the map straightens itself. */
 const NEARLY_UPRIGHT = 7
 const MARGIN = 0.1
+/** How much of the screen, across and down, is kept over the map; the rest may look beyond it. */
+const HELD = 0.5
 
 /** As far as the map can be moved: a little beyond the resort, so its edges can be centred. */
 export function surroundings({ bbox: [south, west, north, east] }: ResortPack): Box {
@@ -253,7 +255,8 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
       bearing = map.getBearing()
     })
     map.setTransformConstrain((lngLat, zoom) => {
-      const view = { centre: { lat: lngLat.lat, lon: lngLat.lng }, zoom, bearing, width: container.clientWidth, height: container.clientHeight }
+      // Only the middle of the screen is held on the map: the edges may look a little way beyond it.
+      const view = { centre: { lat: lngLat.lat, lon: lngLat.lng }, zoom, bearing, width: container.clientWidth * HELD, height: container.clientHeight * HELD }
       const kept = viewInside(view, inside, maxZoom)
       return { center: new LngLat(kept.centre.lon, kept.centre.lat), zoom: Math.min(maxZoom, kept.zoom) }
     })
