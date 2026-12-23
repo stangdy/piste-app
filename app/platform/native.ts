@@ -7,7 +7,7 @@ import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics'
 import { tileFileName } from '../../core/tiles'
 import type { Fix } from '../../core/types'
 import type { Card } from '../../core/card.ts'
-import type { Banner, Controls, Failure, Glance, Platform, SearchSheet, SheetListener, SheetRow } from './types'
+import type { Banner, Controls, Failure, Notices, Glance, Platform, SearchSheet, SheetListener, SheetRow } from './types'
 import { createWebPlatform } from './web'
 
 /** Saved maps live in the app's own files: not backed up, and never cleared by the phone for space. */
@@ -98,11 +98,15 @@ interface CardPanelPlugin {
   dismiss(): Promise<void>
   controls(state: Controls): Promise<void>
   banner(state: Banner): Promise<void>
+  notices(state: Notices): Promise<void>
   addListener(event: 'input', listener: (data: { id: string; value: string }) => void): Promise<PluginListenerHandle>
   addListener(event: 'dismissed', listener: () => void): Promise<PluginListenerHandle>
   addListener(event: 'tap', listener: (data: { id: string }) => void): Promise<PluginListenerHandle>
   addListener(event: 'change', listener: (data: { id: string; value: number }) => void): Promise<PluginListenerHandle>
   addListener(event: 'top', listener: (data: { top: number }) => void): Promise<PluginListenerHandle>
+  /** The phone's own share sheet. `shared` is false if it was closed without sharing. */
+  share(options: { title: string; url: string }): Promise<{ shared: boolean }>
+  copy(options: { text: string }): Promise<void>
 }
 const Panel = registerPlugin<CardPanelPlugin>('CardPanel')
 
@@ -148,6 +152,25 @@ export function createNativePlatform(win: Window = window): Platform {
 
   return {
     ...web,
+    // The phone's own: the page's would need a tap on the page itself, and taps on the phone's panel aren't.
+    share: {
+      url: async (title, url) => {
+        try {
+          await Panel.share({ title, url })
+          return { ok: true, value: undefined }
+        } catch {
+          return { ok: false, reason: 'failed' }
+        }
+      },
+      copy: async (text) => {
+        try {
+          await Panel.copy({ text })
+          return { ok: true, value: undefined }
+        } catch {
+          return { ok: false, reason: 'failed' }
+        }
+      },
+    },
     location: {
       async requestPermission() {
         try {
@@ -193,6 +216,9 @@ export function createNativePlatform(win: Window = window): Platform {
       },
       controls(state) {
         void Panel.controls(state).catch(() => {})
+      },
+      notices(state) {
+        void Panel.notices(state).catch(() => {})
       },
       banner(state) {
         void Panel.banner(state).catch(() => {})

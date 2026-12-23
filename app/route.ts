@@ -104,7 +104,7 @@ interface Surroundings {
   glide: (fix: Fix, seconds: number) => void
   /** On while really navigating, so readings carry on with the screen locked. */
   onTheWay: (on: boolean) => void
-  say: (text: string) => void
+  say: (text: string, symbol?: string) => void
 }
 
 /** Finds the way to a lift, run, place or pin, shows it, and guides the skier there. Works with no signal. */

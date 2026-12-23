@@ -1,7 +1,7 @@
 import { toCard, type Part, type Piece } from '../core/card.ts'
 import { byId, setPanelComing, setPanelTop } from './dom.ts'
 import { mode } from './mode.ts'
-import type { Banner, CardEvent, Controls, Platform } from './platform/types.ts'
+import type { Banner, CardEvent, Controls, Notices, Platform } from './platform/types.ts'
 
 /** Each card's part of the page, by what the screen is for. */
 const CARDS: Record<string, string> = { browse: 'browse', aim: 'aim-card', pin: 'pin-card', line: 'line', preview: 'preview', navigate: 'trip' }
@@ -217,6 +217,7 @@ export function useNativeCards(platform: Platform): void {
     shown = !web
     soonControls()
     soonBanner()
+    soonNotices()
     if (shown) {
       sent = ''
       send()
@@ -307,6 +308,54 @@ export function useNativeCards(platform: Platform): void {
   new MutationObserver(soonControls).observe(document.body, { attributes: true, attributeFilter: ['data-mode', 'class'] })
   addEventListener('resize', soonControls)
   sendControls()
+
+  // Short messages over the map, drawn by the phone as frosted capsules along the top; the page's stay, out of
+  // sight, to be read. Each says what it is with a picture: data-symbol, set on the page.
+  const NOTES = ['offline-badge', 'other-resort', 'message', 'notice', 'download-problem']
+  /** What sits along the top above the messages: the turn banner, the preview's speed, the sun's time. */
+  const ABOVE_NOTES = ['banner', 'demo-badge', 'sun-bar']
+  let noticesSent = ''
+  const sendNotices = () => {
+    const items: Notices['items'] = []
+    for (const id of NOTES) {
+      const note = byId(id)
+      if (note.hidden || !note.checkVisibility()) continue
+      const text = (id === 'other-resort' ? byId('other-resort-text') : note).textContent?.trim() ?? ''
+      if (!text) continue
+      const tone = note.dataset['tone'] === 'warning' ? ('warning' as const) : undefined
+      const actions = [...note.querySelectorAll<HTMLButtonElement>('button:not(.x)')].filter((button) => !button.hidden).map((button) => ({ id: button.id, label: button.textContent?.trim() ?? '' }))
+      const close = note.querySelector<HTMLButtonElement>('button.x')
+      items.push({
+        id,
+        text,
+        symbol: note.dataset['symbol'] ?? 'info.circle.fill',
+        ...(tone && { tone }),
+        ...(actions.length > 0 && { actions }),
+        ...(close && { close: { id: close.id, label: close.getAttribute('aria-label') ?? '' } }),
+      })
+    }
+    const top = Math.max(
+      byId('top').getBoundingClientRect().top,
+      ...ABOVE_NOTES.map((id) => byId(id)).filter((element) => element.checkVisibility()).map((element) => element.getBoundingClientRect().bottom + 8),
+    )
+    const state: Notices = { items, top: Math.round(top), hidden: !shown }
+    const json = JSON.stringify(state)
+    if (json === noticesSent) return
+    noticesSent = json
+    cards.notices(state)
+  }
+  let noticesQueued = false
+  const soonNotices = () => {
+    if (noticesQueued) return
+    noticesQueued = true
+    requestAnimationFrame(() => {
+      noticesQueued = false
+      sendNotices()
+    })
+  }
+  for (const id of [...NOTES, ...ABOVE_NOTES]) new MutationObserver(soonNotices).observe(byId(id), { subtree: true, attributes: true, childList: true, characterData: true })
+  new MutationObserver(soonNotices).observe(document.body, { attributes: true, attributeFilter: ['data-mode', 'class'] })
+  sendNotices()
 
   // The next turn, along the top, drawn by the phone; the page's stays, out of sight, to be read.
   const banner = byId('banner')

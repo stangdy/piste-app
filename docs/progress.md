@@ -416,3 +416,10 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - Andy found the sun and shade slider laggy on iPhone. Each step worked out the whole map's shade on the page (26,000 points at Sainte Foy, 90,000 at Tignes, each looking up to 20 km towards the sun: 130–200 ms on a Mac), which held up the slider itself.
 - Now a helper (`app/sun-worker.ts`, a Web Worker) works it out off the page. Once the sun is shown it does the whole day, every ten minutes, nearest the time asked for first, and keeps each picture. Moving the slider swaps pictures; a time not yet worked out shows the nearest one until its own arrives.
 - The run card's slider on iPhone lost its sun and shade colours when cards went native. The page now gives them in `data-track` ("colour place" pairs), read into the slider block (`core/card.ts`), and `TrackSlider` in `CardPanelPlugin.swift` draws the bands with a white thumb.
+
+## Sharing on iPhone, notices, opening (23 Dec 2026, branch `share-and-notices`)
+
+- Sharing a pin did nothing in the iPhone app: the page's share needs a tap on the page itself, and a tap on the phone's own panel isn't one. Now the app uses the phone's own share sheet (`share` and `copy` in `CardPanelPlugin.swift`).
+- Shared links (pins, friends invitations) pointed at the app's own pages (`capacitor://localhost`), which nobody else can open. They now point at the website (`VITE_SITE` in `.env.ios`, `sharedLink` in `app/dom.ts`).
+- Notices over the map ("You're 1000 km from Tignes", "Pin saved", the switch-resort offer, offline, download problems) are drawn by the phone on iPhone, as frosted capsules that drop in from the top, each with a coloured SF Symbol (`data-symbol` on the page, `NoticesView` in Swift). On the web they are light frosted glass with dark words, instead of dark blue.
+- The opening logo's PISTE letters could all appear at once: drawn inside one SVG, WebKit animates them on the main thread, which is busy loading. Each letter is now its own layer, animated by the graphics chip.

@@ -6,7 +6,7 @@ import { pinHash, readPin, tidyName } from '../core/pin-link.ts'
 import type { Destination } from '../core/places.ts'
 import type { ResortPack } from '../core/resort.ts'
 import type { Fix, LatLon } from '../core/types.ts'
-import { byId, freeSpace, makeButton } from './dom.ts'
+import { byId, freeSpace, makeButton, sharedLink } from './dom.ts'
 import type { Here } from './here.ts'
 import { mode, setMode } from './mode.ts'
 import { popOut } from './popout.ts'
@@ -52,7 +52,7 @@ interface Surroundings {
   route: RouteGuide
   /** Stops the map following the skier. */
   release: () => void
-  say: (text: string) => void
+  say: (text: string, symbol?: string) => void
 }
 
 /** Pins: dropping them, choosing what they mean, keeping them and sharing them. */
@@ -148,7 +148,10 @@ export async function setUpPins({ platform, pack, views, here, route, release, s
     onChange()
     drawHome()
     draw()
-    say(!kept ? t('This phone couldn’t save the pin.') : isHome(name) ? t('Home saved. Tap “Home” to find your way back.') : moved ? t('{name} moved here.', { name }) : t('{name} saved. Find it under “Where to?”.', { name }))
+    say(
+      !kept ? t('This phone couldn’t save the pin.') : isHome(name) ? t('Home saved. Tap “Home” to find your way back.') : moved ? t('{name} moved here.', { name }) : t('{name} saved. Find it under “Where to?”.', { name }),
+      !kept ? 'exclamationmark.triangle.fill' : isHome(name) ? 'house.fill' : 'checkmark.circle.fill',
+    )
   }
 
   /** Opens a pin from a link, or says why not. */
@@ -204,10 +207,11 @@ export async function setUpPins({ platform, pack, views, here, route, release, s
   for (const button of byId('name-ideas').querySelectorAll('button')) button.addEventListener('click', () => void keep(button.textContent))
   byId('pin-share').addEventListener('click', async () => {
     if (!pin) return
-    const link = new URL(pinHash({ resort: pack.id, name: pin.name, at: place() }), location.href).href
+    const link = sharedLink(pinHash({ resort: pack.id, name: pin.name, at: place() }))
     const shared = await platform.share.url(pin.name ?? t('Meet me here'), link)
     if (shared.ok) return
-    say(t((await platform.share.copy(link)).ok ? 'Link copied. Paste it into a message.' : 'This phone couldn’t share the pin.'))
+    const copied = (await platform.share.copy(link)).ok
+    say(t(copied ? 'Link copied. Paste it into a message.' : 'This phone couldn’t share the pin.'), copied ? 'link' : 'exclamationmark.triangle.fill')
   })
 
   const aim = (home = false) => {

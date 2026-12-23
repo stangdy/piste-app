@@ -88,7 +88,7 @@ const heading = setUpHeading(platform, (degrees) => views.showHeading(degrees))
 const gauge = platform.altimeter ? createHeightGauge() : null
 if (gauge) platform.altimeter!.watch((climbed) => gauge.reading(climbed))
 const here = setUpHere(pack, views, gauge)
-const say = (text: string) => notice(text, true)
+const say = (text: string, symbol?: string) => notice(text, true, symbol)
 const route = setUpRoute({ platform, pack, views, here, heading, follow: () => position.follow(), pretend: (fix) => position.pretend(fix), glide: (fix, seconds) => position.glide(fix, seconds), onTheWay: (on) => position.onTheWay(on), say })
 const pins = await setUpPins({ platform, pack, views, here, route, release: () => position.onUserMove(), say })
 // Runs harder than they ski, and lifts that lead only to them, are greyed back.
@@ -130,9 +130,12 @@ picker.useGroup(() => friends.members(), (id) => friends.goTo(id))
 void setUpDownload(platform, resortTiles(pack, surroundings(pack), heights), pack.id, catalog.map(({ id }) => id).filter((id) => id !== pack.id))
 
 /** Shows a message until the next one, or only for a few seconds. */
-function notice(text: string, fleeting = false) {
+function notice(text: string, fleeting = false, symbol?: string) {
   clearTimeout(noticeTimer)
   if (fleeting) noticeTimer = setTimeout(() => notice(''), 6000)
+  // A picture for it, where the phone draws it: a tick for something done, or a plain "i".
+  if (symbol) byId('notice').dataset['symbol'] = symbol
+  else delete byId('notice').dataset['symbol']
   byId('notice').textContent = text
   byId('notice').hidden = text === ''
 }
