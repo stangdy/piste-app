@@ -493,6 +493,7 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
   let routeMark = ''
   let named = true
   let drawing: Drawing | null = null
+  let shadeShown: string | null = null
   const placeDrawing = () =>
     void loaded.then(() => {
       const on = map.getLayer('scenery') !== undefined
@@ -500,6 +501,7 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
       if (!drawing || !named) return
       drawing.fade(faded)
       drawing.clear(routePaths)
+      drawing.shade(shadeShown)
       map.addLayer(drawing.layer, drawing.under)
     })
   const hidden = new Set(style.layers.filter((layer) => layer.layout?.visibility === 'none').map((layer) => layer.id))
@@ -585,6 +587,9 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
     showShade(shade) {
       // A drawing that isn't to scale can't take a picture laid over the real world.
       if (projection !== TRUE_TO_LIFE) return
+      // What stands on the mountain is shaded too.
+      shadeShown = shade?.url ?? null
+      drawing?.shade(shadeShown)
       void loaded.then(() => {
         const source = map.getSource<ImageSource>('sunlight')
         // The white glow round runs would shine through the shade, so it goes while the sun is shown.

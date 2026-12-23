@@ -16,6 +16,8 @@ export interface Drawing {
   fade(on: boolean): void
   /** Takes away the trees along these paths, so none hides the route. An empty list brings them back. */
   clear(paths: LatLon[][]): void
+  /** Darkens what stands in the shade: a picture of it over the resort's box (app/sun.ts), or none. */
+  shade(url: string | null): void
 }
 
 /** Lifts that are closed, by name: their chairs hang still. */
@@ -61,20 +63,30 @@ const LIGHTS = 'tunnel-lights'
 /** Trees this close to a route are taken away while it shows, so that none stands in front of it. Metres. */
 const CLEAR = 30
 
+// In the shade, the same deep blue as the shade on the ground, as strongly.
 const FRAGMENT = `#version 300 es
 precision mediump float;
 uniform float fade;
+uniform sampler2D shade;
+uniform float shading;
 in vec3 colour;
+in vec2 spot;
 out vec4 result;
-void main() { result = vec4(mix(colour, vec3(.87, .91, .95), fade * .55), 1.); }`
+void main() {
+  vec3 seen = mix(colour, vec3(.87, .91, .95), fade * .55);
+  float dark = shading * texture(shade, clamp(spot, 0., 1.)).a;
+  result = vec4(mix(seen, vec3(${(18 / 255).toFixed(3)}, ${(32 / 255).toFixed(3)}, ${(66 / 255).toFixed(3)}), dark), 1.);
+}`
 const vertex = (inputs: string, main: string) => `#version 300 es
 uniform mat4 matrix;
 uniform float lifted;
+uniform vec2 area;
 in vec4 corner;
 in vec3 paint;
 ${inputs}
 out vec3 colour;
-void main() { colour = paint; vec3 place; ${main} gl_Position = matrix * vec4(place, 1.); }`
+out vec2 spot;
+void main() { colour = paint; vec3 place; ${main} spot = place.xy / area; gl_Position = matrix * vec4(place, 1.); }`
 const STANDING = vertex('', 'place = vec3(corner.xy, corner.z * lifted + corner.w);')
 const TREES = vertex(
   'in vec4 at; uniform vec2 size;',
@@ -182,6 +194,11 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
 
   let map: Map
   let fading = 0
+  let shading = 0
+  let shadeTexture: WebGLTexture | null = null
+  let shadeUrl: string | null = null
+  /** Puts the picture of the shade where the drawing can read it, once it has loaded. */
+  let loadShade = () => {}
   /** The trees taken away for a route, and whether the graphics chip has yet to hear of it. */
   let cleared: number[] = []
   let unsent = false
@@ -211,6 +228,32 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
       map = added
       touched = performance.now()
       const gl = context as WebGL2RenderingContext
+      shadeTexture = gl.createTexture()
+      gl.bindTexture(gl.TEXTURE_2D, shadeTexture)
+      // Nothing in the shade until a picture comes.
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
+      for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]] as const) {
+        gl.texParameteri(gl.TEXTURE_2D, name, value)
+      }
+      loadShade = () => {
+        const url = shadeUrl
+        if (url === null) {
+          shading = 0
+          map.triggerRepaint()
+          return
+        }
+        const picture = new Image()
+        picture.onload = () => {
+          // A newer one may have been asked for meanwhile.
+          if (url !== shadeUrl) return
+          gl.bindTexture(gl.TEXTURE_2D, shadeTexture)
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture)
+          shading = 1
+          map.triggerRepaint()
+        }
+        picture.src = url
+      }
+      loadShade()
       const program = (source: string) => {
         const made = gl.createProgram()!
         for (const [kind, text] of [[gl.VERTEX_SHADER, source], [gl.FRAGMENT_SHADER, FRAGMENT]] as const) {
@@ -333,6 +376,11 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
           gl.uniformMatrix4fv(gl.getUniformLocation(made, 'matrix'), false, matrix)
           gl.uniform1f(gl.getUniformLocation(made, 'lifted'), lifted)
           gl.uniform1f(gl.getUniformLocation(made, 'fade'), fading)
+          gl.uniform2f(gl.getUniformLocation(made, 'area'), ...size)
+          gl.uniform1f(gl.getUniformLocation(made, 'shading'), shading)
+          gl.activeTexture(gl.TEXTURE0)
+          gl.bindTexture(gl.TEXTURE_2D, shadeTexture)
+          gl.uniform1i(gl.getUniformLocation(made, 'shade'), 0)
         }
         const part = (row: number, [x, y, z]: readonly [number, number, number]) => matrix[row]! * x + matrix[4 + row]! * y + matrix[8 + row]! * z * lifted + matrix[12 + row]!
         const steepness = (row: number) => Math.hypot(matrix[row]!, matrix[4 + row]!, matrix[8 + row]!)
@@ -472,6 +520,10 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
     fade(on) {
       fading = on ? 1 : 0
       map?.triggerRepaint()
+    },
+    shade(url) {
+      shadeUrl = url
+      loadShade()
     },
     clear(paths) {
       const next = paths.length > 0 ? treesAlong(trees, pack.terrain, paths, CLEAR) : []

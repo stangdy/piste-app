@@ -14,8 +14,25 @@ const LONGEST = 6000
  * leaning back as the mountain's shape arrives. The opening (the icon becoming the logo) covers that,
  * holds until the map is in place, then lifts away, so it opens in one calm move.
  */
+/** When the opening began: its first frame on screen (see index.html). */
+function began(): Promise<number> {
+  const veil = document.getElementById('veil')
+  if (!veil) return Promise.resolve(0)
+  return new Promise((resolve) => {
+    const check = () => {
+      const at = veil.dataset['began']
+      if (at === undefined) return false
+      resolve(Number(at))
+      return true
+    }
+    if (check()) return
+    const watch = new MutationObserver(() => check() && watch.disconnect())
+    watch.observe(veil, { attributes: true, attributeFilter: ['data-began'] })
+  })
+}
+
 /** Resolves once the opening has played, so the first-time set-up waits for it. */
-export const openingPlayed = () => wait(OPENING - performance.now())
+export const openingPlayed = () => began().then((at) => wait(at + OPENING - performance.now()))
 
 export function liftVeil(mapReady: Promise<void>, firstFix: Promise<void>) {
   const veil = document.getElementById('veil')

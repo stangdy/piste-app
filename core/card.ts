@@ -13,7 +13,7 @@ export interface Stop {
 }
 
 /** `data-track`: "colour place" pairs, comma apart, as "#ffc93c 0, #8f9bb3 0.4". Null if missing or unreadable. */
-function stops(text: string | undefined): Stop[] | null {
+export function stops(text: string | undefined): Stop[] | null {
   if (!text) return null
   const read = text.split(',').map((pair) => {
     const [colour, at] = pair.trim().split(/\s+/)

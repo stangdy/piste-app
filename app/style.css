@@ -671,9 +671,12 @@ dialog .choice { min-height: 50px; margin-bottom: 8px; padding: 8px 14px; border
 /* At first only the peaks show, centred like the icon; then the logo grows into place. */
 /* Each letter is a layer of its own, so the phone's graphics chip plays them in turn however busy the app is
    loading: drawn inside one picture, they waited for the app and could all appear at once. */
-#veil .logo > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#veil .logo svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* Each letter in a box of its own: iPhones run an animation on the graphics chip only for boxes like these, not for drawings, so the letters keep coming while the page is busy loading. */
+#veil .l { position: absolute; inset: 0; }
 #veil .logo { position: relative; display: block; width: 300px; aspect-ratio: 572 / 158; will-change: transform; transform-origin: 79.7px 41.4px; transform: translateX(70.3px) scale(0.65); animation: veil-settle 0.7s 0.5s var(--ease) forwards; }
-#veil .l { opacity: 0; will-change: transform, opacity; animation: veil-rise 0.42s var(--ease) forwards; }
+/* Not quite invisible: an iPhone leaves a fully see-through layer undrawn, then has to draw it when it appears, which waits for the busy page. */
+#veil .l { opacity: 0.004; will-change: transform, opacity; animation: veil-rise 0.42s var(--ease) forwards; }
 #veil .l:nth-child(2) { animation-delay: 0.8s; }
 #veil .l:nth-child(3) { animation-delay: 0.87s; }
 #veil .l:nth-child(4) { animation-delay: 0.94s; }
@@ -681,16 +684,17 @@ dialog .choice { min-height: 50px; margin-bottom: 8px; padding: 8px 14px; border
 #veil .l:nth-child(6) { animation-delay: 1.08s; }
 @keyframes veil-whiten { to { opacity: 1; } }
 @keyframes veil-settle { to { transform: none; } }
-@keyframes veil-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes veil-rise { from { opacity: 0.004; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+#veil:not(.go) :is(.tile, .logo, .l) { animation-play-state: paused; }
 #veil.gone { opacity: 0; }
 #veil.gone .lift { transform: translateY(-40px) scale(0.92); opacity: 0; }
+/* With Reduce Motion on, nothing moves: the logo starts whole-size, and the white and the letters fade in, in turn. */
 @media (prefers-reduced-motion: reduce) {
-  #veil .tile, #veil .logo, #veil .l { animation: none; }
-  #veil .tile { opacity: 1; }
-  #veil .logo { transform: none; }
-  #veil .l { opacity: 1; }
-  #veil, #veil .lift { transition-duration: 0.2s; }
+  #veil .logo { animation: none; transform: none; }
+  #veil .l { animation-name: veil-fade; }
+  #veil .lift { transition-property: opacity; }
 }
+@keyframes veil-fade { to { opacity: 1; } }
 /* If the app fails to start, the cover still goes, so any message shows. */
 #veil { animation: veil-safety 0.6s 9s forwards; }
 /* …but not while the first-time set-up is in front: the logo waits behind it for the map. */
@@ -708,4 +712,4 @@ body:has(#setup[open]) #veil { animation-play-state: paused; }
 .native-cards dialog.native-sheet::backdrop { display: none; }
 .native-cards #side { visibility: hidden; }
 .native-cards #banner { visibility: hidden; }
-.native-cards :is(#offline-badge, #other-resort, #message, #notice, #download-problem) { visibility: hidden; }
+.native-cards :is(#sun-bar, #offline-badge, #other-resort, #message, #notice, #download-problem) { visibility: hidden; }

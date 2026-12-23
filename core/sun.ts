@@ -68,6 +68,18 @@ export function heightAt({ box: [south, west, north, east], columns, rows, heigh
   return (at(0, 0) * (1 - across) + at(1, 0) * across) * (1 - down) + (at(0, 1) * (1 - across) + at(1, 1) * across) * down
 }
 
+const tallest = new WeakMap<HeightGrid, number>()
+/** The highest point on the grid, worked out once. */
+function highestOf(grid: HeightGrid): number {
+  let top = tallest.get(grid)
+  if (top === undefined) {
+    top = -Infinity
+    for (const height of grid.heights) if (height > top) top = height
+    tallest.set(grid, top)
+  }
+  return top
+}
+
 /** Whether the sun reaches this spot, or a ridge or the slope itself stands in the way. Clouds aside. */
 export function inSun(grid: HeightGrid, at: LatLon, sky: Sky): boolean {
   if (sky.altitude <= 0) return false
@@ -80,7 +92,9 @@ export function inSun(grid: HeightGrid, at: LatLon, sky: Sky): boolean {
   const [northward, eastward] = [Math.cos(sky.azimuth * RAD), Math.sin(sky.azimuth * RAD)]
   const climb = Math.tan(sky.altitude * RAD)
   const start = ground + ABOVE
-  for (let along = cell; along < FURTHEST; along += Math.max(cell, along * 0.03)) {
+  // Once the line to the sun is above the highest point anywhere, nothing further can stand in the way.
+  const clear = (highestOf(grid) - start) / climb
+  for (let along = cell; along < Math.min(FURTHEST, clear); along += Math.max(cell, along * 0.03)) {
     const height = heightAt(grid, { lat: at.lat + (along * northward) / METRES_PER_DEGREE, lon: at.lon + (along * eastward) / (METRES_PER_DEGREE * across) })
     if (Number.isNaN(height)) return true
     if (height > start + along * climb) return false
