@@ -272,7 +272,8 @@ export function setUpLines({ pack, views, here, route, sun, liftsOpen, favourite
     const key = starKey()
     const on = key !== null && favourites.has(key)
     star.hidden = key === null
-    star.textContent = t(on ? 'Favourite' : 'Add to favourites')
+    // Just the star: empty, or filled once it's a favourite.
+    star.setAttribute('aria-label', t(on ? 'Favourite' : 'Add to favourites'))
     star.dataset['symbol'] = on ? 'star.fill' : 'star'
     star.setAttribute('aria-pressed', String(on))
   }

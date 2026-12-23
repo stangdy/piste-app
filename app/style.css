@@ -612,6 +612,11 @@ dialog .choice { min-height: 50px; margin-bottom: 8px; padding: 8px 14px; border
 #difficulty-list .dot { width: 52px; height: 52px; flex: none; border-radius: 50%; background: var(--run); transition: scale 0.2s, box-shadow 0.2s; }
 .levels button[aria-pressed='true'], #difficulty-list button[aria-pressed='true'] .dot { scale: 1.12; box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--run); }
 
+/* A run's star: empty, or filled once it's a favourite. */
+#line-favourite { flex: 0 0 auto; width: 60px; padding: 0; font-size: 28px; line-height: 1; }
+#line-favourite::before { content: '☆'; }
+#line-favourite[aria-pressed='true']::before { content: '★'; color: #ff9f0a; }
+
 /* Saved: favourite runs and lifts, then pins, each a line with its coloured mark, as Apple Maps' Places. */
 #saved-card h2 { margin: 18px 4px 6px; font-size: 20px; }
 #saved-card [data-card='rows'] { display: grid; border-radius: 16px; background: var(--card, #fff); overflow: hidden; }
