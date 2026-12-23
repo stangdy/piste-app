@@ -59,6 +59,8 @@ export interface Action {
   badge?: string
   /** Shows only its symbol, as on the page, where it has no words of its own; `label` is for screen readers. */
   icon?: boolean
+  /** A few words of its own in a circle, as a preview's speed: `face` is what shows, `label` is for screen readers. */
+  face?: string
 }
 
 export interface MenuItem extends Action {
@@ -197,7 +199,13 @@ const styleOf = (part: Part): ButtonStyle =>
 
 function button(part: Part): Action & { style: ButtonStyle; menu?: MenuItem[] } {
   const menu = menuOf(part.menu)
-  return { ...action(part), style: styleOf(part), ...(!part.text && symbolOf(part) && { icon: true }), ...(menu && { menu }) }
+  return {
+    ...action(part),
+    style: styleOf(part),
+    ...(!part.text && symbolOf(part) && { icon: true }),
+    ...(has(part, 'round') && part.text && { face: part.text }),
+    ...(menu && { menu }),
+  }
 }
 
 /** A line of a list, from a piece of the page that can be tapped, or holds something that can. */

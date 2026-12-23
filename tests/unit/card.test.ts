@@ -31,6 +31,11 @@ it('turns buttons into one row, the first plain one secondary', () => {
   ])
 })
 
+it('shows a round button’s few words in its circle, its label for screen readers', () => {
+  const pace = text('button', '4×', { id: 'p', classes: ['soft', 'round'], attrs: { 'aria-label': 'Speed: 4×' } })
+  expect(toBlocks(part('section', {}, pace))).toEqual([{ type: 'buttons', items: [{ id: 'p', label: 'Speed: 4×', style: 'secondary', face: '4×' }] }])
+})
+
 it('turns the search bar and shortcuts into their own blocks, with pop-out menus', () => {
   const find = part('div', { attrs: { 'data-card': 'search' } }, text('button', 'Where to?', { id: 'go' }), part('button', { id: 'open-about', classes: ['soft'], attrs: { 'aria-label': 'Menu and SOS', 'data-symbol': 'line.3.horizontal' } }))
   expect(toBlocks(find)).toEqual([{ type: 'search', go: { id: 'go', label: 'Where to?' }, menu: { id: 'open-about', label: 'Menu and SOS', symbol: 'line.3.horizontal' } }])

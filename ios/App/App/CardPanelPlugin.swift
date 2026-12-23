@@ -630,6 +630,7 @@ struct PanelButton: Decodable, Hashable, Identifiable {
     let colour: String?
     let style: String
     let icon: Bool?
+    let face: String?
     let menu: [PanelMenuItem]?
 }
 
@@ -1013,6 +1014,15 @@ struct BlockView: View {
                                 .background(Color(.tertiarySystemFill), in: Circle())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel(Text(item.label))
+                    } else if let face = item.face {
+                        // A few words in a circle, the same size as the menu button, as a preview's speed.
+                        MenuOrButton(id: item.id, menu: item.menu, model: model) {
+                            Text(face).font(.body.weight(.bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                                .foregroundStyle(Color.accentColor)
+                                .frame(width: model.card.big ? 60 : 48, height: model.card.big ? 60 : 48)
+                                .background(Color(.tertiarySystemFill), in: Circle())
+                        }
                         .accessibilityLabel(Text(item.label))
                     } else {
                     MenuOrButton(id: item.id, menu: item.menu, model: model) {
