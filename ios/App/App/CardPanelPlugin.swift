@@ -682,6 +682,8 @@ struct PanelRow: Decodable, Hashable, Identifiable {
     let button: String?
     let done: Bool?
     let tag: String?
+    let share: PanelAction?
+    let remove: PanelAction?
 }
 
 struct PanelOption: Decodable, Hashable, Identifiable {
@@ -1369,9 +1371,13 @@ func pictureFrom(_ address: String?) -> UIImage? {
 struct RowsBlock: View {
     let items: [PanelRow]
     @ObservedObject var model: PanelModel
+    /// Lines slid away to remove them: gone at once, before the page has sent the card without them.
+    @State private var gone: Set<String> = []
 
     var body: some View {
-        if items.allSatisfy({ $0.danger == true }) {
+        if items.contains(where: { $0.share != nil || $0.remove != nil }) {
+            slidable
+        } else if items.allSatisfy({ $0.danger == true }) {
             VStack(spacing: 10) {
                 ForEach(items) { item in
                     Button { model.tap(item.id) } label: {
@@ -1395,6 +1401,43 @@ struct RowsBlock: View {
             }
             .background(Color(.secondarySystemBackground).opacity(0.85), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         }
+    }
+
+    /// The phone's own list, for its own slide to share or remove, as in Mail. It is as tall as its lines, and the
+    /// card around it does the scrolling.
+    private var slidable: some View {
+        let left = items.filter { !gone.contains($0.id) }
+        let height: CGFloat = model.card.big ? 64 : 56
+        return List {
+            ForEach(left) { item in
+                Button { model.tap(item.id) } label: { line(item).lineLimit(1).frame(height: height) }
+                    .buttonStyle(RowStyle())
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color(.secondarySystemBackground).opacity(0.85))
+                    .alignmentGuide(.listRowSeparatorLeading) { _ in lead(item) }
+                    .listRowSeparator(item.id == left.first?.id ? .hidden : .visible, edges: .top)
+                    .listRowSeparator(item.id == left.last?.id ? .hidden : .visible, edges: .bottom)
+                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                        if let remove = item.remove {
+                            Button(role: .destructive) {
+                                withAnimation { _ = gone.insert(item.id) }
+                                model.tap(remove.id)
+                            } label: { Label(remove.label, systemImage: "trash.fill") }
+                        }
+                    }
+                    .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                        if let share = item.share {
+                            Button { model.tap(share.id) } label: { Label(share.label, systemImage: "square.and.arrow.up") }.tint(.accentColor)
+                        }
+                    }
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .scrollDisabled(true)
+        .environment(\.defaultMinListRowHeight, height)
+        .frame(height: height * CGFloat(left.count))
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 
     private func lead(_ item: PanelRow) -> CGFloat { item.symbol != nil || item.letter != nil || item.image != nil || item.colour != nil ? 60 : 16 }

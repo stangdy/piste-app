@@ -91,6 +91,9 @@ export interface Row extends Action {
   /** Words on a button at the end of the line, as Allow; `done` once it has been. */
   button?: string
   done?: boolean
+  /** What sliding the line right or left offers, as in Mail. */
+  share?: Action
+  remove?: Action
 }
 
 /** One of a few choices side by side, as 3D detail's Automatic, On and Off. Tapped by its id. */
@@ -210,6 +213,8 @@ function button(part: Part): Action & { style: ButtonStyle; menu?: MenuItem[] } 
 
 /** A line of a list, from a piece of the page that can be tapped, or holds something that can. */
 function row(part: Part): Row {
+  const behind = (what: string) => part.children.find((child) => child.attrs['data-swipe'] === what)
+  const [share, remove] = [behind('share'), behind('remove')]
   const target = part.tag === 'button' || part.tag === 'a' ? part : (find(part, (child) => child.tag === 'button' || child.tag === 'a') ?? part)
   const named = find(part, (child) => child.tag === 'b')
   const detail = find(part, (child) => child.tag === 'small') ?? find(part, (child) => child.tag === 'span' && child.text !== '' && child !== named)
@@ -229,6 +234,8 @@ function row(part: Part): Row {
     ...(image && { image }),
     ...(on && { on }),
     ...(styleOf(part) === 'danger' && { danger: true }),
+    ...(share && { share: action(share, share.text) }),
+    ...(remove && { remove: action(remove, remove.text) }),
   }
 }
 

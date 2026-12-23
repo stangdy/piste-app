@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { bearing, destination, distance, pathLength, stretch } from '../../core/geo'
 import type { Edge } from '../../core/graph'
 import { locate, nearestRuns, type Spot } from '../../core/locate'
-import { destinations, quickest } from '../../core/places'
+import { destinations, quickest, whereIs } from '../../core/places'
 import type { ResortPack } from '../../core/resort'
 import { findRoute, nextLift, startsFrom, upTo } from '../../core/route'
 import type { Fix, LatLon } from '../../core/types'
@@ -166,6 +166,16 @@ describe('routes', () => {
       if (kind !== 'col') expect(findRoute(graph, village, goals, upTo('intermediate')), name).not.toBeNull()
     }
     expect(pack.places.filter(({ kind }) => kind === 'peak').length).toBeGreaterThan(0)
+  })
+
+  it('knows where anywhere listed is, to share it', () => {
+    for (const to of destinations(pack)) {
+      const at = whereIs(pack, to)!
+      const place = pack.places.find(({ kind, name }) => kind === to.kind && name === to.name)
+      const start = place?.at ?? graph.edges[to.goals[0]!.edge]!.path[0]!
+      if (to.kind !== 'sign') expect(at).toEqual({ lat: start.lat, lon: start.lon })
+    }
+    expect(whereIs(pack, { kind: 'restaurant', name: 'Nowhere', difficulty: null, goals: [] })).toBeNull()
   })
 
   it('finds the quickest place of a kind, counting the walk from the run', () => {

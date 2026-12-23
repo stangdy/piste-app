@@ -623,9 +623,14 @@ dialog .choice { min-height: 50px; margin-bottom: 8px; padding: 8px 14px; border
 /* Saved: favourite runs and lifts, then pins, each a line with its coloured mark, as Apple Maps' Places. */
 #saved-card h2 { margin: 18px 4px 6px; font-size: 20px; }
 #saved-card [data-card='rows'] { display: grid; border-radius: 16px; background: var(--card, #fff); overflow: hidden; }
-#saved-card [data-card='rows'] button { display: grid; grid-template-columns: 40px 1fr; column-gap: 14px; align-items: center; min-height: 64px; padding: 8px 16px; border-radius: 0; background: transparent; color: var(--ink); text-align: left; box-shadow: none; }
-#saved-card [data-card='rows'] button + button { border-top: 1px solid rgb(60 60 67 / 12%); }
-#saved-card [data-card='rows'] button::before { content: ''; grid-row: span 2; width: 36px; height: 36px; border-radius: 50%; background: var(--mark, #8e8e93); }
+#saved-card .swipe { position: relative; overflow: hidden; }
+#saved-card .swipe + .swipe { border-top: 1px solid rgb(60 60 67 / 12%); }
+#saved-card .line { position: relative; z-index: 1; width: 100%; touch-action: pan-y; transition: translate 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); display: grid; grid-template-columns: 40px 1fr; column-gap: 14px; align-items: center; min-height: 64px; padding: 8px 16px; border-radius: 0; background: var(--card, #fff); color: var(--ink); text-align: left; box-shadow: none; }
+#saved-card .line.sliding { transition: none; }
+/* Behind each line, as in Mail: slid right to share, left to remove. */
+#saved-card [data-swipe] { position: absolute; inset: 0 auto 0 0; width: 88px; min-height: 0; padding: 0 8px; border-radius: 0; background: var(--accent); color: #fff; font-size: 16px; font-weight: 600; box-shadow: none; }
+#saved-card [data-swipe='remove'] { inset: 0 0 0 auto; background: var(--danger); }
+#saved-card .line::before { content: ''; grid-row: span 2; width: 36px; height: 36px; border-radius: 50%; background: var(--mark, #8e8e93); }
 #saved-card b { font-size: 17px; }
 #saved-card small { grid-column: 2; color: var(--quiet, #6e6e73); font-size: 15px; }
 #saved-none { margin: 4px; color: var(--quiet, #6e6e73); }

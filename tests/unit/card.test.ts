@@ -206,3 +206,13 @@ it('gives a row its green tag, apart from its name, and the menu button its remi
   const find = part('div', { attrs: { 'data-card': 'search' } }, text('button', 'Where to?', { id: 'go' }), part('button', { id: 'open-about', attrs: { 'aria-label': 'Menu and SOS', 'data-badge': '#34c759' } }))
   expect(toBlocks(find)).toEqual([{ type: 'search', go: { id: 'go', label: 'Where to?' }, menu: { id: 'open-about', label: 'Menu and SOS', badge: '#34c759' } }])
 })
+
+it('gives a line what sliding it either way offers', () => {
+  const line = part('div', { classes: ['swipe'], text: 'La ChapelleRunShareRemove' },
+    part('button', { id: 'r', text: 'La ChapelleRun' }, text('b', 'La Chapelle'), text('small', 'Run')),
+    text('button', 'Share', { id: 's', attrs: { 'data-swipe': 'share', 'aria-label': 'Share La Chapelle' } }),
+    text('button', 'Remove', { id: 'd', attrs: { 'data-swipe': 'remove', 'aria-label': 'Remove La Chapelle' } }))
+  expect(toBlocks(part('div', { attrs: { 'data-card': 'rows' } }, line))).toEqual([
+    { type: 'rows', items: [{ id: 'r', label: 'La Chapelle', detail: 'Run', share: { id: 's', label: 'Share' }, remove: { id: 'd', label: 'Remove' } }] },
+  ])
+})

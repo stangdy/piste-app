@@ -197,6 +197,7 @@ export default {
   "Set pin": "Pin setzen",
   "Set your home": "Zuhause festlegen",
   "Share": "Teilen",
+  "Share {name}": "{name} teilen",
   "Share where I am": "Meinen Standort teilen",
   "Shortcuts": "Kurzbefehle",
   "Show my what3words address ›": "Meine what3words-Adresse zeigen ›",

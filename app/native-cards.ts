@@ -34,7 +34,7 @@ export function useNativeCards(platform: Platform): void {
 
   /** What sits above the panel and moves with it. */
   const ABOVE = '#controls, #side'
-  const ATTRS = ['aria-label', 'aria-pressed', 'aria-current', 'role', 'type', 'min', 'max', 'step', 'placeholder', 'autocapitalize', 'data-card', 'data-sheet', 'data-symbol', 'data-tone', 'data-chart', 'data-track', 'data-badge']
+  const ATTRS = ['aria-label', 'aria-pressed', 'aria-current', 'role', 'type', 'min', 'max', 'step', 'placeholder', 'autocapitalize', 'data-card', 'data-sheet', 'data-symbol', 'data-tone', 'data-chart', 'data-track', 'data-badge', 'data-swipe']
 
   /** Pictures, as `data:` addresses for the phone to draw, by their address on the page. Fetched once, then sent again. */
   const pictures = new Map<string, string | null>()

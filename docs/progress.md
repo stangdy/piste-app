@@ -457,3 +457,5 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - Closing a run's card no longer flashes the search: the card only turns into the search while a finger drags it.
 - Preview speed: the yellow Slow/Fast bar (hidden under the turn banner on iPhone) is gone. The preview card says Preview and has a frosted Speed button that opens the phone's own menu: ½×, 1×, 2×, 4×, 8×.
 - Any way that uses a run harder than chosen now asks first, from Where to, a run or lift card, a pin or Home: also when the run is unavoidable, such as the one they're on.
+- Saved: slide a line left to remove it, right to share it, as Mail (all the way across does it at once). A shared favourite is a pin link with its name; a shared home doesn't call itself Home. Nothing asks before removing.
+- The harder-run question is asked before the card or list it came from closes, or on iPhone the closing sheet takes the question down with it: Cancel leaves them where they were.
