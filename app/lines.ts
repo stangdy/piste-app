@@ -1,4 +1,4 @@
-import type { Favourites } from './favourites.ts'
+import { starButton, type Favourites } from './favourites.ts'
 import { distance, nearestOnPath } from '../core/geo.ts'
 import type { LatLon } from '../core/types.ts'
 import type { Chart } from '../core/card.ts'
@@ -267,22 +267,7 @@ export function setUpLines({ pack, views, here, route, sun, liftsOpen, favourite
   byId('line-close').addEventListener('click', close)
   // Only named runs and lifts can be found again in "Where to?".
   const starKey = () => (open?.edge.name ? `${destination(open).kind}:${destination(open).name}` : null)
-  const drawStar = () => {
-    const star = byId('line-favourite')
-    const key = starKey()
-    const on = key !== null && favourites.has(key)
-    star.hidden = key === null
-    // Just the star: empty, or filled once it's a favourite.
-    star.setAttribute('aria-label', t(on ? 'Favourite' : 'Add to favourites'))
-    star.dataset['symbol'] = on ? 'star.fill' : 'star'
-    star.setAttribute('aria-pressed', String(on))
-  }
-  byId('line-favourite').addEventListener('click', () => {
-    const key = starKey()
-    if (!key) return
-    favourites.toggle(key)
-    drawStar()
-  })
+  const drawStar = starButton(byId('line-favourite'), favourites, starKey)
   byId('line-go').addEventListener('click', () => {
     if (!open) return
     const { edge } = open

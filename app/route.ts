@@ -1,3 +1,4 @@
+import { starButton, type Favourites } from './favourites.ts'
 import { createFollower, remaining, split, turnAt } from '../core/follow.ts'
 import { clockIn } from '../core/clock.ts'
 import { bearing, distance, pathLength, stretch } from '../core/geo.ts'
@@ -105,10 +106,11 @@ interface Surroundings {
   /** On while really navigating, so readings carry on with the screen locked. */
   onTheWay: (on: boolean) => void
   say: (text: string, symbol?: string) => void
+  favourites: Favourites
 }
 
 /** Finds the way to a lift, run, place or pin, shows it, and guides the skier there. Works with no signal. */
-export function setUpRoute({ platform, pack, views, here, heading, follow, pretend, glide, onTheWay, say }: Surroundings) {
+export function setUpRoute({ platform, pack, views, here, heading, follow, pretend, glide, onTheWay, say, favourites }: Surroundings) {
   const { graph } = pack
   const places = destinations(pack)
   const details = byId('steps') as HTMLDialogElement
@@ -168,8 +170,13 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     byId('steps-end').textContent = walk > OFF_PISTE ? t('Then {distance} from the run to {place}.', { distance: metres(walk), place: to.name }) : ''
   }
 
+  // Heading for a run or lift, its star: they can unstar it, or star it, on the way there.
+  const drawStar = starButton(byId('preview-favourite'), favourites, () =>
+    trip && (trip.to.kind === 'run' || trip.to.kind === 'lift') ? `${trip.to.kind}:${trip.to.name}` : null,
+  )
   const drawPreview = ({ to, route, preferred, stretched }: Trip) => {
     byId('preview-title').textContent = t('To {place}', { place: to.name })
+    drawStar()
     byId('preview-total').textContent = t('About {time}, {distance}', { time: minutes(route.seconds), distance: metres(route.metres) })
     byId('preview-way').replaceChildren(
       ...route.steps.flatMap((step, i) => [i ? ' › ' : '', sign(step), step.name ?? called(step)]),

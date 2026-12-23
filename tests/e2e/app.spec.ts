@@ -1819,6 +1819,21 @@ test('stars a run, finds it in Saved, and opens its card from there', async ({ p
   await expect(page.locator('#line-title')).toHaveText('La Savonnette')
   await expect(page.locator('#line-favourite')).toHaveAttribute('aria-label', 'Favourite')
 
+  // Chosen from Where to, its way there has the star too, to take it off from there.
+  await page.locator('#line-close').click()
+  await page.getByRole('button', { name: 'Where to?' }).click()
+  await page.locator('#favourite-list button').first().click()
+  const onWay = page.locator('#preview-favourite')
+  await expect(onWay).toHaveAttribute('aria-pressed', 'true')
+  await onWay.click()
+  await expect(onWay).toHaveAttribute('aria-pressed', 'false')
+  await onWay.click()
+  await expect(onWay).toHaveAttribute('aria-pressed', 'true')
+  await page.locator('#preview-close').click()
+  await page.getByRole('button', { name: 'Menu and SOS' }).click()
+  await page.locator('#open-saved').click()
+  await page.locator('#saved-favourites button').click()
+
   // Taken off again.
   await page.locator('#line-favourite').click()
   await expect(page.locator('#line-favourite')).toHaveAttribute('aria-label', 'Add to favourites')

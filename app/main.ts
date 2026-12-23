@@ -91,10 +91,10 @@ const gauge = platform.altimeter ? createHeightGauge() : null
 if (gauge) platform.altimeter!.watch((climbed) => gauge.reading(climbed))
 const here = setUpHere(pack, views, gauge)
 const say = (text: string, symbol?: string) => notice(text, true, symbol)
-const route = setUpRoute({ platform, pack, views, here, heading, follow: () => position.follow(), pretend: (fix) => position.pretend(fix), glide: (fix, seconds) => position.glide(fix, seconds), onTheWay: (on) => position.onTheWay(on), say })
+const favourites = await loadFavourites(platform, pack.id)
+const route = setUpRoute({ favourites, platform, pack, views, here, heading, follow: () => position.follow(), pretend: (fix) => position.pretend(fix), glide: (fix, seconds) => position.glide(fix, seconds), onTheWay: (on) => position.onTheWay(on), say })
 const pins = await setUpPins({ platform, pack, views, here, route, release: () => position.onUserMove(), say })
 // Runs harder than they ski, and lifts that lead only to them, are greyed back.
-const favourites = await loadFavourites(platform, pack.id)
 const picker = await setUpPicker(platform, pack, route, pins, favourites, () => position.real(), (level) => views.showReach(level, liftsBeyond(pack.graph, level)))
 const sun = setUpSun(pack, heights, views, () => !detail.rich())
 setUpWebcams(platform, pack)
