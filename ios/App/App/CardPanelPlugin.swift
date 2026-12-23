@@ -314,7 +314,7 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
             // Apple Maps does, rather than going and coming back, which would show the map's panel between.
             if let host = self.sheetHost, host.presentingViewController != nil, !host.isBeingDismissed, card.full != true, self.sheetModel.card.full != true {
                 self.sheetName = card.name
-                withAnimation(.easeInOut(duration: 0.25)) {
+                withAnimation(.easeInOut(duration: 0.2)) {
                     self.sheetModel.card = card
                 }
                 host.sheetPresentationController?.animateChanges {
@@ -707,6 +707,8 @@ struct PanelView: View {
 
     private var panel: some View {
         ScrollView {
+          // One card over the other while they change, rather than one under the other, which would slide.
+          ZStack(alignment: .topLeading) {
             VStack(alignment: .leading, spacing: 14) {
                 ForEach(Array(model.card.blocks.enumerated()), id: \.offset) { index, block in
                     BlockView(block: block, model: model)
@@ -720,6 +722,10 @@ struct PanelView: View {
             .padding(.bottom, BOTTOM)
             .frame(maxWidth: .infinity, alignment: .leading)
             .coordinateSpace(name: "card")
+            // Another card fades in over the last, rather than its pieces sliding from where the last one's were.
+            .id(model.card.name)
+            .transition(.opacity)
+          }
         }
         .scrollDisabledWhenFits()
         .dynamicTypeSize(model.card.big ? .xxLarge : .large)
