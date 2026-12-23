@@ -243,7 +243,6 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - **Lift queue times** and **groomed pistes:** see the plan above; both need the resort's data.
 - **Battery saver:** lower-accuracy GPS while the phone is in a pocket, full accuracy when looked at.
 - **Bluetooth beacons:** a trial with the resort at lift stations, or clipped to piste-marker poles when they go in each season.
-- **Tidy lift names** that carry the map's codes, such as "TSD6 Chaudannes".
 - **Ski hire:** book skis through partners such as Skiset and Intersport, inside the app. Open it by tapping a hire shop on the map, or from "Ski hire" in the menu. One simple screen: the shop, then packages as large cards (skis only; skis + boots; skis + boots + helmet), each with a level (beginner / intermediate / expert), price and dates, then "Book with Skiset". Booking and payment happen on the partner's own page, so the app never handles card details and earns a commission per booking. Needs each partner's affiliate scheme or booking API; start with whoever has a public affiliate programme. Shops come from OSM (`shop=ski`), with each shop's brand.
 
 ## Tignes added (21 Dec 2026)
@@ -406,3 +405,14 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 
 - The big photo letters can be searched for and navigated to, under what they say ("#Ste FOY", "#TIGNES"), with a camera badge, in their own "Big letters for photos" group (`signName` in `core/signs.ts`, added in `destinations` in `core/places.ts`). French and German words added.
 - Andy asked why navigating doesn't need "Always Allow": iPhone keeps giving location in the background to a session the user started in the app (blue badge), as Apple Maps does. Always is only asked for when friends sharing starts.
+
+## Lift names without codes (23 Dec 2026, branch `lift-names`)
+
+- The pack drops the type codes French maps put in front of lift names, and the "des"/"du" left behind: "TSD6 Chaudannes" is "Chaudannes", "TCD10 des Boisses" is "Boisses" (`liftName` in `core/names.ts`, with tests). 12 Tignes lifts renamed in `resort.json`; the pack changed in names only.
+- `docs/adding-a-resort.md` brought up to date with what we've built: the data steps, a check-on-the-phone list, and the big letters being searchable.
+
+## Smooth sun slider (23 Dec 2026, branch `smooth-sun`)
+
+- Andy found the sun and shade slider laggy on iPhone. Each step worked out the whole map's shade on the page (26,000 points at Sainte Foy, 90,000 at Tignes, each looking up to 20 km towards the sun: 130–200 ms on a Mac), which held up the slider itself.
+- Now a helper (`app/sun-worker.ts`, a Web Worker) works it out off the page. Once the sun is shown it does the whole day, every ten minutes, nearest the time asked for first, and keeps each picture. Moving the slider swaps pictures; a time not yet worked out shows the nearest one until its own arrives.
+- The run card's slider on iPhone lost its sun and shade colours when cards went native. The page now gives them in `data-track` ("colour place" pairs), read into the slider block (`core/card.ts`), and `TrackSlider` in `CardPanelPlugin.swift` draws the bands with a white thumb.

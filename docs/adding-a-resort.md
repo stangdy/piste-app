@@ -4,10 +4,35 @@ A resort is data, not code: everything below goes in `resorts/<id>/`.
 
 ## Data
 
-1. Write `resort.json`: name, box, OpenStreetMap boundary way, lift names, emergency numbers, time zone, base maps.
-2. `npm run fetch <id>`, then `npm run pack <id>`. Fix every PROBLEM, read every warning.
-3. `npm run heights <id>`, `npm run roads <id>`, `npm run terrain <id>`, then `npm run pack <id>` again.
-4. Lift hours, the lift feed and webcams: only from the resort, and only once it agrees.
+1. Write `resort.json`: name, box, OpenStreetMap boundary way, time zone, base maps (tile addresses and their credits),
+   and emergency numbers (only ones the resort publishes; they go behind the SOS menu).
+2. `npm run fetch <id>`, then `npm run pack <id>`. Fix every PROBLEM, read every warning:
+   - Every lift must be listed under `lifts`, by its name as the pack gives it. Codes French maps put in front
+     ("TSD6 Chaudannes", "TCD10 des Boisses") are dropped by the pack (`liftName` in `core/names.ts`), so list
+     "Chaudannes" and "Boisses". Check the list reads as people say the names.
+   - Use `leaveOut` for mapping mistakes and lifts not for skiing, `links` for joins the map misses,
+     `standalone` for beginners' areas of their own, `toiletsAtLifts` for toilets the resort lists but the map lacks.
+   - Check each restaurant appears once, and that run names look right (a run mapped in pieces is shown whole).
+3. `npm run heights <id>`, `npm run roads <id>`, `npm run terrain <id>` (shading, trees and buildings), then `npm run pack <id>` again.
+4. `npm run pictures <id>` for the map chooser's small pictures (never of the official map).
+5. The official piste map: its file stays in `private/` (never in git); `node scripts/fingerprint.mjs <id>` records
+   how it looks, in `official-map.json`.
+6. Lift hours, the lift feed and webcams: only from the resort, and only once it agrees (`approved`).
+
+## Check on the phone
+
+- The resort is in the picker on first set-up and in Menu → Switch resort, and the app offers to switch when you are
+  in its area.
+- Villages and hamlets inside the area are named on the piste map and found in "Where to?"
+  (OpenStreetMap `place=village|hamlet`). If the resort's own village is missing, check how it is tagged.
+- "Where to?" finds lifts, runs, restaurants, toilets, car parks, peaks and passes, and the big letters.
+- Lift names have no codes; run names follow their lines; difficulty colours are right.
+- Routes from the main village reach every lift without a black run (the unit test in `tests/unit/follow.test.ts`
+  does this for Sainte Foy; add the same for the new resort).
+- 3D: trees, buildings, roads and traffic look right; lifts animate as the right kind (chair, gondola, cable car,
+  drag, funicular).
+- It works in flight mode after "Save maps offline".
+- French and German: any new wording is translated (`app/languages/`).
 
 ## What makes it feel like that resort
 
@@ -16,7 +41,8 @@ the resort's own pages, or the maker's. Measure from photos only what no source 
 
 - **Big letters for photos**, such as #TIGNES or #FOY. Search OpenStreetMap for `tourism=artwork` and the
   web for "lettres géantes <resort>". Add them under `signs` in `resort.json`: where they stand, each piece's
-  height, wood or paint and its colours.
+  height, wood or paint and its colours. Ask for photos from people who have been: they show the real heights.
+  They are drawn in 3D and found in "Where to?" by what they say, with nothing more to do.
 - **Landmarks people know the resort by**: rock formations (Tignes's Aiguille Percée, the "eye of the needle"),
   famous peaks seen from the pistes, chapels, statues, dams with murals. Search OpenStreetMap for
   `natural=arch`, `natural=rock`, `natural=peak` with a Wikipedia link, `historic=*` and `tourism=attraction`

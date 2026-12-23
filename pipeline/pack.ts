@@ -4,6 +4,7 @@ import type { Area, Box, LiftStyle, Place, ResortConfig, ResortPack, Road } from
 import { placeSign } from '../core/signs.ts'
 import type { LatLon } from '../core/types.ts'
 import { matchOfficialMap, type OfficialMatch } from './official.ts'
+import { liftName } from '../core/names.ts'
 import { coordinateKey, positionOf, type OsmElement, type Source } from './source.ts'
 
 const LIFT_TYPES = new Map<string, LiftStyle['type']>([
@@ -56,7 +57,8 @@ export function buildPack(config: ResortConfig, source: Source, terrain: Box, of
     const pisteType = tags['piste:type']
     if (!isLift && pisteType !== 'downhill' && pisteType !== 'connection') continue
 
-    const name = nameOf(e)
+    const raw = nameOf(e)
+    const name = isLift && raw ? liftName(raw) : raw
     const difficulty = isLift ? null : (DIFFICULTIES[tags['piste:difficulty'] ?? ''] ?? null)
     if (tags['area'] === 'yes') {
       areas.push({ name, difficulty, ring: e.geometry })

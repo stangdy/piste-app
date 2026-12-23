@@ -73,6 +73,13 @@ it('turns figures, lists, words, switches and sliders into blocks', () => {
   ])
 })
 
+it('colours a slider’s track as the page asks, where it can read it', () => {
+  const slider = (track: string) =>
+    toBlocks(part('section', {}, part('label', { text: 'Time' }, part('input', { id: 'sun', attrs: { type: 'range', min: '0', max: '10', step: '1', value: '5', 'data-track': track } }))))[0]
+  expect(slider('#ffc93c 0, #8f9bb3 0.5')).toMatchObject({ track: [{ colour: '#ffc93c', at: 0 }, { colour: '#8f9bb3', at: 0.5 }] })
+  expect(slider('yellow 0')).not.toHaveProperty('track')
+})
+
 it('leaves out what is marked to skip, and has no ✕ to close a card without one', () => {
   const card = toCard('browse', part('section', {}, part('div', { attrs: { 'data-card': 'skip' } }, text('p', 'Hidden')), text('p', 'Shown')), true)
   expect(card).toEqual({ name: 'browse', blocks: [{ type: 'text', text: 'Shown', tone: 'body' }], big: true })

@@ -475,6 +475,12 @@ struct PanelOption: Decodable, Hashable, Identifiable {
     let on: Bool
 }
 
+/// A colour along a slider's track, from 0 at the start to 1 at the end.
+struct PanelStop: Decodable, Hashable {
+    let at: Double
+    let colour: String
+}
+
 struct PanelFigure: Decodable, Hashable {
     let value: String
     let label: String
@@ -489,7 +495,7 @@ enum PanelBlock: Decodable, Hashable {
     case figures([PanelFigure])
     case list([String], pieces: [[PanelPiece]?]?, details: [String?]?)
     case toggle(id: String, label: String, on: Bool)
-    case slider(id: String, label: String, min: Double, max: Double, step: Double, value: Double)
+    case slider(id: String, label: String, min: Double, max: Double, step: Double, value: Double, track: [PanelStop]?)
     case chart(PanelChart)
     case section(String)
     case rows([PanelRow], tiles: Bool)
@@ -497,7 +503,7 @@ enum PanelBlock: Decodable, Hashable {
     case choice(label: String, options: [PanelOption], note: String?)
     case unknown
 
-    private enum Keys: String, CodingKey { case type, text, detail, close, tone, go, menu, items, id, label, on, min, max, step, value, pieces, tiles, code, options, note, details }
+    private enum Keys: String, CodingKey { case type, text, detail, close, tone, go, menu, items, id, label, on, min, max, step, value, pieces, tiles, code, options, note, details, track }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
@@ -511,7 +517,7 @@ enum PanelBlock: Decodable, Hashable {
         case "list": self = .list(try c.decode([String].self, forKey: .items), pieces: try c.decodeIfPresent([[PanelPiece]?].self, forKey: .pieces), details: try c.decodeIfPresent([String?].self, forKey: .details))
         case "toggle": self = .toggle(id: try c.decode(String.self, forKey: .id), label: try c.decode(String.self, forKey: .label), on: try c.decode(Bool.self, forKey: .on))
         case "slider":
-            self = .slider(id: try c.decode(String.self, forKey: .id), label: try c.decode(String.self, forKey: .label), min: try c.decode(Double.self, forKey: .min), max: try c.decode(Double.self, forKey: .max), step: try c.decode(Double.self, forKey: .step), value: try c.decode(Double.self, forKey: .value))
+            self = .slider(id: try c.decode(String.self, forKey: .id), label: try c.decode(String.self, forKey: .label), min: try c.decode(Double.self, forKey: .min), max: try c.decode(Double.self, forKey: .max), step: try c.decode(Double.self, forKey: .step), value: try c.decode(Double.self, forKey: .value), track: try c.decodeIfPresent([PanelStop].self, forKey: .track))
         case "chart": self = .chart(try PanelChart(from: decoder))
         case "section": self = .section(try c.decode(String.self, forKey: .text))
         case "rows": self = .rows(try c.decode([PanelRow].self, forKey: .items), tiles: try c.decodeIfPresent(Bool.self, forKey: .tiles) ?? false)
@@ -801,8 +807,12 @@ struct BlockView: View {
         case let .toggle(id, label, on):
             Toggle(label, isOn: Binding(get: { on }, set: { model.change(id, $0 ? 1 : 0) }))
                 .font(.body.weight(.medium))
-        case let .slider(id, label, min, max, step, value):
-            SliderBlock(id: id, label: label, range: min...Swift.max(min + step, max), step: step, value: value, model: model)
+        case let .slider(id, label, min, max, step, value, track):
+            if let track, !track.isEmpty {
+                TrackSlider(id: id, label: label, range: min...Swift.max(min + step, max), step: step, value: value, track: track, model: model)
+            } else {
+                SliderBlock(id: id, label: label, range: min...Swift.max(min + step, max), step: step, value: value, model: model)
+            }
         case let .chart(chart):
             ChartBlock(chart: chart, model: model)
         case let .section(text):
@@ -932,6 +942,72 @@ struct SliderBlock: View {
             if !editing { moving = nil }
         }
         .accessibilityLabel(Text(label))
+    }
+}
+
+/// A slider whose track shows something along it, such as when a run is in the sun: bands of colour, sharp
+/// where they change, with a white thumb like the phone's own.
+struct TrackSlider: View {
+    let id: String
+    let label: String
+    let range: ClosedRange<Double>
+    let step: Double
+    let value: Double
+    let track: [PanelStop]
+    @ObservedObject var model: PanelModel
+    @State private var moving: Double?
+
+    private let thumb = CGSize(width: 38, height: 24)
+
+    /// Each colour holds until the next begins.
+    private var gradient: Gradient {
+        var stops: [Gradient.Stop] = []
+        for (i, stop) in track.enumerated() {
+            let colour = Color(hex: stop.colour)
+            stops.append(.init(color: colour, location: stop.at))
+            let end = i + 1 < track.count ? track[i + 1].at : 1
+            stops.append(.init(color: colour, location: end))
+        }
+        return Gradient(stops: stops)
+    }
+
+    var body: some View {
+        GeometryReader { geometry in
+            let width = geometry.size.width - thumb.width
+            let shown = moving ?? value
+            let share = (shown - range.lowerBound) / (range.upperBound - range.lowerBound)
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(LinearGradient(gradient: gradient, startPoint: .leading, endPoint: .trailing))
+                    .frame(height: 10)
+                    .padding(.horizontal, thumb.width / 2)
+                Capsule()
+                    .fill(.white)
+                    .frame(width: thumb.width, height: thumb.height)
+                    .shadow(color: .black.opacity(0.3), radius: 3, y: 1)
+                    .scaleEffect(moving == nil ? 1 : 1.2)
+                    .animation(.spring(response: 0.25), value: moving == nil)
+                    .offset(x: width * Swift.min(1, Swift.max(0, share)))
+            }
+            .frame(maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
+                let at = Swift.min(1, Swift.max(0, (drag.location.x - thumb.width / 2) / Swift.max(1, width)))
+                let raw = range.lowerBound + at * (range.upperBound - range.lowerBound)
+                let new = Swift.min(range.upperBound, range.lowerBound + ((raw - range.lowerBound) / step).rounded() * step)
+                if new != moving {
+                    moving = new
+                    model.change(id, new)
+                }
+            }.onEnded { _ in moving = nil })
+        }
+        .frame(height: 44)
+        .accessibilityElement()
+        .accessibilityLabel(Text(label))
+        .accessibilityAdjustableAction { direction in
+            let new = Swift.min(range.upperBound, Swift.max(range.lowerBound, value + (direction == .increment ? step : -step)))
+            model.change(id, new)
+        }
     }
 }
 
