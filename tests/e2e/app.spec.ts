@@ -1326,6 +1326,8 @@ test.describe('finding the way', () => {
 
     const handle = (await page.getByRole('button', { name: 'Shortcuts' }).boundingBox())!
     const pull = async (by: number) => {
+      // Still after the last pull, or it is taken hold of where it was.
+      await page.waitForTimeout(600)
       const { y } = (await page.locator('#sheet').boundingBox())!
       await page.mouse.move(handle.x + handle.width / 2, y + 12)
       await page.mouse.down()
@@ -1496,6 +1498,8 @@ test.describe('friends', () => {
     await page.getByRole('button', { name: 'Menu and SOS' }).filter({ visible: true }).click()
     await page.getByRole('button', { name: 'Friends' }).click()
     await expect(page.locator('#friends')).toBeVisible()
+    // Once it has slid up: measured on the way, one after the other, they seem to be apart.
+    await page.locator('#friends').evaluate((panel) => Promise.all(panel.getAnimations().map((each) => each.finished)))
     // The code box and its Join button stand level, the same height.
     const [box, join] = await Promise.all([page.locator('#friends-code').boundingBox(), page.locator('#friends-join').boundingBox()])
     expect(Math.abs(box!.height - join!.height)).toBeLessThan(1)
