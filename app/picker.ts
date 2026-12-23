@@ -82,6 +82,15 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
     problem.textContent = text
   }
   const choose = (to: Destination, limit: Difficulty | null = null) => {
+    // A way that keeps to their colours, but for a run they can't avoid, such as the one they're on: asked first.
+    const way = limit === null ? route.estimate(to) : null
+    if (way?.warns) {
+      void platform.ask({ title: t('Go with a harder run?'), message: way.why!, yes: t('Show the way'), no: t('Cancel') }).then((yes) => yes && show(to, limit))
+      return
+    }
+    show(to, limit)
+  }
+  const show = (to: Destination, limit: Difficulty | null) => {
     const trouble = route.preview(to, limit)
     explain(trouble?.text ?? null)
     if (trouble) {

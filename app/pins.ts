@@ -189,7 +189,14 @@ export async function setUpPins({ platform, pack, views, here, route, release, s
     if (!to) return
     show(to)
     // The pin's card says so if they are there, and asks first if it takes a harder run.
-    if (!fix || distance(fix, place()) >= HERE) directions(false, true)
+    if (fix && distance(fix, place()) < HERE) return
+    const there = destination()
+    const way = there ? route.estimate(there) : null
+    if (!way) return directions(false, true)
+    if (!way.warns) return directions(false, true)
+    void platform
+      .ask({ title: t('Go with a harder run?'), message: way.why!, yes: t('Show the way'), no: t('Cancel') })
+      .then((yes) => yes && directions(false, true))
   }
   const drawHome = () => byId('home').setAttribute('aria-label', t(home() ? 'Home: take me there' : 'Home: set where you’re staying'))
   drawHome()
@@ -197,9 +204,9 @@ export async function setUpPins({ platform, pack, views, here, route, release, s
   byId('pin-go').addEventListener('click', () => {
     const to = pin && destination()
     const way = to ? route.estimate(to) : null
-    if (!way?.harder) return directions(true)
+    if (!way?.harder && !way?.warns) return directions(true)
     void platform
-      .ask({ title: t('Go with a harder run?'), message: way.text, yes: t('Show the way'), no: t('Cancel') })
+      .ask({ title: t('Go with a harder run?'), message: way.why ?? way.text, yes: t('Show the way'), no: t('Cancel') })
       .then((yes) => yes && directions(true))
   })
   byId('pin-close').addEventListener('click', clear)

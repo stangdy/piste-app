@@ -61,6 +61,10 @@ export interface Trouble {
   harder: Difficulty | null
   /** There is no way at all, whatever they accept. */
   route?: false
+  /** There is a way, but it takes runs harder than they chose, such as the one they're on: they're asked first. */
+  warns?: boolean
+  /** What to ask, when it warns. */
+  why?: string
 }
 
 interface Trip {
@@ -455,6 +459,8 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
       const route = find(to)
       if ('text' in route) return route
       const text = fix ? t('About {time} away', { time: minutes(route.seconds) }) : t('About {time} away, from the {lift} lift', { time: minutes(route.seconds), lift: graph.edges[origin()!.edge]!.name ?? '' })
+      const hard = [...new Set(harderThan(hardest(), route).map((step) => lineName(step)))]
+      if (hard.length) return { text, harder: null, warns: true, why: t('The way there takes {names}, harder than you chose.', { names: hard.join(', ') }) }
       return { text, harder: null }
     },
     /** The place of this kind that is quickest to get to, keeping to their colours if any can be reached that way. Or why there isn't one. */

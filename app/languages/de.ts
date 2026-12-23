@@ -283,6 +283,7 @@ export default {
   "Add to favourites": "Zu Favoriten",
   "Saved": "Gespeichert",
   "Tap the star on a run, lift or place to keep it here.": "Tippe auf den Stern bei einer Piste, einem Lift oder einem Ort, um ihn hier zu behalten.",
+  "The way there takes {names}, harder than you chose.": "Der Weg führt über {names}, schwerer als gewählt.",
   "Go with a harder run?": "Über eine schwierigere Piste?",
   "Show the way": "Weg zeigen",
   "Recents": "Zuletzt",
