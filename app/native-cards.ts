@@ -230,6 +230,20 @@ export function useNativeCards(platform: Platform): void {
   }
   const veil = document.getElementById('veil')
   if (veil) new MutationObserver(() => stepSoon()).observe(veil, { attributes: true, attributeFilter: ['class'] })
+  // The phone draws the opening itself, over the page's, and lifts it with the page's: once the map is
+  // ready, or the first-time set-up opens.
+  cards.opening(false)
+  const setup = document.getElementById('setup')
+  const opened = () => {
+    if (veiled() && !setup?.hasAttribute('open')) return false
+    cards.opening(true)
+    return true
+  }
+  if (!opened()) {
+    const watch = new MutationObserver(() => opened() && watch.disconnect())
+    if (veil) watch.observe(veil, { attributes: true, attributeFilter: ['class'] })
+    if (setup) watch.observe(setup, { attributes: true, attributeFilter: ['open'] })
+  }
   // Reloading, as on switching resort or language: the panel slides away now, and back with the new map.
   addEventListener('pagehide', () => cards.hide())
   let stepping = false

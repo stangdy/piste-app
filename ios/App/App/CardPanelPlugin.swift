@@ -22,6 +22,8 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
         CAPPluginMethod(name: "share", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "notices", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "copy", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "opening", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "opened", returnType: CAPPluginReturnPromise),
     ]
 
     /// The next turn, along the top, while on the way.
@@ -155,6 +157,22 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
             sheet.popoverPresentationController?.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.maxY - 80, width: 1, height: 1)
             sheet.completionWithItemsHandler = { _, completed, _, _ in call.resolve(["shared": completed]) }
             top.present(sheet, animated: true)
+        }
+    }
+
+    /// The page has started: shows the opening if it isn't already (after the page reloads, say). MainViewController.swift.
+    @objc func opening(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            if let parent = self.bridge?.viewController?.view { OpeningView.show(over: parent) }
+            call.resolve()
+        }
+    }
+
+    /// The map, or the first-time set-up, is ready: the opening lifts away.
+    @objc func opened(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            OpeningView.current?.liftAway()
+            call.resolve()
         }
     }
 

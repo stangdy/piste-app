@@ -160,6 +160,8 @@ export interface Platform {
     controls(state: Controls): void
     banner(state: Banner): void
     notices(state: Notices): void
+    /** The opening: playing while the page starts, and lifted away once `ready`. */
+    opening(ready: boolean): void
     listen(listener: (event: CardEvent) => void): void
   }
   /** Only in the iPhone app: the phone's own sliding sheet for "Where to?". */

@@ -107,6 +107,9 @@ interface CardPanelPlugin {
   /** The phone's own share sheet. `shared` is false if it was closed without sharing. */
   share(options: { title: string; url: string }): Promise<{ shared: boolean }>
   copy(options: { text: string }): Promise<void>
+  /** The phone's own opening (MainViewController.swift): shown if not already, and lifted away. */
+  opening(): Promise<void>
+  opened(): Promise<void>
 }
 const Panel = registerPlugin<CardPanelPlugin>('CardPanel')
 
@@ -216,6 +219,9 @@ export function createNativePlatform(win: Window = window): Platform {
       },
       controls(state) {
         void Panel.controls(state).catch(() => {})
+      },
+      opening(ready) {
+        void (ready ? Panel.opened() : Panel.opening()).catch(() => {})
       },
       notices(state) {
         void Panel.notices(state).catch(() => {})
