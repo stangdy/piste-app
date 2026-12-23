@@ -3,15 +3,18 @@ import { shadeOver, sunAt, type HeightGrid } from '../core/sun.ts'
 import type { Box } from '../core/resort.ts'
 import type { LatLon } from '../core/types.ts'
 
-/** Sent once: the mountain, and the grid the shade is worked out on. */
+/** Sent once: the mountain, and the box the shade is worked out over. */
 export interface SunSetUp {
   grid: HeightGrid
   box: Box
-  columns: number
-  rows: number
   place: LatLon
 }
-/** Then one at a time: a time, and back comes its shade, one byte per cell, 1 for shade. */
+/** Then one at a time: a time and how fine a grid, and back comes its shade, one byte per cell, 1 for shade. */
+export interface SunAsk {
+  time: number
+  columns: number
+  rows: number
+}
 export interface SunAnswer {
   time: number
   columns: number
@@ -19,14 +22,14 @@ export interface SunAnswer {
 }
 
 let setUp: SunSetUp | null = null
-addEventListener('message', (event: MessageEvent<SunSetUp | { time: number }>) => {
+addEventListener('message', (event: MessageEvent<SunSetUp | SunAsk>) => {
   if ('grid' in event.data) {
     setUp = event.data
     return
   }
   if (!setUp) return
-  const { grid, box, columns, rows, place } = setUp
-  const { time } = event.data
+  const { grid, box, place } = setUp
+  const { time, columns, rows } = event.data
   const shade = shadeOver(box, columns, rows, grid, sunAt(time, place))
   const answer: SunAnswer = { time, columns, shade }
   postMessage(answer, { transfer: [shade.buffer] })

@@ -427,3 +427,9 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - The map can't be moved or zoomed out past its edges, flat or in 3D: `core/inside.ts` works out the ground in view (allowing for the turn and the lean) and the map library's camera is held inside the drawn ground (piste map) or the area saved for offline use (satellite and topo). `tests/e2e/edges.spec.ts` checks nothing beyond shows.
 - On iPhone, the map buttons no longer show over the opening logo, and notices stop short of the buttons down the right.
 - Andy found the limit too tight (Tignes above all): now only the middle half of the screen is held over the map, and the far ground in 3D isn't counted. Past the drawn ground the 2D piste map shows the mountains' shading on snow white, as 3D already did, instead of grey.
+
+## Opening letters and sun speed (23 Dec 2026, branch `opening-letters`)
+
+- The opening's letters each sit in an HTML box (`span.l`): iPhones run animations on the graphics chip only for boxes, not SVG drawings, so the letters keep coming while the page is busy. The opening starts from its first frame on screen (a script in `index.html` adds `.go`), and `openingPlayed` counts from then. Checked in the simulator with a 2.5 s stall at start.
+- With Reduce Motion on, the opening used to skip straight to the whole logo. Now nothing moves, but the white and the letters still fade in, in turn.
+- Sun and shade: each check stops once the line to the sun is above the highest point on the grid (about half the work by day). The day is worked out on the coarse 60 m grid first, then the fine one, and the time wanted comes first at each size, so the slider always has a near picture at once.

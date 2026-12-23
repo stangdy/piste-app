@@ -82,6 +82,13 @@ describe('inSun', () => {
     expect(inSun(ridge, PLACE, { azimuth: 270, altitude: 10 })).toBe(true)
   })
 
+  it('still sees a far, high peak just tall enough to hide a low sun', () => {
+    // The highest point anywhere, 4 km to the east: 800 m up at 4 km is just over 11° high.
+    const peak = grid((_, e) => (Math.abs(e - 4000) < 100 ? 800 : 0))
+    expect(inSun(peak, PLACE, { azimuth: 90, altitude: 10 })).toBe(false)
+    expect(inSun(peak, PLACE, { azimuth: 90, altitude: 12 })).toBe(true)
+  })
+
   it('leaves a slope facing away from a low sun in its own shade', () => {
     // Rising 40 m in every 100 m to the east, so facing west: steeper than a sun 10° up.
     const slope = grid((_, e) => e * 0.4)

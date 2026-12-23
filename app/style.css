@@ -687,13 +687,13 @@ dialog .choice { min-height: 50px; margin-bottom: 8px; padding: 8px 14px; border
 #veil:not(.go) :is(.tile, .logo, .l) { animation-play-state: paused; }
 #veil.gone { opacity: 0; }
 #veil.gone .lift { transform: translateY(-40px) scale(0.92); opacity: 0; }
+/* With Reduce Motion on, nothing moves: the logo starts whole-size, and the white and the letters fade in, in turn. */
 @media (prefers-reduced-motion: reduce) {
-  #veil .tile, #veil .logo, #veil .l { animation: none; }
-  #veil .tile { opacity: 1; }
-  #veil .logo { transform: none; }
-  #veil .l { opacity: 1; }
-  #veil, #veil .lift { transition-duration: 0.2s; }
+  #veil .logo { animation: none; transform: none; }
+  #veil .l { animation-name: veil-fade; }
+  #veil .lift { transition-property: opacity; }
 }
+@keyframes veil-fade { to { opacity: 1; } }
 /* If the app fails to start, the cover still goes, so any message shows. */
 #veil { animation: veil-safety 0.6s 9s forwards; }
 /* …but not while the first-time set-up is in front: the logo waits behind it for the map. */

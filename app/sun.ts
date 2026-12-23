@@ -6,7 +6,7 @@ import type { LatLon } from '../core/types.ts'
 import { byId } from './dom.ts'
 import type { Heights } from './resorts.ts'
 import type { Switcher } from './views/switcher.ts'
-import type { SunAnswer, SunSetUp } from './sun-worker.ts'
+import type { SunAnswer, SunAsk, SunSetUp } from './sun-worker.ts'
 
 /** The height tiles used: fine enough for ridges, few enough to read quickly. */
 const LEVEL = 12
@@ -75,20 +75,23 @@ export function setUpSun(pack: ResortPack, heights: Heights, views: Switcher, mo
   const canvas = document.createElement('canvas')
   /**
    * Each picture of the shade, by grid size and minute, once worked out. The whole day is worked out in the
-   * background as soon as the sun is shown, nearest the time asked for first, so moving the slider only swaps
-   * pictures. A time not worked out yet shows the nearest one that is, until its own comes.
+   * background as soon as the sun is shown: the time asked for first, then every ten minutes roughly (a coarse
+   * grid, a quarter of the work), then finely where the phone can afford it. So moving the slider only swaps
+   * pictures, and a time not worked out yet shows the nearest one that is, until its own comes.
    */
   const frames = new Map<string, string>()
-  // Chosen once: the helper works on one grid.
+  // Chosen once, so pictures already made stay of use.
   let chosen: number | null = null
   const size = () => (chosen ??= modest() ? COARSE : FINE)
-  const keyOf = (time: number) => `${size()}:${Math.round(time / MINUTE)}`
+  /** The grid sizes in use, roughest first. */
+  const sizes = () => [...new Set([COARSE, size()])]
+  const keyOf = (time: number, metres = size()) => `${metres}:${Math.round(time / MINUTE)}`
   let wanted: number | null = null
   let shown: string | null = null
   let painting: number | null = null
   let ahead: number[] = []
   let working: string | null = null
-  let worker: Promise<{ ask: (time: number) => void } | null> | null = null
+  let worker: Promise<{ ask: (time: number, metres: number) => void } | null> | null = null
 
   const show = (url: string) => {
     if (url === shown) return
@@ -110,48 +113,72 @@ export function setUpSun(pack: ResortPack, heights: Heights, views: Switcher, mo
     context.putImageData(image, 0, 0)
     return canvas.toDataURL()
   }
-  /** The nearest time already worked out, at the grid size in use, if one is. */
-  const nearestFrame = (time: number) => {
-    let best: [gap: number, url: string] | null = null
-    const prefix = `${size()}:`
+  /** The best picture there is for a time: its own, finest first, or else the nearest time's, finest when as near. */
+  const bestFrame = (time: number) => {
+    let best: [gap: number, metres: number, url: string] | null = null
     for (const [key, url] of frames) {
-      if (!key.startsWith(prefix)) continue
-      const gap = Math.abs(Number(key.slice(prefix.length)) * MINUTE - time)
-      if (!best || gap < best[0]) best = [gap, url]
+      const [metres, minute] = key.split(':').map(Number) as [number, number]
+      const gap = Math.abs(minute * MINUTE - time)
+      if (!best || gap < best[0] || (gap === best[0] && metres < best[1])) best = [gap, metres, url]
     }
-    return best?.[1] ?? null
+    return best?.[2] ?? null
   }
-  /** Asks for the time wanted if it isn't known yet, or else the next of the day's. */
+  /** What to work out next: the time wanted, roughly then finely; then the rest of the day the same way. */
+  const nextJob = (): [time: number, metres: number] | undefined => {
+    const [rough, fine] = [sizes()[0]!, sizes().at(-1)!]
+    if (wanted !== null) {
+      if (!frames.has(keyOf(wanted, rough))) return [wanted, rough]
+      if (!frames.has(keyOf(wanted, fine))) return [wanted, fine]
+    }
+    for (const metres of sizes()) {
+      const time = ahead.find((each) => !frames.has(keyOf(each, metres)))
+      if (time !== undefined) return [time, metres]
+    }
+    return undefined
+  }
+  /** Asks for the next picture needed, one at a time. */
   const next = () => {
     if (working || !worker) return
     void worker.then((helper) => {
       if (!helper || working) return
-      const time = wanted !== null && !frames.has(keyOf(wanted)) ? wanted : ahead.find((each) => !frames.has(keyOf(each)))
-      if (time === undefined) return
-      working = keyOf(time)
-      helper.ask(time)
+      const job = nextJob()
+      if (!job) return
+      working = keyOf(...job)
+      helper.ask(...job)
     })
   }
-  const arrived = (time: number, url: string) => {
-    frames.set(keyOf(time), url)
+  const arrived = (time: number, metres: number, url: string) => {
+    frames.set(keyOf(time, metres), url)
     working = null
-    if (wanted !== null && keyOf(wanted) === keyOf(time)) show(url)
+    if (wanted !== null) {
+      const best = bestFrame(wanted)
+      if (best) show(best)
+    }
     next()
   }
   /** The helper that works the shade out off the page; or, where there can't be one, the page itself. */
   const start = () =>
     (worker ??= ready().then((grid) => {
-      const [columns, rows] = cells(pack.terrain, size())
-      const setUp: SunSetUp = { grid, box: pack.terrain, columns, rows, place: middle }
+      const setUp: SunSetUp = { grid, box: pack.terrain, place: middle }
+      /** Which grid size a picture this many columns across was worked out on. */
+      const metresFor = (columns: number) => sizes().find((metres) => cells(pack.terrain, metres)[0] === columns) ?? size()
       try {
         const helper = new Worker(new URL('./sun-worker.ts', import.meta.url), { type: 'module' })
-        helper.addEventListener('message', (event: MessageEvent<SunAnswer>) => arrived(event.data.time, picture(event.data.shade, event.data.columns)))
+        helper.addEventListener('message', ({ data }: MessageEvent<SunAnswer>) => arrived(data.time, metresFor(data.columns), picture(data.shade, data.columns)))
         helper.postMessage(setUp)
-        return { ask: (time: number) => helper.postMessage({ time }) }
+        return {
+          ask: (time: number, metres: number) => {
+            const [columns, rows] = cells(pack.terrain, metres)
+            const ask: SunAsk = { time, columns, rows }
+            helper.postMessage(ask)
+          },
+        }
       } catch {
         return {
-          ask: (time: number) =>
-            setTimeout(() => arrived(time, picture(shadeOver(pack.terrain, columns, rows, grid, sunAt(time, middle)), columns))),
+          ask: (time: number, metres: number) => {
+            const [columns, rows] = cells(pack.terrain, metres)
+            setTimeout(() => arrived(time, metres, picture(shadeOver(pack.terrain, columns, rows, grid, sunAt(time, middle)), columns)))
+          },
         }
       }
     }))
@@ -172,7 +199,7 @@ export function setUpSun(pack: ResortPack, heights: Heights, views: Switcher, mo
       for (let at = day.rise; at <= day.set; at += EVERY * MINUTE) ahead.push(clamp(at, day))
       ahead.sort((a, b) => Math.abs(a - time) - Math.abs(b - time))
     }
-    const url = frames.get(keyOf(time)) ?? nearestFrame(time)
+    const url = bestFrame(time)
     if (url) show(url)
     void start()
     next()
