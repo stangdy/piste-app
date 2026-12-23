@@ -712,4 +712,4 @@ body:has(#setup[open]) #veil { animation-play-state: paused; }
 .native-cards dialog.native-sheet::backdrop { display: none; }
 .native-cards #side { visibility: hidden; }
 .native-cards #banner { visibility: hidden; }
-.native-cards :is(#offline-badge, #other-resort, #message, #notice, #download-problem) { visibility: hidden; }
+.native-cards :is(#sun-bar, #offline-badge, #other-resort, #message, #notice, #download-problem) { visibility: hidden; }

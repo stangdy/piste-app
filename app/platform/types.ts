@@ -1,4 +1,4 @@
-import type { Card, Piece } from '../../core/card.ts'
+import type { Card, Piece, Stop as ColourStop } from '../../core/card.ts'
 import type { Fix } from '../../core/types'
 
 export type Failure = 'unsupported' | 'denied' | 'failed'
@@ -56,6 +56,8 @@ export interface Notices {
     actions?: { id: string; label: string }[]
     /** The page's close button, if it has one. */
     close?: { id: string; label: string }
+    /** A slider under the words, by the page's input id; its track coloured in bands, if given. */
+    slider?: { id: string; label: string; min: number; max: number; step: number; value: number; track?: ColourStop[] }
   }[]
   /** From the top of the screen. Points. */
   top: number

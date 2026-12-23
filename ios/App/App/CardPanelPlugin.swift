@@ -124,7 +124,11 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
 
     private func addNotices() {
         guard let parent = bridge?.viewController else { return }
-        let host = UIHostingController(rootView: NoticesView(model: noticesModel, tap: { [weak self] id in self?.notifyListeners("tap", data: ["id": id]) }))
+        let host = UIHostingController(rootView: NoticesView(
+            model: noticesModel,
+            tap: { [weak self] id in self?.notifyListeners("tap", data: ["id": id]) },
+            change: { [weak self] id, value in self?.notifyListeners("change", data: ["id": id, "value": value]) }
+        ))
         host.view.backgroundColor = .clear
         host.sizingOptions = .intrinsicContentSize
         host.view.translatesAutoresizingMaskIntoConstraints = false
@@ -900,7 +904,7 @@ struct BlockView: View {
                 .font(.body.weight(.medium))
         case let .slider(id, label, min, max, step, value, track):
             if let track, !track.isEmpty {
-                TrackSlider(id: id, label: label, range: min...Swift.max(min + step, max), step: step, value: value, track: track, model: model)
+                TrackSlider(id: id, label: label, range: min...Swift.max(min + step, max), step: step, value: value, track: track, change: model.change)
             } else {
                 SliderBlock(id: id, label: label, range: min...Swift.max(min + step, max), step: step, value: value, model: model)
             }
@@ -1045,13 +1049,15 @@ struct TrackSlider: View {
     let step: Double
     let value: Double
     let track: [PanelStop]
-    @ObservedObject var model: PanelModel
+    let change: (String, Double) -> Void
     @State private var moving: Double?
 
     private let thumb = CGSize(width: 38, height: 24)
 
     /// Each colour holds until the next begins.
     private var gradient: Gradient {
+        // No bands given: a plain track, as the phone's own.
+        if track.isEmpty { return Gradient(colors: [Color(.systemFill), Color(.systemFill)]) }
         var stops: [Gradient.Stop] = []
         for (i, stop) in track.enumerated() {
             let colour = Color(hex: stop.colour)
@@ -1088,7 +1094,7 @@ struct TrackSlider: View {
                 let new = Swift.min(range.upperBound, range.lowerBound + ((raw - range.lowerBound) / step).rounded() * step)
                 if new != moving {
                     moving = new
-                    model.change(id, new)
+                    change(id, new)
                 }
             }.onEnded { _ in moving = nil })
         }
@@ -1097,7 +1103,7 @@ struct TrackSlider: View {
         .accessibilityLabel(Text(label))
         .accessibilityAdjustableAction { direction in
             let new = Swift.min(range.upperBound, Swift.max(range.lowerBound, value + (direction == .increment ? step : -step)))
-            model.change(id, new)
+            change(id, new)
         }
     }
 }
@@ -1358,6 +1364,18 @@ struct NoticeItem: Decodable, Equatable, Identifiable {
     var tone: String?
     var actions: [NoticeAction]?
     var close: NoticeAction?
+    var slider: NoticeSlider?
+}
+
+/// A slider under a message's words: the sun's time of day, say.
+struct NoticeSlider: Decodable, Equatable {
+    let id: String
+    let label: String
+    let min: Double
+    let max: Double
+    let step: Double
+    let value: Double
+    var track: [PanelStop]?
 }
 
 struct NoticesState: Decodable {
@@ -1376,18 +1394,21 @@ final class NoticesModel: ObservableObject {
 struct NoticesView: View {
     @ObservedObject var model: NoticesModel
     let tap: (String) -> Void
+    let change: (String, Double) -> Void
 
     private func colour(_ item: NoticeItem) -> Color {
         if item.tone == "warning" || item.symbol.hasPrefix("exclamationmark") { return .orange }
         if item.symbol.hasPrefix("checkmark") { return .green }
         if item.symbol.hasPrefix("wifi.slash") { return .secondary }
         if item.symbol.hasPrefix("mountain") { return .indigo }
+        if item.symbol.hasPrefix("sun") { return .orange }
         return .accentColor
     }
 
     var body: some View {
         VStack(spacing: 8) {
             ForEach(model.items) { item in
+              VStack(spacing: 4) {
                 HStack(spacing: 12) {
                     Image(systemName: item.symbol)
                         .font(.system(size: 20, weight: .semibold))
@@ -1421,6 +1442,10 @@ struct NoticesView: View {
                         .accessibilityLabel(Text(close.label))
                     }
                 }
+                if let slider = item.slider {
+                    TrackSlider(id: slider.id, label: slider.label, range: slider.min...Swift.max(slider.min + slider.step, slider.max), step: slider.step, value: slider.value, track: slider.track ?? [], change: change)
+                }
+              }
                 .padding(.leading, 16)
                 .padding(.trailing, item.close == nil && item.actions == nil ? 18 : 10)
                 .padding(.vertical, 12)

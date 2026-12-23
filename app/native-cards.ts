@@ -1,4 +1,4 @@
-import { toCard, type Part, type Piece } from '../core/card.ts'
+import { stops, toCard, type Part, type Piece } from '../core/card.ts'
 import { byId, setPanelComing, setPanelTop } from './dom.ts'
 import { mode } from './mode.ts'
 import type { Banner, CardEvent, Controls, Notices, Platform } from './platform/types.ts'
@@ -326,20 +326,34 @@ export function useNativeCards(platform: Platform): void {
 
   // Short messages over the map, drawn by the phone as frosted capsules along the top; the page's stay, out of
   // sight, to be read. Each says what it is with a picture: data-symbol, set on the page.
-  const NOTES = ['offline-badge', 'other-resort', 'message', 'notice', 'download-problem']
-  /** What sits along the top above the messages: the turn banner, the preview's speed, the sun's time. */
-  const ABOVE_NOTES = ['banner', 'demo-badge', 'sun-bar']
+  const NOTES = ['sun-bar', 'offline-badge', 'other-resort', 'message', 'notice', 'download-problem']
+  /** What sits along the top above the messages: the turn banner, the preview's speed. */
+  const ABOVE_NOTES = ['banner', 'demo-badge']
+  /** Where a message's words are, when it holds more than words. */
+  const WORDS: Record<string, string> = { 'other-resort': '#other-resort-text', 'sun-bar': 'p > span' }
   let noticesSent = ''
   const sendNotices = () => {
     const items: Notices['items'] = []
     for (const id of NOTES) {
       const note = byId(id)
       if (note.hidden || !note.checkVisibility()) continue
-      const text = (id === 'other-resort' ? byId('other-resort-text') : note).textContent?.trim() ?? ''
+      const words = WORDS[id]
+      const text = (words ? note.querySelector(words) : note)?.textContent?.trim() ?? ''
       if (!text) continue
       const tone = note.dataset['tone'] === 'warning' ? ('warning' as const) : undefined
       const actions = [...note.querySelectorAll<HTMLButtonElement>('button:not(.x)')].filter((button) => !button.hidden).map((button) => ({ id: button.id, label: button.textContent?.trim() ?? '' }))
       const close = note.querySelector<HTMLButtonElement>('button.x')
+      const range = note.querySelector<HTMLInputElement>('input[type=range]')
+      const track = range ? stops(range.dataset['track']) : null
+      const slider = range && {
+        id: range.id,
+        label: range.closest('label')?.textContent?.trim() ?? '',
+        min: Number(range.min),
+        max: Number(range.max),
+        step: Number(range.step) || 1,
+        value: Number(range.value),
+        ...(track && { track }),
+      }
       items.push({
         id,
         text,
@@ -347,6 +361,7 @@ export function useNativeCards(platform: Platform): void {
         ...(tone && { tone }),
         ...(actions.length > 0 && { actions }),
         ...(close && { close: { id: close.id, label: close.getAttribute('aria-label') ?? '' } }),
+        ...(slider && { slider }),
       })
     }
     const top = Math.max(
