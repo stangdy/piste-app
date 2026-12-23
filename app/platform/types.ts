@@ -169,6 +169,8 @@ export interface Platform {
   /** Only in the iPhone app: the phone's own sliding sheet for "Where to?". */
   searchSheet?: {
     open(content: SearchSheet, listener: SheetListener): void
+    /** What it would show, ahead of time, so the panel pulled up can turn into it on the way. */
+    prepare(content: SearchSheet): void
     /** Something in the way of where they chose, and perhaps a way round it, shown at the top. */
     trouble(text: string | null, anyway: SheetRow | null): void
     close(): void

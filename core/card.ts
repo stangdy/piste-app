@@ -145,6 +145,8 @@ export interface Card {
   big: boolean
   /** The whole screen, and can't be pulled away, as the first-time set-up. */
   full?: boolean
+  /** Pulled up past its full height, the card presses this, as Apple Maps' search opens when its card is pulled up. */
+  pull?: string
 }
 
 const has = (part: Part, name: string) => part.classes.includes(name)
@@ -374,11 +376,13 @@ function joined(blocks: Block[]): Block[] {
 export function toCard(name: string, part: Part, big = false): Card {
   const blocks = toBlocks(part)
   const close = blocks.find((block) => block.type === 'title' && block.close)
+  const search = blocks.find((block) => block.type === 'search')
   return {
     name,
     blocks,
     big,
     ...(close?.type === 'title' && close.close && { close: close.close }),
     ...(part.attrs['data-sheet'] === 'full' && { full: true }),
+    ...(search?.type === 'search' && { pull: search.go.id }),
   }
 }

@@ -83,9 +83,7 @@
             <button id="home" type="button" data-symbol="house.fill"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8M6 9v11h12V9M10 20v-6h4v6" /></svg></span>Home</button>
             <button id="runs" type="button" data-symbol="figure.skiing.downhill"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3c6 2-5 6 2 9s-3 6 4 9M14 4l6 16" /></svg></span>Piste</button>
             <button id="lifts" type="button" data-symbol="cablecar.fill"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7 21 3M12 5v5M7 10h10v3H7zM8 13v4h9" /></svg></span>Lift</button>
-            <button id="drop" type="button" popovertarget="pins-pop" aria-label="Your pins" data-symbol="mappin"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-7.5 7-13a7 7 0 0 0-14 0c0 5.5 7 13 7 13z" /><circle cx="12" cy="9" r="2.3" /></svg></span>Pin</button>
-            <span class="divider" aria-hidden="true"></span>
-            <button id="difficulty" type="button" popovertarget="difficulty-pop" aria-label="Difficulty: red" data-symbol="mountain.2.fill"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 19 6-10 4 6 3-4 5 8z" /></svg></span>Difficulty</button>
+            <button id="drop" type="button" popovertarget="pins-pop" aria-label="Your pins" data-symbol="mappin.and.ellipse"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-7.5 7-13a7 7 0 0 0-14 0c0 5.5 7 13 7 13z" /><circle cx="12" cy="9" r="2.3" /></svg></span>Pin</button>
           </div>
           <button id="download" class="tinted" type="button" hidden></button>
         </section>
@@ -168,12 +166,15 @@
       <button id="setup-next" type="button">Next</button>
     </dialog>
 
-    <div id="difficulty-pop" popover aria-label="Hardest run you’ll ski">
+    <dialog id="difficulty-card" aria-labelledby="difficulty-title">
+      <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><h1 id="difficulty-title">Hardest run you’ll ski</h1></form>
+      <div id="difficulty-list" data-card="rows">
       <button type="button" data-hardest="advanced" aria-label="Black"><span class="dot"></span>Everything</button>
       <button type="button" data-hardest="intermediate" aria-label="Red"><span class="dot"></span>Most runs</button>
       <button type="button" data-hardest="easy" aria-label="Blue"><span class="dot"></span>Easy runs</button>
       <button type="button" data-hardest="novice" aria-label="Green"><span class="dot"></span>Gentle only</button>
-    </div>
+      </div>
+    </dialog>
 
     <div id="pins-pop" popover aria-label="Your pins">
       <div id="pins-list"></div>
@@ -314,6 +315,7 @@
       <button id="open-sos" type="button" data-tone="danger" data-symbol="cross.fill">SOS: get help</button>
       <button id="open-friends" class="plain" type="button" data-card="row" data-symbol="person.2.fill" data-colour="#34c759">Friends</button>
       <button id="switch-resort" class="plain" type="button" data-card="row" data-symbol="mountain.2.fill" data-colour="#0a84ff">Switch resort</button>
+      <button id="open-difficulty" class="plain" type="button" data-card="row" data-symbol="mountain.2.fill">Difficulty</button>
       <button id="switch-language" class="plain" type="button" data-card="row" data-symbol="globe" data-colour="#5e5ce6">Language</button>
       <button id="open-webcams" class="plain" type="button" hidden data-card="row" data-symbol="video.fill" data-colour="#ff9f0a">Webcams</button>
       <div class="group">

@@ -188,3 +188,9 @@ it('keeps a text box and its button side by side', () => {
   const join = part('div', {}, part('input', { id: 'code', attrs: { type: 'text', placeholder: 'Group code', value: '' } }), text('button', 'Join', { id: 'join', classes: ['plain'] }))
   expect(toBlocks(join)).toEqual([{ type: 'field', id: 'code', label: 'Group code', value: '', go: { id: 'join', label: 'Join', style: 'secondary' } }])
 })
+
+it('opens the search when a card with a search bar is pulled up, and only then', () => {
+  const find = part('div', { attrs: { 'data-card': 'search' } }, text('button', 'Where to?', { id: 'go' }))
+  expect(toCard('browse', part('section', {}, find)).pull).toBe('go')
+  expect(toCard('line', part('section', {}, text('p', 'La Chapelle'))).pull).toBeUndefined()
+})

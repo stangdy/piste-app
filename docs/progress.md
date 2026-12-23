@@ -441,3 +441,11 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - Map credits: one short line in a small frosted capsule ("© OpenStreetMap · © IGN", from `shortCredit` in `core/credit.ts`); the full wording is its accessible label and stays in the menu.
 - Rule (in CLAUDE.md): a run's colour is its dot, never "red run" in words. `lineName()` names a line beside its dot; card titles carry the mark (`mark` on the title block) and the phone draws it before the name. Only sentences where the colour is the point (warnings, "steeper than most red runs") keep the word.
 - iPhone: a sheet opened from another (menu → Friends, Switch resort, Language…) now changes in place, as in Apple Maps, instead of closing and reopening, so the map's own panel no longer shows between.
+
+## 23 Dec 2026: Where to card
+
+- Difficulty moved from the card into the menu: a row showing the colour and words ("Difficulty · Most runs") that opens its own small card of four choices.
+- The card's icons now match the search's (Home #0a84ff, Pin #d6246e with mappin.and.ellipse, Lift purple, same symbol size).
+- Pulling the card up opens the search. On iPhone the search's contents fade in through the card as it rises (PullOverlay in CardPanelPlugin.swift, fed by SearchSheet.prepare), and a picture of the screen covers the handover.
+- "Save maps offline" no longer gives the size.
+

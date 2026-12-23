@@ -1,5 +1,4 @@
 import { destinations, type Destination } from '../core/places.ts'
-import { popOut } from './popout.ts'
 import { en, t } from './i18n.ts'
 import type { Difficulty } from '../core/graph.ts'
 import type { Place, ResortPack } from '../core/resort.ts'
@@ -9,7 +8,7 @@ import type { Platform } from './platform/types.ts'
 import { light, savedHardest } from './difficulty.ts'
 import { COLOURS } from './views/layers.ts'
 import type { RouteGuide } from './route.ts'
-import { colourName, metres, runName, sign } from './words.ts'
+import { metres, runName, sign } from './words.ts'
 import { findByName, remember } from '../core/search.ts'
 import { distance, nearestOnPath } from '../core/geo.ts'
 import type { Fix } from '../core/types.ts'
@@ -244,6 +243,10 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
     if (what === 'friend') group?.goTo(value)
   }
 
+  // The phone's panel, pulled up, turns into the list on the way, so it needs to know what the list shows:
+  // told once the rest is set up, which the list draws on.
+  if (sheet) setTimeout(() => sheet.prepare(content()), 2000)
+
   /** Opens the list, at one group of places if that is what they asked for. */
   const open = (kind?: Destination['kind']) => {
     explain(null)
@@ -319,16 +322,16 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
   byId('runs').addEventListener('click', () => open('run'))
   byId('lifts').addEventListener('click', () => open('lift'))
 
-  // The hardest run they'll ski: a shortcut shows it in its colour, and it is kept for next time.
+  // The hardest run they'll ski: chosen from the menu, whose line shows it in its colour, and kept for next time.
   const limits = [...picker.querySelectorAll<HTMLInputElement>('input[name="hardest"]')]
   const kept = await savedHardest(platform)
-  const button = byId('difficulty')
-  const pop = byId('difficulty-pop')
-  const choices = [...pop.querySelectorAll<HTMLElement>('[data-hardest]')]
+  const row = byId('open-difficulty')
+  const card = byId('difficulty-card') as HTMLDialogElement
+  const choices = [...card.querySelectorAll<HTMLElement>('[data-hardest]')]
   const showLimit = () => {
     const level = limits.find((input) => input.checked)!.value as Difficulty
-    button.style.setProperty('--run', COLOURS[level])
-    button.setAttribute('aria-label', t('Difficulty: {colour}', { colour: colourName(level) }))
+    row.dataset['colour'] = COLOURS[level]
+    row.textContent = `${t('Difficulty')} · ${choices.find((choice) => choice.dataset['hardest'] === level)!.textContent}`
     light(choices, level)
     onHardest(level)
   }
@@ -339,13 +342,16 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
       showLimit()
     })
   }
-  const popped = popOut(button, pop)
+  row.addEventListener('click', () => {
+    ;(byId('about') as HTMLDialogElement).close()
+    card.showModal()
+  })
   for (const choice of choices) {
     choice.addEventListener('click', () => {
       const input = limits.find(({ value }) => value === choice.dataset['hardest'])!
       input.checked = true
       input.dispatchEvent(new Event('change'))
-      popped.glideAway()
+      card.close()
     })
   }
   showLimit()

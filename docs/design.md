@@ -31,6 +31,8 @@ Andy's decisions so far, gathered from feedback. Follow them in every change; as
 - Rounded like Apple's, frosted glass on iOS 26, follow the finger, and stop at the bottom of their visible part, as in Apple Maps.
 - Every card has the grabber to slide it down; no ✕ where sliding does the job.
 - Text stays normal size unless glove mode is on. Big figures are only for the route summary (as in Apple Maps' trip card); a run's or a lift's figures are details: normal size, spread across and centred, whether there are three or four.
+- The Where to card holds only the search bar, the menu button and four shortcuts (Home, Piste, Lift, Pin). Their round icons match the search's own (same colours, symbols and size). Difficulty lives in the menu.
+- Pulled up past its height, the Where to card turns into the search on the way, as in Apple Maps: the search fades in through it, so nothing blank shows.
 - A card opened from another changes into it in place, with a cross-fade:
   - never close one and open the next;
   - never let pieces slide in from below;

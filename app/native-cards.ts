@@ -180,7 +180,7 @@ export function useNativeCards(platform: Platform): void {
   }
   const watch = { subtree: true, childList: true, characterData: true, attributes: true }
   new MutationObserver(soon).observe(sheet, watch)
-  for (const id of ['difficulty-pop', 'pins-pop']) new MutationObserver(soon).observe(byId(id), watch)
+  for (const id of ['pins-pop']) new MutationObserver(soon).observe(byId(id), watch)
   new MutationObserver(soon).observe(document.body, { attributes: true, attributeFilter: ['data-mode', 'class'] })
 
   // A panel on the page, such as the menu, opens as the phone's own sheet over the panel, drawn the same way

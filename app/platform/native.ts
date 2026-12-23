@@ -76,6 +76,7 @@ function outOfSight(options: { requestPermissions: boolean; distanceFilter?: num
 /** The phone's own sliding sheet for "Where to?": the app's own small plugin, in ios/App/App/SearchSheetPlugin.swift. */
 interface SearchSheetPlugin {
   open(content: SearchSheet): Promise<void>
+  prepare(content: SearchSheet): Promise<void>
   trouble(options: { text: string | null; anyway: SheetRow | null }): Promise<void>
   close(): Promise<void>
   addListener(event: 'pick' | 'remove', listener: (data: { id: string }) => void): Promise<PluginListenerHandle>
@@ -241,6 +242,9 @@ export function createNativePlatform(win: Window = window): Platform {
       open(content, listener) {
         sheetListener = listener
         void Sheet.open(content).catch(() => {})
+      },
+      prepare(content) {
+        void Sheet.prepare(content).catch(() => {})
       },
       trouble(text, anyway) {
         void Sheet.trouble({ text, anyway }).catch(() => {})

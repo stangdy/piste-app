@@ -87,7 +87,7 @@ button svg { display: block; width: 24px; height: 24px; fill: none; stroke: curr
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .glass:not(.gloves), .glass:not(.gloves) :is(#sheet, dialog) { --panel: #fff; --dark: rgb(16 36 63); }
 }
-button:not(.plain, .chip, .soft, .tinted, .x, .grab, .tile, .choice, .setup-card, .levels *, #difficulty-pop *, #pins-pop *, #go, #grabber, #side *, #shortcuts *), .disc, .call { box-shadow: var(--gleam); }
+button:not(.plain, .chip, .soft, .tinted, .x, .grab, .tile, .choice, .setup-card, .levels *, #pins-pop *, #go, #grabber, #side *, #shortcuts *), .disc, .call { box-shadow: var(--gleam); }
 
 /* Along the top */
 #top {
@@ -226,12 +226,10 @@ body:not(.demo) #demo-badge { display: none; }
 #shortcuts button { display: grid; flex: 1; justify-items: center; gap: 5px; min-height: 0; padding: 0; background: none; color: var(--ink); font-size: 13px; font-weight: 500; }
 .disc { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--disc); color: #fff; font-size: 17px; font-weight: 700; }
 .disc svg { width: 27px; height: 27px; }
-#home { --disc: #0071e3; }
+#home { --disc: #0a84ff; }
 #runs { --disc: #0f766e; }
-#lifts { --disc: #6b3fa0; }
-#difficulty { --disc: var(--run, #e0202b); }
-#shortcuts .divider { flex: none; width: 1.5px; height: 44px; margin: 6px 2px 0; border-radius: 1px; background: #c7c7cc; }
-#drop { --disc: #c9005f; }
+#lifts { --disc: #5b1a8b; }
+#drop { --disc: #d6246e; }
 #download { width: 100%; margin-top: 12px; font-variant-numeric: tabular-nums; }
 /* Glove mode has no handle to bring them back with. */
 body.folded:not(.gloves) #shortcuts { display: none; }
@@ -589,11 +587,11 @@ dialog .choice { min-height: 50px; margin-bottom: 8px; padding: 8px 14px; border
 
 
 /* Difficulty: the colours they'll ski are lit, the harder ones greyed */
-:is(#difficulty-pop, #pins-pop) { position: fixed; inset: auto; margin: 0; padding: 10px; border: none; border-radius: 40px; background: rgba(255,255,255,0.82); backdrop-filter: blur(20px) saturate(1.8); -webkit-backdrop-filter: blur(20px) saturate(1.8); box-shadow: 0 10px 30px rgba(0,0,0,0.22);
+#pins-pop { position: fixed; inset: auto; margin: 0; padding: 10px; border: none; border-radius: 40px; background: rgba(255,255,255,0.82); backdrop-filter: blur(20px) saturate(1.8); -webkit-backdrop-filter: blur(20px) saturate(1.8); box-shadow: 0 10px 30px rgba(0,0,0,0.22);
   opacity: 0; translate: 0 12px; transition: opacity 0.22s, translate 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2), scale 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2), display 0.28s allow-discrete, overlay 0.28s allow-discrete; }
-:is(#difficulty-pop, #pins-pop):popover-open { display: grid; gap: 10px; opacity: 1; translate: 0 0; @starting-style { opacity: 0; translate: 0 12px; scale: 0.6; } }
-:is(#difficulty-pop, #pins-pop) { transform-origin: 50% 100%; }
-:is(#difficulty-pop, #pins-pop).leaving { opacity: 0; scale: 0.35; translate: 0 26px; transition: opacity 0.3s ease-in, scale 0.32s cubic-bezier(0.4, 0, 0.2, 1), translate 0.32s cubic-bezier(0.4, 0, 0.2, 1); }
+#pins-pop:popover-open { display: grid; gap: 10px; opacity: 1; translate: 0 0; @starting-style { opacity: 0; translate: 0 12px; scale: 0.6; } }
+#pins-pop { transform-origin: 50% 100%; }
+#pins-pop.leaving { opacity: 0; scale: 0.35; translate: 0 26px; transition: opacity 0.3s ease-in, scale 0.32s cubic-bezier(0.4, 0, 0.2, 1), translate 0.32s cubic-bezier(0.4, 0, 0.2, 1); }
 #pins-pop { border-radius: 30px; max-width: calc(100vw - 16px); }
 #pins-list { display: grid; gap: 6px; max-height: 50vh; overflow: hidden auto; }
 #pins-list:empty { display: none; }
@@ -604,12 +602,12 @@ dialog .choice { min-height: 50px; margin-bottom: 8px; padding: 8px 14px; border
 #pins-list:not(:empty) + #drop-pin { margin-top: 4px; box-shadow: 0 -1px 0 var(--line); border-radius: 0 0 28px 28px; }
 #drop-pin .mark { background: var(--accent); }
 .levels button { width: 56px; height: 56px; min-height: 0; padding: 0; border-radius: 50%; background: var(--run); box-shadow: none; transition: filter 0.2s, opacity 0.2s, scale 0.2s; }
-:is(#difficulty-pop, .levels) button.off { filter: grayscale(1); opacity: 0.3; }
+:is(#difficulty-list, .levels) button.off { filter: grayscale(1); opacity: 0.3; }
 /* In the pop-out, a few words beside each colour say how hard it is. */
-#difficulty-pop { gap: 4px; padding: 8px; border-radius: 34px; }
-#difficulty-pop button { display: flex; align-items: center; gap: 12px; min-height: 0; padding: 4px 18px 4px 4px; border-radius: 30px; background: transparent; color: var(--ink); font-size: 17px; font-weight: 600; white-space: nowrap; box-shadow: none; transition: filter 0.2s, opacity 0.2s; }
-#difficulty-pop .dot { width: 52px; height: 52px; flex: none; border-radius: 50%; background: var(--run); transition: scale 0.2s, box-shadow 0.2s; }
-.levels button[aria-pressed='true'], #difficulty-pop button[aria-pressed='true'] .dot { scale: 1.12; box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--run); }
+#difficulty-list { display: grid; gap: 4px; }
+#difficulty-list button { display: flex; align-items: center; gap: 12px; min-height: 0; padding: 4px 18px 4px 4px; border-radius: 30px; background: transparent; color: var(--ink); font-size: 17px; font-weight: 600; white-space: nowrap; box-shadow: none; transition: filter 0.2s, opacity 0.2s; }
+#difficulty-list .dot { width: 52px; height: 52px; flex: none; border-radius: 50%; background: var(--run); transition: scale 0.2s, box-shadow 0.2s; }
+.levels button[aria-pressed='true'], #difficulty-list button[aria-pressed='true'] .dot { scale: 1.12; box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--run); }
 
 /* First-time set-up: a full page, a step at a time */
 #setup { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: max(14px, env(safe-area-inset-top)) 22px max(22px, env(safe-area-inset-bottom)); border: none; border-radius: 0; background: linear-gradient(#eef3fa, #fff 45%); color: var(--ink);

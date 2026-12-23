@@ -52,6 +52,8 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
     static let fitted = UISheetPresentationController.Detent.Identifier("fitted")
 
     private let model = PanelModel()
+    /// How far the panel has been pulled past its height towards the search, which shows through it as it goes.
+    private let pullModel = PullModel()
     private var host: UIHostingController<PanelView>?
     private var watching: AnyCancellable?
     private var link: CADisplayLink?
@@ -64,6 +66,12 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
     static let compact = UISheetPresentationController.Detent.Identifier("compact")
     static let half = UISheetPresentationController.Detent.Identifier("half")
     static let full = UISheetPresentationController.Detent.Identifier("full")
+    /// Past its full height, for a card that opens the search when pulled up.
+    static let pulled = UISheetPresentationController.Detent.Identifier("pulled")
+    /// The panel was just pulled up into the search, so the search takes its place.
+    static var pulledUp = false
+    /// A picture of the pulled-up panel, left on screen while the search fades in over it, so nothing blank shows between.
+    static var pullCover: UIView?
 
     override public func load() {
         model.tap = { [weak self] id in self?.notifyListeners("tap", data: ["id": id]) }
@@ -191,7 +199,17 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
 
     @objc func hide(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
-            self.host?.dismiss(animated: true)
+            if CardPanelPlugin.pulledUp, let window = self.host?.view.window, let cover = window.snapshotView(afterScreenUpdates: false) {
+                // Pulled up into the search, which it now looks like: goes at once, leaving a picture of the screen until the search is up.
+                cover.frame = window.bounds
+                window.addSubview(cover)
+                CardPanelPlugin.pullCover = cover
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { if CardPanelPlugin.pullCover === cover { cover.removeFromSuperview(); CardPanelPlugin.pullCover = nil } }
+                self.host?.dismiss(animated: false)
+                self.pullModel.progress = 0
+            } else {
+                self.host?.dismiss(animated: true)
+            }
             self.host = nil
             self.link?.invalidate()
             self.link = nil
@@ -409,7 +427,7 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { if self.host == nil { self.present() } }
             return
         }
-        let host = UIHostingController(rootView: PanelView(model: model))
+        let host = UIHostingController(rootView: PanelView(model: model, pull: pullModel))
         host.overrideUserInterfaceStyle = .light
         // From iOS 26 the sheet itself is Liquid Glass, see-through over the map as in Apple Maps; a colour here would cover it.
         if #available(iOS 26, *) { host.view.backgroundColor = .clear } else { host.view.backgroundColor = .systemBackground }
@@ -440,6 +458,9 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
             min(sizes.full, context.maximumDetentValue)
         }
         var detents = [full]
+        // Pulled up past its height, as Apple Maps' card: the search opens in its place.
+        let pulls = model.card.pull != nil
+        if pulls { detents.append(.custom(identifier: CardPanelPlugin.pulled) { context in context.maximumDetentValue }) }
         // A long card opens half way, as Apple Maps' do, leaving the map in view; pulled up, it shows the rest.
         let screen = host?.view.window?.bounds.height ?? UIScreen.main.bounds.height
         if sizes.full > screen * 0.55 {
@@ -456,7 +477,7 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
         sheet.animateChanges {
             sheet.detents = detents
             // The map behind stays in use at every size.
-            sheet.largestUndimmedDetentIdentifier = CardPanelPlugin.full
+            sheet.largestUndimmedDetentIdentifier = pulls ? CardPanelPlugin.pulled : CardPanelPlugin.full
             if let selecting { sheet.selectedDetentIdentifier = selecting }
             else if !detents.contains(where: { $0.identifier == sheet.selectedDetentIdentifier }) { sheet.selectedDetentIdentifier = CardPanelPlugin.full }
             sheet.invalidateDetents()
@@ -465,6 +486,11 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
 
     /// Pulled down to just its top, a card that can be closed closes, as Apple's do.
     public func sheetPresentationControllerDidChangeSelectedDetentIdentifier(_ sheet: UISheetPresentationController) {
+        if sheet.selectedDetentIdentifier == CardPanelPlugin.pulled, let pull = model.card.pull {
+            CardPanelPlugin.pulledUp = true
+            notifyListeners("tap", data: ["id": pull])
+            return
+        }
         guard sheet.selectedDetentIdentifier == CardPanelPlugin.compact, let close = model.card.close else { return }
         notifyListeners("tap", data: ["id": close])
     }
@@ -481,6 +507,7 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
             // Buttons kept above the panel move with it, in the same frame.
             if controlsModel.state.abovePanel != nil { placeControls() }
         }
+        followPull(top, in: view.window!)
         guard abs(top - lastTop) >= 0.5 else {
             // Come to rest: where it really is, in place of the last guess ahead.
             if abs(top - lastSent) >= 0.5 { send(top) }
@@ -489,6 +516,21 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
         // The page draws a moment after hearing, so on the move it is told where the panel is about to be.
         let speed = now > lastTime ? (top - lastTop) / CGFloat(now - lastTime) : 0
         send(top + max(-40, min(40, speed * CardPanelPlugin.lead)))
+    }
+
+    /// Past its own height, a card with a search turns into the search, more of it the further it goes.
+    private func followPull(_ top: CGFloat, in window: UIWindow) {
+        guard model.card.pull != nil else {
+            if pullModel.progress != 0 { pullModel.progress = 0 }
+            return
+        }
+        let height = window.bounds.height
+        let fullTop = height - min(model.sizes.full, height)
+        let largeTop = window.safeAreaInsets.top + 10
+        let travelled = fullTop > largeTop ? (fullTop - top) / (fullTop - largeTop) : 0
+        let progress = min(1, max(0, (travelled - 0.1) / 0.75))
+        if progress > 0, pullModel.progress == 0, let content = SearchSheetPlugin.lastContent { pullModel.preview.content = content }
+        if abs(progress - pullModel.progress) >= 0.01 || (progress == 0) != (pullModel.progress == 0) { pullModel.progress = progress }
     }
 
     /// How far ahead, in seconds, a moving panel's place is told: about the time the page takes to draw it.
@@ -672,6 +714,7 @@ struct PanelCard: Decodable {
     var close: String?
     var big = false
     var full: Bool?
+    var pull: String?
 }
 
 struct PanelSizes: Equatable {
@@ -698,8 +741,15 @@ private struct BottomsKey: PreferenceKey {
 private let TOP: CGFloat = 22
 private let BOTTOM: CGFloat = 12
 
+/// How far a card with a search has been pulled up past its height, 0 to 1, and the search it is turning into.
+final class PullModel: ObservableObject {
+    @Published var progress: CGFloat = 0
+    let preview = SheetModel()
+}
+
 struct PanelView: View {
     @ObservedObject var model: PanelModel
+    var pull: PullModel? = nil
 
     var body: some View {
         if model.card.full == true { FullScreenView(model: model) } else { panel }
@@ -730,6 +780,7 @@ struct PanelView: View {
         .scrollDisabledWhenFits()
         .dynamicTypeSize(model.card.big ? .xxLarge : .large)
         .controlSize(.large)
+        .overlay { if let pull { PullOverlay(pull: pull) } }
         .onPreferenceChange(BottomsKey.self) { bottoms in
             let blocks = model.card.blocks
             let last = bottoms.keys.max().flatMap { bottoms[$0] } ?? 0
@@ -738,6 +789,22 @@ struct PanelView: View {
             let top = index.flatMap { bottoms[$0] } ?? 0
             let sizes = PanelSizes(compact: top > 0 ? top + BOTTOM : 0, full: last + BOTTOM)
             if sizes != model.sizes { model.sizes = sizes }
+        }
+    }
+}
+
+/// The search showing through a card as it is pulled up into it, so the card turns into the search on the way.
+private struct PullOverlay: View {
+    @ObservedObject var pull: PullModel
+    var body: some View {
+        if pull.progress > 0 {
+            ZStack(alignment: .top) {
+                Color(.systemGroupedBackground)
+                if SearchSheetPlugin.lastContent != nil { SearchSheetView(model: pull.preview, preview: true).padding(.top, 14) }
+            }
+            .opacity(pull.progress)
+            .allowsHitTesting(false)
+            .ignoresSafeArea()
         }
     }
 }
@@ -857,7 +924,8 @@ struct BlockView: View {
                         VStack(spacing: 6) {
                             ZStack {
                                 Circle().fill(item.colour.map(Color.init(hex:)) ?? Color(.systemBlue))
-                                Image(systemName: item.symbol ?? "circle").font(.system(size: 21, weight: .semibold)).foregroundStyle(.white)
+                                // As the search's own (SearchSheetPlugin.swift's Badge), so the two match.
+                                Image(systemName: item.symbol ?? "circle").font(.system(size: (model.card.big ? 64 : 52) * 0.45, weight: .semibold)).foregroundStyle(.white)
                             }
                             .frame(width: model.card.big ? 64 : 52, height: model.card.big ? 64 : 52)
                             Text(item.label).font(.footnote).foregroundStyle(Color(.secondaryLabel)).lineLimit(1).minimumScaleFactor(0.75)

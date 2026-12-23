@@ -77,10 +77,9 @@ export async function setUpDownload(platform: Platform, sizes: Map<string, numbe
 
   const show = () => {
     const percent = Math.floor((1 - missing.length / tiles.length) * 100)
-    const size = Math.max(1, Math.round(missing.reduce((sum, url) => sum + sizes.get(url)!, 0)))
     const done = missing.length === 0
     button.hidden = done || (!online && !running)
-    button.textContent = running ? t('Saving maps {percent}%: tap to pause', { percent }) : t('Save maps offline ({size} MB)', { size })
+    button.textContent = running ? t('Saving maps {percent}%: tap to pause', { percent }) : t('Save maps offline')
     status.textContent = done
       ? t('Satellite and topo maps saved')
       : problem || (percent > 0 ? t('Maps {percent}% saved', { percent }) : t('Satellite and topo maps not saved yet'))
