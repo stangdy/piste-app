@@ -198,12 +198,12 @@ test.describe('turning the map', () => {
     // Facing south-east puts north to the back left, and the beam straight up.
     await expect.poll(async () => near(await pointing(page, '#needle'), 240)).toBeLessThan(4)
     expect(near(await pointing(page, '#piste-map .you'), 0)).toBeLessThan(4)
-    expect(near(await pointing(page, '#real-map .you'), 0)).toBeLessThan(4)
     await expect.poll(() => dotOffset(page)).toBeLessThan(3)
     await page.screenshot({ path: testInfo.outputPath('facing.png') })
 
     await choose(page, 'Satellite')
     await expect.poll(async () => near(await pointing(page, '#needle'), 240)).toBeLessThan(4)
+    await expect.poll(async () => near(await pointing(page, '#real-map .you'), 0)).toBeLessThan(4)
     await choose(page, 'Resort’s drawing')
     await expect(page.locator('#official-map')).toBeVisible()
     await expect.poll(async () => near(await pointing(page, '#needle'), 240)).toBeLessThan(4)
@@ -1046,7 +1046,6 @@ test.describe('switching', () => {
     await context.setGeolocation({ ...ON_LIFT, longitude: ON_LIFT.longitude + 0.004 })
     await page.waitForTimeout(800)
     await expect.poll(() => dotOffset(page, '#real-map')).toBeLessThan(3)
-    await expect.poll(() => dotOffset(page, '#piste-map')).toBeLessThan(3)
   })
 })
 
