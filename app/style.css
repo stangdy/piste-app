@@ -675,7 +675,8 @@ dialog .choice { min-height: 50px; margin-bottom: 8px; padding: 8px 14px; border
 /* Each letter in a box of its own: iPhones run an animation on the graphics chip only for boxes like these, not for drawings, so the letters keep coming while the page is busy loading. */
 #veil .l { position: absolute; inset: 0; }
 #veil .logo { position: relative; display: block; width: 300px; aspect-ratio: 572 / 158; will-change: transform; transform-origin: 79.7px 41.4px; transform: translateX(70.3px) scale(0.65); animation: veil-settle 0.7s 0.5s var(--ease) forwards; }
-#veil .l { opacity: 0; will-change: transform, opacity; animation: veil-rise 0.42s var(--ease) forwards; }
+/* Not quite invisible: an iPhone leaves a fully see-through layer undrawn, then has to draw it when it appears, which waits for the busy page. */
+#veil .l { opacity: 0.004; will-change: transform, opacity; animation: veil-rise 0.42s var(--ease) forwards; }
 #veil .l:nth-child(2) { animation-delay: 0.8s; }
 #veil .l:nth-child(3) { animation-delay: 0.87s; }
 #veil .l:nth-child(4) { animation-delay: 0.94s; }
@@ -683,7 +684,7 @@ dialog .choice { min-height: 50px; margin-bottom: 8px; padding: 8px 14px; border
 #veil .l:nth-child(6) { animation-delay: 1.08s; }
 @keyframes veil-whiten { to { opacity: 1; } }
 @keyframes veil-settle { to { transform: none; } }
-@keyframes veil-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes veil-rise { from { opacity: 0.004; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 #veil:not(.go) :is(.tile, .logo, .l) { animation-play-state: paused; }
 #veil.gone { opacity: 0; }
 #veil.gone .lift { transform: translateY(-40px) scale(0.92); opacity: 0; }
