@@ -1,0 +1,45 @@
+# How Ma Piste looks and moves
+
+Andy's decisions so far, gathered from feedback. Follow them in every change; ask before going against one.
+
+## Overall
+
+- It should feel like a current Apple app, Apple Maps above all: frosted glass, soft shadows, rounded corners, smooth motion.
+- Nothing snaps or pops. Everything that comes or goes slides or fades. Check the change itself, not only where it ends: film it in the simulator.
+- On iPhone, as much as possible is drawn natively: cards, buttons down the right, compass, notices, the sun bar, the opening logo.
+- Light mode only. The iPhone app forces light (`UIUserInterfaceStyle`), and the bar behind the clock is light grey/white, not dark blue.
+- Large controls, usable with gloves, from 360 px wide. Glove mode makes them bigger. Glove mode and SOS always stay.
+- Plain words over numbers in controls (Slow/Fast, not 4×).
+
+## Fonts
+
+- The phone's own font everywhere: San Francisco on iPhone, Roboto on Android (`-apple-system, system-ui` on the page; `FONT = ['system-ui']` on the maps). There's no font server, so labels work offline.
+- Map labels follow Apple Maps:
+  - **Runs**: name written along the line itself, following its bends and repeated every so often, with a soft white glow.
+  - **Lifts**: in capitals, a little spaced, purple with the same glow.
+  - **Peaks**: spaced capitals, like an old paper map.
+  - **Villages**: dark grey, larger than anything else, placed first.
+
+## Colour
+
+- A run's colour is its coloured dot (`sign()`), never words like "red run". Name a line with `lineName()`. The words appear only where the colour is the point of a sentence.
+- Run colours: `COLOURS` in `app/views/layers.ts`. Lifts are purple (`LIFT_COLOUR`). Accent blue is `#0071e3`.
+- No yellow highlighting. To pick out a route or a run, dim everything else.
+
+## Cards (bottom sheets)
+
+- Rounded like Apple's, frosted glass on iOS 26, follow the finger, and stop at the bottom of their visible part, as in Apple Maps.
+- Every card has the grabber to slide it down; no ✕ where sliding does the job.
+- A card opened from another changes into it in place, with a cross-fade:
+  - never close one and open the next;
+  - never let pieces slide in from below;
+  - the page's own copy stays hidden from the first frame.
+
+## On the map
+
+- Credits: one short line ("© OpenStreetMap · © IGN") in a small frosted box, bottom left. The full wording is in the menu.
+- No picture-in-picture corner map. Maps switch from the layers button.
+- The camera can't go far past the mapped area, in 2D or 3D. Beyond it, the hillshade keeps the ground from going grey.
+- 3D: a dramatic, low angle. A detailed piste map: trees, chalets with windows and stone, moving lifts with loops at each end, cars and buses on the roads.
+- Your position is a 3D puck, like Apple Maps, and friends get the same.
+- Notices are native frosted capsules along the top, clear of the buttons down the right. None during a preview.
