@@ -1074,7 +1074,7 @@ test.describe('official map', () => {
     await choose(page, 'Resort’s drawing')
     await expect(page.locator(RESORT)).toHaveAttribute('data-ready', '')
     await shown(page, 'Resort’s drawing')
-    await expect(page.locator('#map-credit')).toContainText('Official map')
+    await expect(page.locator('#map-credit')).toHaveAttribute('aria-label', /^Official map/)
     await expect(page.locator('#notice')).toBeHidden()
     await keptFile(page, 'official-map')
     await expect.poll(() => dotOffset(page, RESORT)).toBeLessThan(3)

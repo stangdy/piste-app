@@ -438,3 +438,4 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - On iPhone the map-wide sun bar is now a native bubble with a native slider, among the other notices; it slides in and out instead of vanishing. Notices can carry a slider (`slider` on a notice item).
 - Removed the small satellite square in the bottom-left corner; maps switch from the layers button. The other map now waits hidden and is only moved when it comes on screen.
 - iPhone: going from one sheet to another (menu → Switch resort) no longer flashes the next sheet up and away; a change-over under way opens once with the latest content (`comingSheet`).
+- Map credits: one short line in a small frosted capsule ("© OpenStreetMap · © IGN", from `shortCredit` in `core/credit.ts`); the full wording is its accessible label and stays in the menu.

@@ -1,3 +1,4 @@
+import { shortCredit } from '../core/credit.ts'
 import type { ResortPack } from '../core/resort.ts'
 import { t } from './i18n.ts'
 import type { Detail } from './detail.ts'
@@ -76,7 +77,10 @@ export async function setUpChooser({ platform, pack, views, pisteMap, realMap, s
     byId('tilt').hidden = byId('tilt-row').hidden = flat
     byId('places-row').hidden = views.main !== pisteMap
     const credits = onPisteSide() ? pack.attribution : [pack.attribution[0], pack.baseMaps[base]!.attribution]
-    byId('map-credit').textContent = flat ? pack.official!.credit : credits.join(' · ')
+    const full = flat ? [pack.official!.credit] : credits.filter((credit) => credit !== undefined)
+    const credit = byId('map-credit')
+    credit.textContent = shortCredit(full)
+    credit.setAttribute('aria-label', full.join(' · '))
     onChange()
   }
 
