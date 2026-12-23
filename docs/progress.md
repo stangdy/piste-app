@@ -406,3 +406,8 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 
 - The big photo letters can be searched for and navigated to, under what they say ("#Ste FOY", "#TIGNES"), with a camera badge, in their own "Big letters for photos" group (`signName` in `core/signs.ts`, added in `destinations` in `core/places.ts`). French and German words added.
 - Andy asked why navigating doesn't need "Always Allow": iPhone keeps giving location in the background to a session the user started in the app (blue badge), as Apple Maps does. Always is only asked for when friends sharing starts.
+
+## Lift names without codes (23 Dec 2026, branch `lift-names`)
+
+- The pack drops the type codes French maps put in front of lift names, and the "des"/"du" left behind: "TSD6 Chaudannes" is "Chaudannes", "TCD10 des Boisses" is "Boisses" (`liftName` in `core/names.ts`, with tests). 12 Tignes lifts renamed in `resort.json`; the pack changed in names only.
+- `docs/adding-a-resort.md` brought up to date with what we've built: the data steps, a check-on-the-phone list, and the big letters being searchable.
