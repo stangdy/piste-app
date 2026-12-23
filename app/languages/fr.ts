@@ -52,7 +52,6 @@ export default {
   "Couldn’t get the resort’s piste map. Check your signal and try again.": "Impossible de récupérer le plan des pistes de la station. Vérifiez votre réseau et réessayez.",
   "Couldn’t reach your friends just now.": "Impossible de joindre vos amis pour le moment.",
   "Difficulty": "Difficulté",
-  "Difficulty: red": "Difficulté : rouge",
   "Directions": "Itinéraire",
   "Done": "Terminé",
   "Drop": "Descente",

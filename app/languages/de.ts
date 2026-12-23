@@ -52,7 +52,6 @@ export default {
   "Couldn’t get the resort’s piste map. Check your signal and try again.": "Der Pistenplan des Skigebiets konnte nicht geladen werden. Prüfe deinen Empfang und versuche es erneut.",
   "Couldn’t reach your friends just now.": "Deine Freunde sind gerade nicht erreichbar.",
   "Difficulty": "Schwierigkeit",
-  "Difficulty: red": "Schwierigkeit: Rot",
   "Directions": "Route",
   "Done": "Fertig",
   "Drop": "Abfahrt",
