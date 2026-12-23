@@ -248,12 +248,12 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
   map.touchPitch.disable()
   if (inside) {
     // Asking the map how it is turned from in here would ask this again, so it is noted as it moves.
-    let lean = { bearing: upright, pitch: 0 }
+    let bearing = upright
     map.on('move', () => {
-      lean = { bearing: map.getBearing(), pitch: map.getPitch() }
+      bearing = map.getBearing()
     })
     map.setTransformConstrain((lngLat, zoom) => {
-      const view = { centre: { lat: lngLat.lat, lon: lngLat.lng }, zoom, ...lean, width: container.clientWidth, height: container.clientHeight }
+      const view = { centre: { lat: lngLat.lat, lon: lngLat.lng }, zoom, bearing, width: container.clientWidth, height: container.clientHeight }
       const kept = viewInside(view, inside, maxZoom)
       return { center: new LngLat(kept.centre.lon, kept.centre.lat), zoom: Math.min(maxZoom, kept.zoom) }
     })

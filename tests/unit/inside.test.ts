@@ -23,7 +23,7 @@ it('says when points spread wider or taller than the box, so only closing in wil
 describe('a view on a map', () => {
   // Sainte Foy's drawn area, about 5 km across, on a phone.
   const area: Box = [45.56, 6.878, 45.605, 6.946]
-  const view = { centre: { lat: 45.58, lon: 6.91 }, zoom: 14, bearing: 260, pitch: 0, width: 390, height: 844 }
+  const view = { centre: { lat: 45.58, lon: 6.91 }, zoom: 14, bearing: 260, width: 390, height: 844 }
   const inside = (corners: { lat: number; lon: number }[]) =>
     corners.every(({ lat, lon }) => lat >= area[0] - 1e-5 && lat <= area[2] + 1e-5 && lon >= area[1] - 1e-5 && lon <= area[3] + 1e-5)
 
@@ -44,11 +44,5 @@ describe('a view on a map', () => {
       expect(kept.zoom).toBeGreaterThan(11)
       expect(inside(groundCorners({ ...far, ...kept }))).toBe(true)
     }
-  })
-
-  it('takes in more ground ahead when leaning back', () => {
-    const [flat, tilted] = [groundCorners(view), groundCorners({ ...view, pitch: 60 })]
-    const ahead = (corners: { lat: number; lon: number }[]) => Math.hypot(corners[2]!.lat - view.centre.lat, corners[2]!.lon - view.centre.lon)
-    expect(ahead(tilted)).toBeGreaterThan(ahead(flat) * 1.5)
   })
 })

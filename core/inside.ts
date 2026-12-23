@@ -31,24 +31,21 @@ export interface View {
   zoom: number
   /** Which compass direction is up the screen, in degrees. */
   bearing: number
-  /** How far the view leans back, in degrees. */
-  pitch: number
   /** The screen, in pixels. */
   width: number
   height: number
 }
 
 /**
- * The ground a view takes in, roughly: its corners. Leaning back, the view reaches further ahead, more so the
- * further it leans, up to two and a half times; beyond that the far ground runs to the horizon and isn't counted.
+ * The ground a view takes in, as if it looked straight down. Leaning back, the far ground runs off towards
+ * the horizon, where the haze hides the edge; holding that inside too would leave hardly anywhere to go.
  */
-export function groundCorners({ centre, zoom, bearing, pitch, width, height }: View): LatLon[] {
+export function groundCorners({ centre, zoom, bearing, width, height }: View): LatLon[] {
   const across = Math.cos((centre.lat * Math.PI) / 180)
   const perPixel = (EARTH * across) / (TILE * 2 ** zoom)
-  const reach = Math.min(2.5, 1 / Math.cos((Math.min(pitch, 80) * Math.PI) / 180))
   const [side, back] = [(width / 2) * perPixel, (height / 2) * perPixel]
   const turn = (bearing * Math.PI) / 180
-  return [[-side, -back], [side, -back], [-side * reach, back * reach], [side * reach, back * reach]].map(([right, ahead]) => {
+  return [[-side, -back], [side, -back], [-side, back], [side, back]].map(([right, ahead]) => {
     const north = ahead! * Math.cos(turn) - right! * Math.sin(turn)
     const east = ahead! * Math.sin(turn) + right! * Math.cos(turn)
     return { lat: centre.lat + north / METRES_PER_DEGREE, lon: centre.lon + east / (METRES_PER_DEGREE * across) }
