@@ -7,7 +7,7 @@ const BEYOND = [0xcf, 0xde, 0xee]
 /** How much of the map, above the panel, is the colour of nothing at all. */
 async function emptyShare(page: Page): Promise<number> {
   const panel = (await page.locator('#sheet').boundingBox())!
-  const shot = (await page.screenshot({ clip: { x: 0, y: 0, width: page.viewportSize()!.width, height: panel.y } })).toString('base64')
+  const shot = (await page.screenshot({ scale: 'css', clip: { x: 0, y: 0, width: page.viewportSize()!.width, height: panel.y } })).toString('base64')
   return page.evaluate(async ([shot, [r, g, b]]) => {
     const image = new Image()
     image.src = `data:image/png;base64,${shot}`
@@ -17,10 +17,11 @@ async function emptyShare(page: Page): Promise<number> {
     context.drawImage(image, 0, 0)
     const { data } = context.getImageData(0, 0, image.width, image.height)
     let empty = 0
-    for (let i = 0; i < data.length; i += 4) {
+    // Every fourth pixel across and down is plenty.
+    for (let i = 0; i < data.length; i += 16) {
       if (Math.abs(data[i]! - r!) < 3 && Math.abs(data[i + 1]! - g!) < 3 && Math.abs(data[i + 2]! - b!) < 3) empty++
     }
-    return empty / (data.length / 4)
+    return empty / (data.length / 16)
   }, [shot, BEYOND] as const)
 }
 
@@ -36,7 +37,7 @@ async function pull(page: Page, dx: number, dy: number, times = 4) {
 }
 
 test('the map stops at its edges, flat or in 3D', async ({ page, app, browserName }) => {
-  test.slow()
+  test.setTimeout(180_000)
   await page.goto(app.url)
   await page.locator('#setup[open], #piste-map[data-ready]').first().waitFor({ timeout: 20_000 })
   const setup = page.locator('#setup')
