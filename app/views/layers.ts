@@ -46,9 +46,11 @@ function linesOf(pack: ResortPack, kind: 'lift' | 'run'): Feature[] {
 
 /** The resort's own features, shared by both views. */
 export function resortSources(pack: ResortPack): Record<string, GeoJSONSourceSpecification> {
+  // Each lift's own two, so that a lift greyed back for being too hard greys its ends too; where a lift
+  // within reach shares an end, its circle still shows in full.
   const stations = pack.graph.edges
     .filter((edge) => edge.kind === 'lift')
-    .flatMap((lift) => [lift.path[0]!, lift.path.at(-1)!])
+    .flatMap((lift) => [lift.path[0]!, lift.path.at(-1)!].map((at) => ({ at, line: lift.line })))
   return {
     areas: geojson(
       pack.areas.map(({ ring, difficulty }) =>
@@ -57,7 +59,7 @@ export function resortSources(pack: ResortPack): Record<string, GeoJSONSourceSpe
     ),
     runs: geojson(linesOf(pack, 'run')),
     lifts: geojson(linesOf(pack, 'lift')),
-    stations: geojson(stations.map((p) => feature({ type: 'Point', coordinates: position(p) }))),
+    stations: geojson(stations.map(({ at, line }) => feature({ type: 'Point', coordinates: position(at) }, { line }))),
     places: geojson(
       pack.places.map(({ kind, name, at }) => feature({ type: 'Point', coordinates: position(at) }, { kind, name })),
     ),
@@ -133,6 +135,7 @@ const RANKED: ExpressionSpecification = ['match', ['get', 'difficulty'], 'novice
 const BEYOND: Record<string, ExpressionSpecification> = {
   runs: ['>', RANKED, ['global-state', 'hardest']],
   lifts: ['in', ['get', 'line'], ['global-state', 'beyond']],
+  stations: ['in', ['get', 'line'], ['global-state', 'beyond']],
 }
 /** Until told otherwise, nothing is out of reach. */
 export const REACH_STATE = { hardest: { default: 3 }, beyond: { default: [] as number[] } }

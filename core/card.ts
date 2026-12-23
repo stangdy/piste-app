@@ -55,6 +55,8 @@ export interface Action {
   /** An SF Symbol, where the page names one. */
   symbol?: string
   colour?: string
+  /** A small dot of this colour on its corner, as a reminder, such as maps not yet saved. */
+  badge?: string
   /** Shows only its symbol, as on the page, where it has no words of its own; `label` is for screen readers. */
   icon?: boolean
 }
@@ -75,6 +77,8 @@ export type ButtonStyle = 'primary' | 'secondary' | 'tinted' | 'danger'
 /** One line of a list that can be tapped, as in the phone's settings: a resort, a language, a friend. */
 export interface Row extends Action {
   detail?: string
+  /** A word or two in green beside its name, as "Recommended". */
+  tag?: string
   /** A letter in a circle, as a friend's initial. */
   letter?: string
   image?: string
@@ -165,6 +169,7 @@ const action = (part: Part, label = labelOf(part)): Action => ({
   label,
   ...(symbolOf(part) && { symbol: symbolOf(part) }),
   ...(part.colour && { colour: part.colour }),
+  ...(part.attrs['data-badge'] && { badge: part.attrs['data-badge'] }),
 })
 
 /** The buttons in a pop-out menu, in order, however deep. */
@@ -201,8 +206,9 @@ function row(part: Part): Row {
   const named = find(part, (child) => child.tag === 'b')
   const detail = find(part, (child) => child.tag === 'small') ?? find(part, (child) => child.tag === 'span' && child.text !== '' && child !== named)
   const letter = find(part, (child) => child.tag === 'i' && child.text.length > 0 && child.text.length <= 2)
+  const tag = find(part, (child) => child.tag === 'mark' && child.text !== '')
   const image = part.image ?? find(part, (child) => child.image !== undefined)?.image
-  const label = named?.text ?? (detail ? part.text.replace(detail.text, '').trim() : part.text) ?? ''
+  const label = (named?.text ?? (detail ? part.text.replace(detail.text, '').trim() : part.text) ?? '').replace(tag?.text ?? '', '').trim()
   const on = [part, target].some((each) => each.attrs['aria-pressed'] === 'true' || each.attrs['aria-current'] === 'true')
   // A button inside the line, with words of its own, is drawn as a button at its end.
   const inner = target !== part && target.text && !target.text.includes(label) ? target.text : undefined
@@ -211,6 +217,7 @@ function row(part: Part): Row {
     ...(inner && { button: inner, ...(has(target, 'done') && { done: true }) }),
     ...(detail && detail.text !== label && { detail: detail.text }),
     ...(letter && { letter: letter.text }),
+    ...(tag && { tag: tag.text }),
     ...(image && { image }),
     ...(on && { on }),
     ...(styleOf(part) === 'danger' && { danger: true }),

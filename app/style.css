@@ -230,7 +230,10 @@ body:not(.demo) #demo-badge { display: none; }
 #runs { --disc: #0f766e; }
 #lifts { --disc: #5b1a8b; }
 #drop { --disc: #d6246e; }
-#download { width: 100%; margin-top: 12px; font-variant-numeric: tabular-nums; }
+#download { font-variant-numeric: tabular-nums; }
+#download mark { margin-left: 8px; padding: 2px 8px; border-radius: 10px; background: rgb(52 199 89 / 16%); color: #248a3d; font-size: 12px; font-weight: 600; vertical-align: middle; }
+#open-about { position: relative; }
+#open-about[data-badge]::after { content: ''; position: absolute; top: 2px; right: 2px; width: 12px; height: 12px; box-sizing: border-box; border: 2px solid #fff; border-radius: 50%; background: #34c759; }
 /* Glove mode has no handle to bring them back with. */
 body.folded:not(.gloves) #shortcuts { display: none; }
 
@@ -518,7 +521,7 @@ dialog .choice { min-height: 50px; margin-bottom: 8px; padding: 8px 14px; border
 /* Big buttons on a short phone: the map, and where they are on it, must still fit. */
 @media (max-height: 700px) {
   .gloves #sheet { padding-top: 14px; }
-  .gloves :is(#here-lift, #download) { display: none; }
+  .gloves #here-lift { display: none; }
   .gloves #shortcuts button { font-size: 0; gap: 0; }
   .gloves .disc { font-size: 21px; }
   .gloves #line-chart { height: 50px; }

@@ -194,3 +194,10 @@ it('opens the search when a card with a search bar is pulled up, and only then',
   expect(toCard('browse', part('section', {}, find)).pull).toBe('go')
   expect(toCard('line', part('section', {}, text('p', 'La Chapelle'))).pull).toBeUndefined()
 })
+
+it('gives a row its green tag, apart from its name, and the menu button its reminder dot', () => {
+  const save = part('button', { id: 'download', text: 'Save maps offline Recommended', attrs: { 'data-card': 'row' } }, text('mark', 'Recommended'))
+  expect(toBlocks(save)).toEqual([{ type: 'rows', items: [{ id: 'download', label: 'Save maps offline', tag: 'Recommended' }] }])
+  const find = part('div', { attrs: { 'data-card': 'search' } }, text('button', 'Where to?', { id: 'go' }), part('button', { id: 'open-about', attrs: { 'aria-label': 'Menu and SOS', 'data-badge': '#34c759' } }))
+  expect(toBlocks(find)).toEqual([{ type: 'search', go: { id: 'go', label: 'Where to?' }, menu: { id: 'open-about', label: 'Menu and SOS', badge: '#34c759' } }])
+})

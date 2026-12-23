@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { frameInView, frameTilted, hiddenShare, type Spot, type View } from '../../core/frame.ts'
+import { frameBest, frameInView, frameTilted, hiddenShare, type Spot, type View } from '../../core/frame.ts'
 
 const room = { top: 60, bottom: 400, left: 40, right: 40 }
 const flat: View = { bearing: 0, pitch: 0, width: 400, height: 860, padding: { top: 0, bottom: 0, left: 0, right: 0 } }
@@ -107,5 +107,34 @@ describe('frameInView', () => {
     const wall = ({ lat }: { lat: number }) => (Math.abs(metresNorth(lat) + 300) < 100 ? 9000 : 1000)
     const fit = frameInView(level, leaning, room, 16, wall)!
     expect(fit.pitch).toBe(66)
+  })
+})
+
+describe('frameBest', () => {
+  const leaning: View = { ...flat, pitch: 66 }
+  const plain = () => 1000
+  const difference = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180)
+  // About 1 km long, east to west, climbing 300 m to the east.
+  const climbing: Spot[] = Array.from({ length: 11 }, (_, i) => ({ lat: 45.58, lon: 6.894 + i * 0.00128, ele: 1000 + i * 30 }))
+
+  it('looks up the slope, at its face, as a piste map does', () => {
+    const fit = frameBest(climbing, leaning, room, 16, plain)!
+    expect(difference(fit.bearing, 90)).toBeLessThanOrEqual(45)
+    const falling = climbing.map((spot, i) => ({ ...spot, ele: 1300 - i * 30 }))
+    expect(difference(frameBest(falling, leaning, room, 16, plain)!.bearing, 270)).toBeLessThanOrEqual(45)
+  })
+
+  it('with no slope to face, lays a run along the tall screen, turning the shorter way', () => {
+    const level = climbing.map((spot) => ({ ...spot, ele: 1000 }))
+    expect(frameBest(level, { ...leaning, bearing: 30 }, room, 16, plain)!.bearing).toBe(90)
+    expect(frameBest(level, { ...leaning, bearing: 240 }, room, 16, plain)!.bearing).toBe(270)
+  })
+
+  it('looks from another side when a mountain stands in front', () => {
+    // A wall 500 m west of the run, between it and a camera looking east up the slope.
+    const wall = ({ lon }: { lon: number }) => (Math.abs(lon - (6.894 - 0.0065)) < 0.0013 ? 3000 : 1000)
+    const fit = frameBest(climbing, leaning, room, 16, wall)!
+    expect(difference(fit.bearing, 90)).toBeGreaterThan(45)
+    expect(hiddenShare(climbing, { ...leaning, bearing: fit.bearing, pitch: fit.pitch }, fit, wall)).toBeLessThanOrEqual(0.05)
   })
 })

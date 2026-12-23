@@ -563,6 +563,7 @@ struct PanelAction: Decodable, Hashable {
     let label: String
     let symbol: String?
     let colour: String?
+    let badge: String?
 }
 
 struct PanelMenuItem: Decodable, Hashable, Identifiable {
@@ -639,6 +640,7 @@ struct PanelRow: Decodable, Hashable, Identifiable {
     let danger: Bool?
     let button: String?
     let done: Bool?
+    let tag: String?
 }
 
 struct PanelOption: Decodable, Hashable, Identifiable {
@@ -924,6 +926,15 @@ struct BlockView: View {
                         Image(systemName: menu.symbol ?? "ellipsis").font(.body.weight(.semibold))
                             .frame(width: model.card.big ? 60 : 46, height: model.card.big ? 60 : 46)
                             .background(Color(.tertiarySystemFill), in: Circle())
+                            // A reminder in the menu, as maps not yet saved.
+                            .overlay(alignment: .topTrailing) {
+                                if let badge = menu.badge {
+                                    Circle().fill(Color(hex: badge)).frame(width: 12, height: 12)
+                                        .overlay(Circle().strokeBorder(.white, lineWidth: 2))
+                                        .offset(x: 1, y: -1)
+                                        .transition(.scale.combined(with: .opacity))
+                                }
+                            }
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text(menu.label))
@@ -1348,7 +1359,15 @@ struct RowsBlock: View {
                 Circle().fill(Color(hex: colour)).frame(width: 26, height: 26).overlay(Circle().strokeBorder(.white.opacity(0.6), lineWidth: 1.5))
             }
             VStack(alignment: .leading, spacing: 1) {
-                Text(item.label).font(.body).foregroundStyle(.primary)
+                HStack(spacing: 8) {
+                    Text(item.label).font(.body).foregroundStyle(.primary)
+                    if let tag = item.tag {
+                        Text(tag).font(.caption.weight(.semibold))
+                            .foregroundStyle(Color(red: 0.14, green: 0.54, blue: 0.24))
+                            .padding(.horizontal, 8).padding(.vertical, 3)
+                            .background(Color(.systemGreen).opacity(0.16), in: Capsule())
+                    }
+                }
                 if let detail = item.detail { Text(detail).font(.subheadline).foregroundStyle(.secondary) }
             }
             Spacer(minLength: 0)

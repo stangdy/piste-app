@@ -1162,7 +1162,13 @@ test.describe('saving maps', () => {
     await mapReady(page)
     await offlineReady(page)
     const button = page.locator('#download')
-    await expect(button).toHaveText(/^Save maps offline$/)
+    // Not on the card: in the menu, with a green dot on the menu button until they're saved.
+    await expect(page.locator('#browse #download')).toHaveCount(0)
+    await expect(page.locator('#open-about')).toHaveAttribute('data-badge', '#34c759')
+    await page.getByRole('button', { name: 'Menu and SOS' }).click()
+    await expect(button).toHaveText(/^Save maps offline\s*Recommended$/)
+    await expect(button.locator('mark')).toHaveText('Recommended')
+    await page.screenshot({ path: testInfo.outputPath('save-maps-row.png') })
 
     await button.click()
     await expect(button).toHaveText(/^Saving maps [1-9]\d?%/)
@@ -1174,9 +1180,11 @@ test.describe('saving maps', () => {
     // What was saved is kept after closing the app.
     await page.reload()
     await expect(page.locator('#maps-ready')).toHaveText(/^Maps \d+% saved$/)
+    await page.getByRole('button', { name: 'Menu and SOS' }).click()
     await button.click()
     await expect(page.locator('#maps-ready')).toHaveText('Satellite and topo maps saved', { timeout: 240_000 })
     await expect(button).toBeHidden()
+    await expect(page.locator('#open-about')).not.toHaveAttribute('data-badge')
     await page.close()
 
     await app.stop()
@@ -1208,6 +1216,7 @@ test.describe('saving maps', () => {
     await page.goto(app.url)
     await mapReady(page)
     await context.route('https://data.geopf.fr/**', (route) => route.abort())
+    await page.getByRole('button', { name: 'Menu and SOS' }).click()
     await page.locator('#download').click()
     await expect(page.locator('#download-problem')).toHaveText(/^Saving maps stopped/, { timeout: 30_000 })
     await expect(page.locator('#download')).toHaveText(/^Save maps offline/)

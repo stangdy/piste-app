@@ -177,3 +177,47 @@ export function frameInView(
   }
   return best && { centre: best.centre, zoom: best.zoom, pitch: best.pitch }
 }
+
+/** Directions tried, as on a compass. Degrees. */
+const AROUND = 8
+/** A run whose ends differ less than this in height has no uphill to face. Metres. */
+const SLOPE = 20
+
+/**
+ * The best way round to look at the points, as a piste map is drawn: up the slope, at its face,
+ * with nothing in front, and large on screen; turning far from where the map faces only when it
+ * is clearly better. Then leaning back less if that still helps, as `frameInView`.
+ */
+export function frameBest(
+  spots: readonly Spot[],
+  view: View,
+  room: Room,
+  maxZoom = 22,
+  groundAt: (at: LatLon) => number | undefined = () => undefined,
+): { centre: LatLon; zoom: number; pitch: number; bearing: number } | null {
+  const known = spots.filter((spot) => spot.ele !== undefined)
+  const low = known.reduce<Spot | undefined>((a, b) => (!a || b.ele! < a.ele! ? b : a), undefined)
+  const high = known.reduce<Spot | undefined>((a, b) => (!a || b.ele! > a.ele! ? b : a), undefined)
+  const up = low && high && high.ele! - low.ele! >= SLOPE ? bearingBetween(low, high) : null
+  const turnFrom = (bearing: number) => Math.abs(((bearing - view.bearing + 540) % 360) - 180)
+  const tries = [view.bearing, ...Array.from({ length: AROUND }, (_, i) => (i * 360) / AROUND)]
+  const looks = tries.flatMap((bearing) => {
+    const turned = { ...view, bearing }
+    const fit = frameTilted(spots, turned, room, maxZoom, groundAt)
+    return fit ? [{ bearing, fit, hidden: hiddenShare(spots, turned, fit, groundAt) }] : []
+  })
+  if (looks.length === 0) return null
+  const largest = Math.max(...looks.map(({ fit }) => fit.zoom))
+  const score = ({ bearing, fit, hidden }: (typeof looks)[number]) =>
+    -3 * hidden + (up === null ? 0 : (1 + Math.cos((bearing - up) * RAD)) / 2) + 0.5 * (fit.zoom - largest) - 0.3 * (turnFrom(bearing) / 180)
+  const best = looks.reduce((a, b) => (score(b) > score(a) + 1e-9 ? b : a))
+  const leaned = frameInView(spots, { ...view, bearing: best.bearing }, room, maxZoom, groundAt)
+  return leaned && { ...leaned, bearing: best.bearing }
+}
+
+/** Degrees clockwise from the top of the map, from one point to another. */
+function bearingBetween(from: LatLon, to: LatLon): number {
+  const east = (to.lon - from.lon) * Math.cos(((from.lat + to.lat) / 2) * RAD)
+  const north = to.lat - from.lat
+  return ((Math.atan2(east, north) / RAD) + 360) % 360
+}
