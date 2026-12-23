@@ -157,7 +157,8 @@ export interface Platform {
     hide(): void
     /** A sheet over the panel, for a menu, drawn the same way as a card. A different card replaces the one up. */
     present(card: Card): void
-    dismiss(): void
+    /** `fade`: it dissolves into what is under it, when what was chosen in it shows on the panel. */
+    dismiss(fade?: boolean): void
     /** The buttons floating on the map, drawn by the phone. */
     controls(state: Controls): void
     banner(state: Banner): void

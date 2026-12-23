@@ -209,10 +209,13 @@ export function useNativeCards(platform: Platform): void {
     const native = web ? null : (open.at(-1) ?? null)
     for (const dialog of dialogs) dialog.classList.toggle('native-sheet', dialog === native)
     if (native !== up) {
+      // A sheet closed by choosing something the panel then shows fades into it, rather than sliding away.
+      const fade = up?.dataset['leave'] === 'fade'
+      if (up) delete up.dataset['leave']
       up = native
       upSent = ''
       if (native) sendSheet()
-      else cards.dismiss()
+      else cards.dismiss(fade)
     }
     if (web === !shown) return
     shown = !web

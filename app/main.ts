@@ -13,7 +13,9 @@ import { setUpGlove } from './glove.ts'
 import { setUpHeading } from './heading.ts'
 import { setUpHere } from './here.ts'
 import { createOfficialStore } from './official.ts'
+import { loadFavourites } from './favourites.ts'
 import { setUpLines } from './lines.ts'
+import { setUpSaved } from './saved-card.ts'
 import { setUpOffline } from './offline.ts'
 import { setUpPicker } from './picker.ts'
 import { setUpPins } from './pins.ts'
@@ -92,11 +94,13 @@ const say = (text: string, symbol?: string) => notice(text, true, symbol)
 const route = setUpRoute({ platform, pack, views, here, heading, follow: () => position.follow(), pretend: (fix) => position.pretend(fix), glide: (fix, seconds) => position.glide(fix, seconds), onTheWay: (on) => position.onTheWay(on), say })
 const pins = await setUpPins({ platform, pack, views, here, route, release: () => position.onUserMove(), say })
 // Runs harder than they ski, and lifts that lead only to them, are greyed back.
-const picker = await setUpPicker(platform, pack, route, pins, () => position.real(), (level) => views.showReach(level, liftsBeyond(pack.graph, level)))
+const favourites = await loadFavourites(platform, pack.id)
+const picker = await setUpPicker(platform, pack, route, pins, favourites, () => position.real(), (level) => views.showReach(level, liftsBeyond(pack.graph, level)))
 const sun = setUpSun(pack, heights, views, () => !detail.rich())
 setUpWebcams(platform, pack)
 const liftsOpen = setUpLiftsOpen(platform, pack, () => lines.redraw())
-const lines = setUpLines({ pack, views, here, route, sun, liftsOpen, follow: () => position.follow() })
+setUpSaved(pack, favourites, pins, (kind, name) => lines.showNamed(kind, name))
+const lines = setUpLines({ pack, views, here, route, sun, liftsOpen, favourites, follow: () => position.follow() })
 let found: () => void = () => {}
 const firstFix = new Promise<void>((resolve) => (found = resolve))
 const otherResort = setUpOtherResort(resort.id, resort.switchTo)

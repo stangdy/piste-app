@@ -612,6 +612,16 @@ dialog .choice { min-height: 50px; margin-bottom: 8px; padding: 8px 14px; border
 #difficulty-list .dot { width: 52px; height: 52px; flex: none; border-radius: 50%; background: var(--run); transition: scale 0.2s, box-shadow 0.2s; }
 .levels button[aria-pressed='true'], #difficulty-list button[aria-pressed='true'] .dot { scale: 1.12; box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--run); }
 
+/* Saved: favourite runs and lifts, then pins, each a line with its coloured mark, as Apple Maps' Places. */
+#saved-card h2 { margin: 18px 4px 6px; font-size: 20px; }
+#saved-card [data-card='rows'] { display: grid; border-radius: 16px; background: var(--card, #fff); overflow: hidden; }
+#saved-card [data-card='rows'] button { display: grid; grid-template-columns: 40px 1fr; column-gap: 14px; align-items: center; min-height: 64px; padding: 8px 16px; border-radius: 0; background: transparent; color: var(--ink); text-align: left; box-shadow: none; }
+#saved-card [data-card='rows'] button + button { border-top: 1px solid rgb(60 60 67 / 12%); }
+#saved-card [data-card='rows'] button::before { content: ''; grid-row: span 2; width: 36px; height: 36px; border-radius: 50%; background: var(--mark, #8e8e93); }
+#saved-card b { font-size: 17px; }
+#saved-card small { grid-column: 2; color: var(--quiet, #6e6e73); font-size: 15px; }
+#saved-none { margin: 4px; color: var(--quiet, #6e6e73); }
+
 /* First-time set-up: a full page, a step at a time */
 #setup { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: max(14px, env(safe-area-inset-top)) 22px max(22px, env(safe-area-inset-bottom)); border: none; border-radius: 0; background: linear-gradient(#eef3fa, #fff 45%); color: var(--ink);
   transition: opacity 0.3s, scale 0.3s; }

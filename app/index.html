@@ -120,7 +120,10 @@
               <label><span class="sr">Time of day</span><input id="line-sun-time" class="range day" type="range" /></label>
               <p id="line-sun-read"></p>
             </div>
-            <button id="line-go" type="button">Directions</button>
+            <div class="actions">
+              <button id="line-go" type="button">Directions</button>
+              <button id="line-favourite" class="plain" type="button" data-symbol="star" aria-pressed="false">Favourite</button>
+            </div>
             <p id="line-way"></p>
             <ul id="line-facts"></ul>
           </div>
@@ -175,6 +178,15 @@
       </div>
     </dialog>
 
+    <dialog id="saved-card" aria-labelledby="saved-title">
+      <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><h1 id="saved-title">Saved</h1></form>
+      <h2 id="saved-favourites-title">Favourites</h2>
+      <div id="saved-favourites" data-card="rows"></div>
+      <p id="saved-none">Tap Add to favourites on a run or lift to keep it here.</p>
+      <h2 id="saved-pins-title">Your pins</h2>
+      <div id="saved-pins-list" data-card="rows"></div>
+    </dialog>
+
     <div id="pins-pop" popover aria-label="Your pins">
       <div id="pins-list"></div>
       <button id="drop-pin" type="button" data-symbol="plus"><span class="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></span>Drop a pin</button>
@@ -198,6 +210,10 @@
         <button id="picker-drop" type="button" aria-label="Drop a pin on the map"><i style="--badge: #d6246e"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-6.2-6-11a6 6 0 0 1 12 0c0 4.8-6 11-6 11Z" /><circle cx="12" cy="10" r="2.2" /></svg></i><span>Drop a pin</span></button>
       </div>
       <div id="found" class="group"></div>
+      <div id="favourites" hidden>
+        <h2>Favourites</h2>
+        <div id="favourite-list" class="group"></div>
+      </div>
       <div id="recents" hidden>
         <h2>Recents</h2>
         <div id="recent-list" class="group"></div>
@@ -317,6 +333,7 @@
       <button id="open-difficulty" class="plain" type="button" data-card="row" data-symbol="mountain.2.fill">Difficulty</button>
       <button id="switch-language" class="plain" type="button" data-card="row" data-symbol="globe" data-colour="#5e5ce6">Language</button>
       <button id="download" class="plain" type="button" data-card="row" data-symbol="arrow.down.circle.fill" data-colour="#34c759" hidden></button>
+      <button id="open-saved" class="plain" type="button" data-card="row" data-symbol="star.fill" data-colour="#ff9f0a">Saved</button>
       <button id="open-webcams" class="plain" type="button" hidden data-card="row" data-symbol="video.fill" data-colour="#ff9f0a">Webcams</button>
       <div class="group">
         <label class="toggle">Glove mode<input class="glove switch" type="checkbox" role="switch" /></label>

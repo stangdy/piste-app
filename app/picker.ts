@@ -1,3 +1,4 @@
+import type { Favourites } from './favourites.ts'
 import { destinations, type Destination } from '../core/places.ts'
 import { en, t } from './i18n.ts'
 import type { Difficulty } from '../core/graph.ts'
@@ -64,7 +65,7 @@ const NEAREST: [id: string, kind: Place['kind']][] = [['nearest-toilets', 'toile
 
 /** "Where to?": everywhere the app can guide people to. */
 /** `onHardest` hears the hardest run they'll ski, at the start and whenever it changes. */
-export async function setUpPicker(platform: Platform, pack: ResortPack, route: RouteGuide, pins: Pins, real: () => Fix | null, onHardest: (level: Difficulty) => void = () => {}) {
+export async function setUpPicker(platform: Platform, pack: ResortPack, route: RouteGuide, pins: Pins, favourites: Favourites, real: () => Fix | null, onHardest: (level: Difficulty) => void = () => {}) {
   const sheet = platform.searchSheet
   const recent = await load<string[]>(platform, `recent-${pack.id}`, [], isKeys)
   let group: { members: () => Member[]; goTo: (id: string) => void } | null = null
@@ -190,6 +191,7 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
     const [colour, symbol] = BADGES[to.kind]
     return { id, title: to.name, detail, colour, symbol }
   }
+  const starred = () => favourites.keys().flatMap((key) => all.filter((to) => keyOf(to) === key).slice(0, 1))
   const recents = () => recent.get().flatMap((key) => all.filter((to) => keyOf(to) === key).slice(0, 1))
 
   /** Everything the phone's own sheet shows, with one group of places first if that is what they asked for. */
@@ -214,6 +216,7 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
       nearby,
       sections: [
         ...browse.filter(({ first }) => first),
+        ...(starred().length > 0 ? [{ title: t('Favourites'), rows: starred().map(rowOf) }] : []),
         ...(recents().length > 0 ? [{ title: t('Recents'), rows: recents().map(rowOf) }] : []),
         ...(pins.saved().length > 0
           ? [{ title: t('Your pins'), rows: pins.saved().map((pin): SheetRow => ({ id: `pin:${pin.name}`, title: pin.name, colour: BADGES.pin[0], symbol: 'mappin', removable: true })) }]
@@ -299,6 +302,9 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
     return element
   }
   const drawRecents = () => {
+    const stars = starred()
+    byId('favourites').hidden = stars.length === 0
+    byId('favourite-list').replaceChildren(...stars.map((to) => webRow(rowOf(to), to.kind === 'lift' || to.kind === 'run' ? sign({ ...to, kind: to.kind }) : badge(rowOf(to)), () => choose(to))))
     const found = recents()
     byId('recents').hidden = found.length === 0
     byId('recent-list').replaceChildren(...found.map((to) => webRow(rowOf(to), to.kind === 'lift' || to.kind === 'run' ? sign({ ...to, kind: to.kind }) : badge(rowOf(to)), () => choose(to))))

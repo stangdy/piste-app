@@ -1787,3 +1787,45 @@ test('chooses the hardest run from the menu, shows it in its colour, and keeps i
   await mapReady(page)
   await expect(page.locator('#open-difficulty')).toHaveText('Difficulty · Easy runs')
 })
+
+test.describe('favourites', () => {
+  test.use({ permissions: ['geolocation'], geolocation: ON_RUN })
+
+test('stars a run, finds it in Saved, and opens its card from there', async ({ page, app }, testInfo) => {
+  await page.goto(app.url)
+  await mapReady(page)
+  await expect(page.locator('#here')).toBeVisible()
+  await page.waitForTimeout(800)
+  const { width, height } = page.viewportSize()!
+  await page.mouse.click(width / 2, height / 2)
+  await expect(page.locator('#line-title')).toHaveText('La Savonnette')
+  const star = page.locator('#line-favourite')
+  await expect(star).toHaveText('Add to favourites')
+  await star.click()
+  await expect(star).toHaveText('Favourite')
+  await expect(star).toHaveAttribute('aria-pressed', 'true')
+  await page.screenshot({ path: testInfo.outputPath('starred.png') })
+  await page.locator('#line-close').click()
+
+  // Kept after closing the app.
+  await page.reload()
+  await mapReady(page)
+  await page.getByRole('button', { name: 'Menu and SOS' }).click()
+  await page.locator('#open-saved').click()
+  await expect(page.locator('#saved-favourites button')).toHaveText(['La SavonnetteRun'])
+  await expect(page.locator('#saved-none')).toBeHidden()
+  await page.screenshot({ path: testInfo.outputPath('saved.png') })
+  await page.locator('#saved-favourites button').click()
+  await expect(page.locator('#line-title')).toHaveText('La Savonnette')
+  await expect(page.locator('#line-favourite')).toHaveText('Favourite')
+
+  // Taken off again.
+  await page.locator('#line-favourite').click()
+  await expect(page.locator('#line-favourite')).toHaveText('Add to favourites')
+  await page.locator('#line-close').click()
+  await page.getByRole('button', { name: 'Menu and SOS' }).click()
+  await page.locator('#open-saved').click()
+  await expect(page.locator('#saved-favourites button')).toHaveCount(0)
+  await expect(page.locator('#saved-none')).toBeVisible()
+})
+})

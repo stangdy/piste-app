@@ -452,4 +452,5 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - Save maps offline moved to the menu, with a green "Recommended" tag and a green dot on the menu button until saved.
 - A greyed-back lift's end circles grey with it.
 - Heights are fetched with a margin and blurred about a pixel (pipeline/heights.ts): IGN repeats rows and columns where its data is coarser, which showed as terraces.
+- Favourites: a star on run and lift cards (app/favourites.ts, kept per resort), listed first in Where to, and a Saved page in the menu with favourites and pins (app/saved-card.ts). Choosing from Saved fades the sheet into the run's card (dismiss with fade in CardPanelPlugin).
 

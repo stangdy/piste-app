@@ -96,7 +96,7 @@ interface CardPanelPlugin {
   show(card: Card): Promise<void>
   hide(): Promise<void>
   present(card: Card): Promise<void>
-  dismiss(): Promise<void>
+  dismiss(options?: { fade: boolean }): Promise<void>
   controls(state: Controls): Promise<void>
   banner(state: Banner): Promise<void>
   notices(state: Notices): Promise<void>
@@ -215,8 +215,8 @@ export function createNativePlatform(win: Window = window): Platform {
       present(card) {
         void Panel.present(card).catch(() => {})
       },
-      dismiss() {
-        void Panel.dismiss().catch(() => {})
+      dismiss(fade = false) {
+        void Panel.dismiss({ fade }).catch(() => {})
       },
       controls(state) {
         void Panel.controls(state).catch(() => {})

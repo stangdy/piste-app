@@ -352,10 +352,22 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
     }
 
     @objc func dismiss(_ call: CAPPluginCall) {
+        let fade = call.getBool("fade") ?? false
         DispatchQueue.main.async {
             self.sheetName = ""
             self.comingSheet = nil
-            self.sheetHost?.dismiss(animated: true)
+            // Fading: a picture of the screen as it is covers the change, then dissolves to show the panel's
+            // new card where the sheet was, so nothing slides.
+            if fade, let host = self.sheetHost, let window = host.view.window,
+               let cover = window.snapshotView(afterScreenUpdates: false) {
+                window.addSubview(cover)
+                host.dismiss(animated: false)
+                UIView.animate(withDuration: 0.3, delay: 0.08, options: .curveEaseInOut, animations: { cover.alpha = 0 }) { _ in
+                    cover.removeFromSuperview()
+                }
+            } else {
+                self.sheetHost?.dismiss(animated: true)
+            }
             self.sheetHost = nil
             call.resolve()
         }

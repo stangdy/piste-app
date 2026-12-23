@@ -1,3 +1,4 @@
+import type { Favourites } from './favourites.ts'
 import { distance, nearestOnPath } from '../core/geo.ts'
 import type { LatLon } from '../core/types.ts'
 import type { Chart } from '../core/card.ts'
@@ -42,11 +43,12 @@ interface Surroundings {
   route: RouteGuide
   sun: { showRun(points: LatLon[] | null): void }
   liftsOpen: { describe(name: string): string | null }
+  favourites: Favourites
   follow: () => void
 }
 
 /** Tap a run or lift: it stands out, everything else fades, and a card says what it is like. */
-export function setUpLines({ pack, views, here, route, sun, liftsOpen, follow }: Surroundings) {
+export function setUpLines({ pack, views, here, route, sun, liftsOpen, favourites, follow }: Surroundings) {
   const { graph } = pack
   const chart = byId('line-chart')
   let open: LineDetails | null = null
@@ -137,6 +139,7 @@ export function setUpLines({ pack, views, here, route, sun, liftsOpen, follow }:
     byId('line-way').textContent = on && !way.harder ? way.text.replace(' away', ' to get back to its start') : way.text
     byId('line-go').textContent = way.harder ? 'Show it anyway' : 'Directions'
     byId('line-go').hidden = way.route === false
+    drawStar()
 
     const tall = chart.clientHeight || HEIGHT
     const width = Math.max(200, chart.clientWidth)
@@ -262,6 +265,23 @@ export function setUpLines({ pack, views, here, route, sun, liftsOpen, follow }:
     else if (mode() === 'line') close()
   })
   byId('line-close').addEventListener('click', close)
+  // Only named runs and lifts can be found again in "Where to?".
+  const starKey = () => (open?.edge.name ? `${destination(open).kind}:${destination(open).name}` : null)
+  const drawStar = () => {
+    const star = byId('line-favourite')
+    const key = starKey()
+    const on = key !== null && favourites.has(key)
+    star.hidden = key === null
+    star.textContent = t(on ? 'Favourite' : 'Add to favourites')
+    star.dataset['symbol'] = on ? 'star.fill' : 'star'
+    star.setAttribute('aria-pressed', String(on))
+  }
+  byId('line-favourite').addEventListener('click', () => {
+    const key = starKey()
+    if (!key) return
+    favourites.toggle(key)
+    drawStar()
+  })
   byId('line-go').addEventListener('click', () => {
     if (!open) return
     const { edge } = open
@@ -304,6 +324,11 @@ export function setUpLines({ pack, views, here, route, sun, liftsOpen, follow }:
     /** Call with each position, as they may be on the run being shown. */
     /** Call when lifts open or close, as one may be on the card. */
     redraw: () => draw(),
+    /** Opens a run's or lift's card, by its name. */
+    showNamed(kind: 'run' | 'lift', name: string) {
+      const edge = graph.edges.find((each) => each.kind === kind && each.name === name)
+      if (edge) show(edge)
+    },
     onFix() {
       const spot = here.spot()
       if (open && (spot || last)) draw()
