@@ -48,7 +48,6 @@ export async function setUpChooser({ platform, pack, views, pisteMap, realMap, s
     ...(pack.official ? [{ id: DRAWING, name: t('Resort’s drawing') }] : []),
     ...pack.baseMaps.map(({ id, name }) => ({ id, name: t(name) })),
   ]
-  const nameOf = (id: string) => choices.find((choice) => choice.id === id)!.name
   const onPisteSide = () => views.main === piste
   const pisteId = () => (piste === pisteMap ? APP : DRAWING)
   const baseId = () => pack.baseMaps[base]!.id
@@ -72,9 +71,6 @@ export async function setUpChooser({ platform, pack, views, pisteMap, realMap, s
 
   const label = () => {
     for (const [id, tile] of tiles) tile.setAttribute('aria-pressed', String(id === current()))
-    const other = nameOf(onPisteSide() ? baseId() : pisteId())
-    byId('inset-name').textContent = other
-    byId('inset').setAttribute('aria-label', t('Swap to {map}', { map: other }))
     // The resort's drawing already shows the mountain's shape.
     const flat = views.main === official
     byId('tilt').hidden = byId('tilt-row').hidden = flat
@@ -165,11 +161,6 @@ export async function setUpChooser({ platform, pack, views, pisteMap, realMap, s
   placesSwitch.addEventListener('change', () => {
     showPlaces(placesSwitch.checked)
     void places.set(placesSwitch.checked)
-  })
-
-  byId('inset').addEventListener('click', () => {
-    views.swap()
-    label()
   })
 
   label()

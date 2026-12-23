@@ -226,7 +226,6 @@ export default {
   "Sun at": "Sonne um",
   "Sun {times}": "Sonne {times}",
   "Sure?": "Sicher?",
-  "Swap to {map}": "Zu {map} wechseln",
   "Switch resort": "Skigebiet wechseln",
   "Take me home": "Bring mich nach Hause",
   "Tell them the name of the run or lift, and the number on the nearest piste marker.": "Nenne den Namen der Piste oder des Lifts und die Nummer der nächsten Pistenmarkierung.",

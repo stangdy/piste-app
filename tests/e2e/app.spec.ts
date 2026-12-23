@@ -77,12 +77,12 @@ test('shows the map without errors or overflow', async ({ page, app }, testInfo)
 
   await page.goto(app.url)
   await mapReady(page)
-  await expect(page.locator('#inset-name')).toHaveText('Satellite')
+  await expect(page.locator('#inset')).toHaveCount(0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
   await expect(page.locator('#map-credit')).toHaveText(/OpenStreetMap.*IGN/)
   await page.locator('#update').evaluate((button) => button.removeAttribute('hidden'))
   await page.screenshot({ path: testInfo.outputPath('piste-map.png') })
-  await page.locator('#inset').click()
+  await choose(page, 'Satellite')
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
   await page.waitForTimeout(500)
   await page.screenshot({ path: testInfo.outputPath('real-map.png') })
@@ -142,10 +142,6 @@ test('switches between satellite and topo', async ({ page, app, tiles }) => {
   await choose(page, 'Topo')
   await expect(page.locator('#map-tiles').locator('[aria-pressed=true]')).toHaveText('Topo')
   await expect(page.locator('#real-map')).not.toHaveClass(/inset/)
-  // The small map now leads back, and remembers which of the real maps it came from.
-  await expect(page.locator('#inset-name')).toHaveText('Piste map')
-  await page.locator('#inset').click()
-  await expect(page.locator('#inset-name')).toHaveText('Topo')
 })
 
 test.describe('position', () => {
@@ -206,9 +202,8 @@ test.describe('turning the map', () => {
     await expect.poll(() => dotOffset(page)).toBeLessThan(3)
     await page.screenshot({ path: testInfo.outputPath('facing.png') })
 
-    await page.locator('#inset').click()
+    await choose(page, 'Satellite')
     await expect.poll(async () => near(await pointing(page, '#needle'), 240)).toBeLessThan(4)
-    await page.locator('#inset').click()
     await choose(page, 'Resort’s drawing')
     await expect(page.locator('#official-map')).toBeVisible()
     await expect.poll(async () => near(await pointing(page, '#needle'), 240)).toBeLessThan(4)
@@ -255,7 +250,7 @@ test.describe('turning the map', () => {
     const turned = await pointing(page, '#needle')
     expect(near(turned, normal)).toBeGreaterThan(40)
     expect(near(turned, normal)).toBeLessThan(90)
-    await page.locator('#inset').click()
+    await choose(page, 'Satellite')
     await expect.poll(() => pointing(page, '#needle')).toBe(turned)
 
     await page.getByRole('button', { name: 'Turn the map back to normal' }).click()
@@ -925,7 +920,7 @@ test.describe('3D', () => {
     await page.waitForTimeout(1500)
     await expect.poll(() => dotOffset(page, '#piste-map'), { timeout: 45_000 }).toBeLessThan(4)
     await page.screenshot({ path: testInfo.outputPath('3d-app.png') })
-    await page.locator('#inset').click()
+    await choose(page, 'Satellite')
     await expect(button).toHaveAttribute('aria-pressed', 'true')
     await expect.poll(() => heights.length).toBeGreaterThan(0)
     await page.waitForTimeout(1500)
@@ -935,7 +930,6 @@ test.describe('3D', () => {
     await page.waitForTimeout(800)
     await page.screenshot({ path: testInfo.outputPath('3d-topo.png') })
 
-    await page.locator('#inset').click()
     await choose(page, 'Resort’s drawing')
     await expect(page.locator('#official-map')).toBeVisible()
     await expect(button).toBeHidden()
@@ -961,7 +955,7 @@ test.describe('where you are', () => {
     await expect(card).toContainText('Nearest lift: Grand Plan')
     await page.waitForTimeout(800)
     await page.screenshot({ path: testInfo.outputPath('on-a-run.png') })
-    await page.locator('#inset').click()
+    await choose(page, 'Satellite')
     await page.waitForTimeout(800)
     await page.screenshot({ path: testInfo.outputPath('on-a-run-real-map.png') })
 
@@ -1026,8 +1020,8 @@ test.describe('facing', () => {
 test.describe('switching', () => {
   test.use({ permissions: ['geolocation'], geolocation: ON_LIFT })
 
-  for (const control of ['the small map', 'the panel'] as const) {
-    test(`keeps the same area on screen using ${control}`, async ({ page, app }) => {
+  {
+    test('keeps the same area on screen', async ({ page, app }) => {
       await page.goto(app.url)
       await mapReady(page)
       await expect.poll(() => dotOffset(page)).toBeLessThan(3)
@@ -1035,20 +1029,11 @@ test.describe('switching', () => {
       const before = await dotFromCentre(page, '#piste-map')
       expect(Math.hypot(before.x, before.y)).toBeGreaterThan(50)
 
-      // The inset shows the other view, centred on the skier.
-      expect((await page.locator('#real-map').boundingBox())!.width).toBe(72)
-      expect(await dotOffset(page, '#real-map')).toBeLessThan(3)
-
-      const change = (map: 'Satellite' | 'Piste map') => (control === 'the panel' ? choose(page, map) : page.locator('#inset').click())
-      await change('Satellite')
-      await expect(page.locator('#inset-name')).toHaveText('Piste map')
-      expect((await page.locator('#piste-map').boundingBox())!.width).toBe(72)
+      await choose(page, 'Satellite')
       const after = await dotFromCentre(page, '#real-map')
       expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThan(3)
-      expect(await dotOffset(page, '#piste-map')).toBeLessThan(3)
 
-      await change('Piste map')
-      await expect(page.locator('#inset-name')).toHaveText('Satellite')
+      await choose(page, 'Piste map')
       const back = await dotFromCentre(page, '#piste-map')
       expect(Math.hypot(back.x - before.x, back.y - before.y)).toBeLessThan(3)
     })
@@ -1057,7 +1042,7 @@ test.describe('switching', () => {
   test('keeps following after a switch', async ({ page, context, app }) => {
     await page.goto(app.url)
     await mapReady(page)
-    await page.locator('#inset').click()
+    await choose(page, 'Satellite')
     await context.setGeolocation({ ...ON_LIFT, longitude: ON_LIFT.longitude + 0.004 })
     await page.waitForTimeout(800)
     await expect.poll(() => dotOffset(page, '#real-map')).toBeLessThan(3)
@@ -1099,9 +1084,8 @@ test.describe('official map', () => {
     // There and back, after moving the view.
     await drag(page, 70, -50)
     const before = await dotFromCentre(page, RESORT)
-    await page.locator('#inset').click()
-    expect(await dotOffset(page, RESORT)).toBeLessThan(3)
-    await page.locator('#inset').click()
+    await choose(page, 'Satellite')
+    await choose(page, 'Resort’s drawing')
     const after = await dotFromCentre(page, RESORT)
     expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThan(5)
 
@@ -1206,7 +1190,6 @@ test.describe('saving maps', () => {
     await reopened.reload()
     await mapReady(reopened)
     await expect(reopened.locator('#maps-ready')).toHaveText('Satellite and topo maps saved')
-    await reopened.locator('#inset').click()
     await choose(reopened, 'Topo')
     await reopened.getByRole('button', { name: '3D' }).click()
     await reopened.waitForTimeout(2500)

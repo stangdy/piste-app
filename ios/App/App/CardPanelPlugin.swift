@@ -35,6 +35,8 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
     private let controlsModel = ControlsModel()
     /// Short messages over the map, along the top.
     private let noticesModel = NoticesModel()
+    /// The sheet to open once the one going has gone.
+    private var comingSheet: PanelCard?
     private var noticesHost: UIHostingController<NoticesView>?
     private var noticesTop: NSLayoutConstraint?
     private var noticesRight: NSLayoutConstraint?
@@ -310,11 +312,19 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
             }
             // Another one: the one up goes, and this one comes.
             self.sheetName = card.name
+            // A change-over already under way opens with the latest; a second would flash up and away.
+            if self.comingSheet != nil {
+                self.comingSheet = card
+                return
+            }
+            self.comingSheet = card
             let old = self.sheetHost
             self.sheetHost = nil
             let open = {
+                guard let next = self.comingSheet else { return }
+                self.comingSheet = nil
                 self.sheetModel.sizes = PanelSizes()
-                self.sheetModel.card = card
+                self.sheetModel.card = next
                 self.presentSheet()
             }
             if let old, old.presentingViewController != nil { old.dismiss(animated: true, completion: open) } else { open() }
@@ -324,6 +334,7 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
     @objc func dismiss(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
             self.sheetName = ""
+            self.comingSheet = nil
             self.sheetHost?.dismiss(animated: true)
             self.sheetHost = nil
             call.resolve()

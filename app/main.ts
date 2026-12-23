@@ -82,7 +82,7 @@ byId('credits').textContent = [...pack.attribution, ...pack.baseMaps.map((base) 
 const up = pack.official ? normalise(-createDrawnMap(pack.official.traces).north) : 0
 const pisteMap = createPisteMap(byId('piste-map'), pack, up, terrainUrl, heights, detail.rich())
 const realMap = createRealMap(byId('real-map'), pack, up, heights)
-const views = createSwitcher(pisteMap, realMap, pack.bbox, () => position.onUserMove())
+const views = createSwitcher(pisteMap, realMap, () => position.onUserMove())
 const heading = setUpHeading(platform, (degrees) => views.showHeading(degrees))
 // The barometer, where the phone lets the app read it, sharpens which run or lift they're on.
 const gauge = platform.altimeter ? createHeightGauge() : null

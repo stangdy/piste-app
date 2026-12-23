@@ -1,6 +1,4 @@
 import type { Difficulty } from '../../core/graph.ts'
-import { insideBox } from '../../core/geo.ts'
-import type { Box } from '../../core/resort.ts'
 import type { Piece } from '../../core/route.ts'
 import type { Fix, LatLon } from '../../core/types.ts'
 import type { FriendMark, MapView, Pointed, Shade } from './map-view.ts'
@@ -11,8 +9,6 @@ const GLIDE = 500
 const TURN = 150
 /** How quickly the map catches up with a gliding position: this share of the way a second, over and over. */
 const CATCH_UP = 5
-/** The inset shows a wider area than its size would give, so there is some context. */
-const INSET_ZOOM_OUT = 1.2
 
 export interface Switcher {
   readonly main: MapView
@@ -73,8 +69,8 @@ export interface Switcher {
   onTurn(listener: (north: number) => void): void
 }
 
-/** Runs two views at once: one full screen, the other in a round inset. */
-export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserMove: () => void): Switcher {
+/** Runs two views: one on screen, the other waiting out of sight for a switch. */
+export function createSwitcher(main: MapView, inset: MapView, onUserMove: () => void): Switcher {
   let latest: Fix | null = null
   let shade: Shade | null = null
   let following = false
@@ -100,13 +96,8 @@ export function createSwitcher(main: MapView, inset: MapView, area: Box, onUserM
   let low = false
   const pose = (over = 0) => main.pose({ tilted, low }, over)
 
-  const aimInset = () => {
-    const { centre, zoom } = main.camera()
-    // Someone far away should see the resort in the inset, not its nearest edge.
-    const skier = latest && insideBox(latest, area) ? latest : null
-    inset.look({ centre: skier ?? centre, zoom: zoom - INSET_ZOOM_OUT, bearing })
-    tell(main.north())
-  }
+  // The other view waits out of sight: it is placed only when it comes on screen, so moving the map costs no more.
+  const aimInset = () => tell(main.north())
 
   const arrange = () => {
     main.container.classList.remove('inset')

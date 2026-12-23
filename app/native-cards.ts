@@ -33,7 +33,7 @@ export function useNativeCards(platform: Platform): void {
   const found = (id: string) => document.getElementById(id) ?? document.querySelector<HTMLElement>(`[data-card-id="${id}"]`)
 
   /** What sits above the panel and moves with it. */
-  const ABOVE = '#controls, .map.inset, #side'
+  const ABOVE = '#controls, #side'
   const ATTRS = ['aria-label', 'aria-pressed', 'aria-current', 'role', 'type', 'min', 'max', 'step', 'placeholder', 'autocapitalize', 'data-card', 'data-sheet', 'data-symbol', 'data-tone', 'data-chart', 'data-track']
 
   /** Pictures, as `data:` addresses for the phone to draw, by their address on the page. Fetched once, then sent again. */
