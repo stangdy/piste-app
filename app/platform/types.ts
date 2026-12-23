@@ -157,7 +157,8 @@ export interface Platform {
     hide(): void
     /** A sheet over the panel, for a menu, drawn the same way as a card. A different card replaces the one up. */
     present(card: Card): void
-    dismiss(): void
+    /** `fade`: it dissolves into what is under it, when what was chosen in it shows on the panel. */
+    dismiss(fade?: boolean): void
     /** The buttons floating on the map, drawn by the phone. */
     controls(state: Controls): void
     banner(state: Banner): void
@@ -169,6 +170,8 @@ export interface Platform {
   /** Only in the iPhone app: the phone's own sliding sheet for "Where to?". */
   searchSheet?: {
     open(content: SearchSheet, listener: SheetListener): void
+    /** What it would show, ahead of time, so the panel pulled up can turn into it on the way. */
+    prepare(content: SearchSheet): void
     /** Something in the way of where they chose, and perhaps a way round it, shown at the top. */
     trouble(text: string | null, anyway: SheetRow | null): void
     close(): void
@@ -227,6 +230,8 @@ export interface Platform {
     /** Whether the app's own files came installed, as from an app store, so need no service worker. */
     installed(): boolean
   }
+  /** Asks a yes-or-no question, as the phone's own alert; true for yes. */
+  ask(question: { title: string; message: string; yes: string; no: string }): Promise<boolean>
   /** A feel in the hand: a light tap, a turn coming up, something wrong, or arrived. Silent where the device can't. */
   feel(kind: 'tap' | 'turn' | 'warning' | 'arrived'): void
   keepAwake: {

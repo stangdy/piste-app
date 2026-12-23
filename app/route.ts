@@ -1,3 +1,4 @@
+import { starButton, type Favourites } from './favourites.ts'
 import { createFollower, remaining, split, turnAt } from '../core/follow.ts'
 import { clockIn } from '../core/clock.ts'
 import { bearing, distance, pathLength, stretch } from '../core/geo.ts'
@@ -9,6 +10,7 @@ import { createRide } from '../core/ride.ts'
 import { findRoute, harderThan, mainLifts, startsFrom, upTo, type Route, type Step } from '../core/route.ts'
 import type { Fix } from '../core/types.ts'
 import { byId, freeSpace } from './dom.ts'
+import { popOut } from './popout.ts'
 import type { Heading } from './heading.ts'
 import type { Here } from './here.ts'
 import { mode, setMode } from './mode.ts'
@@ -105,10 +107,11 @@ interface Surroundings {
   /** On while really navigating, so readings carry on with the screen locked. */
   onTheWay: (on: boolean) => void
   say: (text: string, symbol?: string) => void
+  favourites: Favourites
 }
 
 /** Finds the way to a lift, run, place or pin, shows it, and guides the skier there. Works with no signal. */
-export function setUpRoute({ platform, pack, views, here, heading, follow, pretend, glide, onTheWay, say }: Surroundings) {
+export function setUpRoute({ platform, pack, views, here, heading, follow, pretend, glide, onTheWay, say, favourites }: Surroundings) {
   const { graph } = pack
   const places = destinations(pack)
   const details = byId('steps') as HTMLDialogElement
@@ -168,8 +171,11 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     byId('steps-end').textContent = walk > OFF_PISTE ? t('Then {distance} from the run to {place}.', { distance: metres(walk), place: to.name }) : ''
   }
 
+  // Where they're heading, its star: they can star it, or unstar it, on the way there. Pins are kept already.
+  const drawStar = starButton(byId('preview-favourite'), favourites, () => (trip && trip.to.kind !== 'pin' ? `${trip.to.kind}:${trip.to.name}` : null))
   const drawPreview = ({ to, route, preferred, stretched }: Trip) => {
     byId('preview-title').textContent = t('To {place}', { place: to.name })
+    drawStar()
     byId('preview-total').textContent = t('About {time}, {distance}', { time: minutes(route.seconds), distance: metres(route.metres) })
     byId('preview-way').replaceChildren(
       ...route.steps.flatMap((step, i) => [i ? ' › ' : '', sign(step), step.name ?? called(step)]),
@@ -314,7 +320,7 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     if (wasDemo) {
       cancelAnimationFrame(demo!)
       demo = null
-      document.body.classList.remove('demo')
+      showDemo(false)
       pretend(null)
     }
     // Nobody has been anywhere after a demo, so it ends back where it was chosen.
@@ -329,7 +335,7 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     if (!trip || demo === null) return
     cancelAnimationFrame(demo)
     demo = null
-    document.body.classList.remove('demo')
+    showDemo(false)
     letSleep?.()
     letSleep = null
     views.lower(false)
@@ -352,17 +358,33 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     views.face()
   }
 
-  const slider = byId('demo-speed') as HTMLInputElement
-  /** Each step of the slider multiplies, so that slow and fast are equally easy to set. */
-  const pace = () => 2 ** Number(slider.value)
+  // A preview's speed: a frosted button showing it, which opens the speeds, each double the last.
+  const paceButton = byId('trip-pace')
+  const pacePop = byId('pace-pop')
+  const paces = [...pacePop.querySelectorAll<HTMLButtonElement>('[data-pace]')]
+  let paceStep = 0
+  const pace = () => 2 ** paceStep
   const showPace = () => {
-    // Words, not numbers: nobody knows how fast "1×" is.
-    const text = t(pace() < 0.7 ? 'Slow' : pace() <= 1.5 ? 'Normal' : pace() < 8 ? 'Fast' : 'Very fast')
-    slider.style.setProperty('--at', String((Number(slider.value) - Number(slider.min)) / (Number(slider.max) - Number(slider.min))))
-    slider.setAttribute('aria-valuetext', text)
+    const chosen = paces.find((each) => Number(each.dataset.pace) === paceStep)!
+    paceButton.textContent = chosen.textContent
+    paceButton.setAttribute('aria-label', `${t('Speed')}: ${chosen.textContent}`)
+    for (const each of paces) each.setAttribute('aria-pressed', String(each === chosen))
   }
-  slider.addEventListener('input', showPace)
+  const paceMenu = popOut(paceButton, pacePop)
+  for (const each of paces)
+    each.addEventListener('click', () => {
+      paceStep = Number(each.dataset.pace)
+      showPace()
+      paceMenu.glideAway(150)
+    })
   showPace()
+  /** Shows the preview's title and speed while one plays. */
+  const showDemo = (on: boolean) => {
+    document.body.classList.toggle('demo', on)
+    byId('trip-preview').hidden = !on
+    paceButton.hidden = !on
+    if (!on && pacePop.matches(':popover-open')) pacePop.hidePopover()
+  }
 
   /** Plays a trip along the route, for trying things out away from the resort. */
   const startDemo = (route: Route) => {
@@ -382,7 +404,7 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
       told = { time, along }
       pretend(fix)
     }
-    document.body.classList.add('demo')
+    showDemo(true)
     demo = requestAnimationFrame(frame)
     const { at, course } = ride(0)
     pretend({ ...at, accuracy: 5, altitude: null, course, speed: 10, time: Date.now() })

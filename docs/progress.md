@@ -441,3 +441,18 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - Map credits: one short line in a small frosted capsule ("© OpenStreetMap · © IGN", from `shortCredit` in `core/credit.ts`); the full wording is its accessible label and stays in the menu.
 - Rule (in CLAUDE.md): a run's colour is its dot, never "red run" in words. `lineName()` names a line beside its dot; card titles carry the mark (`mark` on the title block) and the phone draws it before the name. Only sentences where the colour is the point (warnings, "steeper than most red runs") keep the word.
 - iPhone: a sheet opened from another (menu → Friends, Switch resort, Language…) now changes in place, as in Apple Maps, instead of closing and reopening, so the map's own panel no longer shows between.
+
+## 23 Dec 2026: Where to card
+
+- Difficulty moved from the card into the menu: a row showing the colour and words ("Difficulty · Most runs") that opens its own small card of four choices.
+- The card's icons now match the search's (Home #0a84ff, Pin #d6246e with mappin.and.ellipse, Lift purple, same symbol size).
+- Pulling the card up opens the search. On iPhone the search's contents fade in through the card as it rises (PullOverlay in CardPanelPlugin.swift, fed by SearchSheet.prepare), and a picture of the screen covers the handover.
+- "Save maps offline" no longer gives the size.
+- Picking a run or lift in 3D now chooses its best side (frameBest in core/frame.ts), not always north.
+- Save maps offline moved to the menu, with a green "Recommended" tag and a green dot on the menu button until saved.
+- A greyed-back lift's end circles grey with it.
+- Heights are fetched with a margin and blurred about a pixel (pipeline/heights.ts): IGN repeats rows and columns where its data is coarser, which showed as terraces.
+- Favourites: a star on run and lift cards (app/favourites.ts, kept per resort), listed first in Where to, and a Saved page in the menu with favourites and pins (app/saved-card.ts). Choosing from Saved fades the sheet into the run's card (dismiss with fade in CardPanelPlugin).
+- Smoother 3D: choosing a run's best view checks 12 points every 100 m (was every point every 40 m), with each height read once per tap: the same views on all 163 named lines, about 7x fewer lookups. The sun along a run is worked out 0.4 s after its card opens.
+- Closing a run's card no longer flashes the search: the card only turns into the search while a finger drags it.
+- Preview speed: the yellow Slow/Fast bar (hidden under the turn banner on iPhone) is gone. The preview card says Preview and has a frosted Speed button that opens the phone's own menu: ½×, 1×, 2×, 4×, 8×.

@@ -1,5 +1,5 @@
+import type { Favourites } from './favourites.ts'
 import { destinations, type Destination } from '../core/places.ts'
-import { popOut } from './popout.ts'
 import { en, t } from './i18n.ts'
 import type { Difficulty } from '../core/graph.ts'
 import type { Place, ResortPack } from '../core/resort.ts'
@@ -9,7 +9,7 @@ import type { Platform } from './platform/types.ts'
 import { light, savedHardest } from './difficulty.ts'
 import { COLOURS } from './views/layers.ts'
 import type { RouteGuide } from './route.ts'
-import { colourName, metres, runName, sign } from './words.ts'
+import { metres, runName, sign } from './words.ts'
 import { findByName, remember } from '../core/search.ts'
 import { distance, nearestOnPath } from '../core/geo.ts'
 import type { Fix } from '../core/types.ts'
@@ -65,7 +65,7 @@ const NEAREST: [id: string, kind: Place['kind']][] = [['nearest-toilets', 'toile
 
 /** "Where to?": everywhere the app can guide people to. */
 /** `onHardest` hears the hardest run they'll ski, at the start and whenever it changes. */
-export async function setUpPicker(platform: Platform, pack: ResortPack, route: RouteGuide, pins: Pins, real: () => Fix | null, onHardest: (level: Difficulty) => void = () => {}) {
+export async function setUpPicker(platform: Platform, pack: ResortPack, route: RouteGuide, pins: Pins, favourites: Favourites, real: () => Fix | null, onHardest: (level: Difficulty) => void = () => {}) {
   const sheet = platform.searchSheet
   const recent = await load<string[]>(platform, `recent-${pack.id}`, [], isKeys)
   let group: { members: () => Member[]; goTo: (id: string) => void } | null = null
@@ -191,6 +191,7 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
     const [colour, symbol] = BADGES[to.kind]
     return { id, title: to.name, detail, colour, symbol }
   }
+  const starred = () => favourites.keys().flatMap((key) => all.filter((to) => keyOf(to) === key).slice(0, 1))
   const recents = () => recent.get().flatMap((key) => all.filter((to) => keyOf(to) === key).slice(0, 1))
 
   /** Everything the phone's own sheet shows, with one group of places first if that is what they asked for. */
@@ -215,6 +216,7 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
       nearby,
       sections: [
         ...browse.filter(({ first }) => first),
+        ...(starred().length > 0 ? [{ title: t('Favourites'), rows: starred().map(rowOf) }] : []),
         ...(recents().length > 0 ? [{ title: t('Recents'), rows: recents().map(rowOf) }] : []),
         ...(pins.saved().length > 0
           ? [{ title: t('Your pins'), rows: pins.saved().map((pin): SheetRow => ({ id: `pin:${pin.name}`, title: pin.name, colour: BADGES.pin[0], symbol: 'mappin', removable: true })) }]
@@ -243,6 +245,10 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
     }
     if (what === 'friend') group?.goTo(value)
   }
+
+  // The phone's panel, pulled up, turns into the list on the way, so it needs to know what the list shows:
+  // told once the rest is set up, which the list draws on.
+  if (sheet) setTimeout(() => sheet.prepare(content()), 2000)
 
   /** Opens the list, at one group of places if that is what they asked for. */
   const open = (kind?: Destination['kind']) => {
@@ -296,6 +302,9 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
     return element
   }
   const drawRecents = () => {
+    const stars = starred()
+    byId('favourites').hidden = stars.length === 0
+    byId('favourite-list').replaceChildren(...stars.map((to) => webRow(rowOf(to), to.kind === 'lift' || to.kind === 'run' ? sign({ ...to, kind: to.kind }) : badge(rowOf(to)), () => choose(to))))
     const found = recents()
     byId('recents').hidden = found.length === 0
     byId('recent-list').replaceChildren(...found.map((to) => webRow(rowOf(to), to.kind === 'lift' || to.kind === 'run' ? sign({ ...to, kind: to.kind }) : badge(rowOf(to)), () => choose(to))))
@@ -319,16 +328,16 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
   byId('runs').addEventListener('click', () => open('run'))
   byId('lifts').addEventListener('click', () => open('lift'))
 
-  // The hardest run they'll ski: a shortcut shows it in its colour, and it is kept for next time.
+  // The hardest run they'll ski: chosen from the menu, whose line shows it in its colour, and kept for next time.
   const limits = [...picker.querySelectorAll<HTMLInputElement>('input[name="hardest"]')]
   const kept = await savedHardest(platform)
-  const button = byId('difficulty')
-  const pop = byId('difficulty-pop')
-  const choices = [...pop.querySelectorAll<HTMLElement>('[data-hardest]')]
+  const row = byId('open-difficulty')
+  const card = byId('difficulty-card') as HTMLDialogElement
+  const choices = [...card.querySelectorAll<HTMLElement>('[data-hardest]')]
   const showLimit = () => {
     const level = limits.find((input) => input.checked)!.value as Difficulty
-    button.style.setProperty('--run', COLOURS[level])
-    button.setAttribute('aria-label', t('Difficulty: {colour}', { colour: colourName(level) }))
+    row.dataset['colour'] = COLOURS[level]
+    row.textContent = `${t('Difficulty')} · ${choices.find((choice) => choice.dataset['hardest'] === level)!.textContent}`
     light(choices, level)
     onHardest(level)
   }
@@ -339,13 +348,16 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
       showLimit()
     })
   }
-  const popped = popOut(button, pop)
+  row.addEventListener('click', () => {
+    ;(byId('about') as HTMLDialogElement).close()
+    card.showModal()
+  })
   for (const choice of choices) {
     choice.addEventListener('click', () => {
       const input = limits.find(({ value }) => value === choice.dataset['hardest'])!
       input.checked = true
       input.dispatchEvent(new Event('change'))
-      popped.glideAway()
+      card.close()
     })
   }
   showLimit()
@@ -378,6 +390,8 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
     picker.close()
   })
   return {
+    /** Their favourites, as rows, newest first, and the way to each. */
+    favourites: () => starred().map((to) => ({ to, row: rowOf(to), go: () => choose(to) })),
     /** The group, once it is set up, to list its members. */
     useGroup(members: () => Member[], goTo: (id: string) => void) {
       group = { members, goTo }

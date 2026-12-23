@@ -31,6 +31,8 @@ Andy's decisions so far, gathered from feedback. Follow them in every change; as
 - Rounded like Apple's, frosted glass on iOS 26, follow the finger, and stop at the bottom of their visible part, as in Apple Maps.
 - Every card has the grabber to slide it down; no ✕ where sliding does the job.
 - Text stays normal size unless glove mode is on. Big figures are only for the route summary (as in Apple Maps' trip card); a run's or a lift's figures are details: normal size, spread across and centred, whether there are three or four.
+- The Where to card holds only the search bar, the menu button and four shortcuts (Home, Piste, Lift, Pin). Their round icons match the search's own (same colours, symbols and size). Difficulty lives in the menu.
+- Pulled up past its height, the Where to card turns into the search on the way, as in Apple Maps: the search fades in through it, so nothing blank shows.
 - A card opened from another changes into it in place, with a cross-fade:
   - never close one and open the next;
   - never let pieces slide in from below;
@@ -38,9 +40,21 @@ Andy's decisions so far, gathered from feedback. Follow them in every change; as
 
 ## On the map
 
+- Picking a run or lift in 3D turns the map to the side that shows it best, as a piste map is drawn: looking up the slope at its face, with no mountain in front, large on screen. It turns far only when that is clearly better, and goes back to the old view on closing.
+- Runs and lifts too hard for the chosen difficulty are greyed back, and so are a greyed lift's end circles.
+- The mountains' heights are smoothed a little, so slopes don't show terraces close up.
+- Save maps offline lives in the menu, with "Recommended" in a small green capsule; until the maps are saved, a small green dot sits on the menu button. The size isn't shown.
+- Favourites: a run's or lift's card has "Add to favourites" with just a star beside Directions, under its name: empty, and filled once it is a favourite. No words on it. The same star is on the way-there card, so a favourite can be unstarred from there.
+- Saved, in the menu, is like Apple Maps' Places: Favourites, then Home and your pins, each a row with its coloured icon. Tapping one dissolves the sheet into that run's card; nothing slides.
+- Every card is exactly as tall as what it shows: no empty space below the last row. Never give a card or sheet a minimum height that is more than its contents (a 200-point minimum once padded short cards such as Saved). When adding a short card, look at its bottom edge in the simulator.
+- A run's or lift's card puts its buttons (Directions, Favourite) straight under the name, as Apple Maps does, then how long to get there, then the details.
+- Anything you can go to can be a favourite: runs and lifts from their card, restaurants, toilets and other places from their way-there card. Saved lists them all with their own icons.
+- The Directions button always says Directions. If the way needs a run harder than they chose, pressing it shows the phone's own alert ("Go with a harder run?", Cancel / Show the way) rather than changing the button's words.
 - Credits: one short line ("© OpenStreetMap · © IGN") in a small frosted box, bottom left. The full wording is in the menu.
 - No picture-in-picture corner map. Maps switch from the layers button.
 - The camera can't go far past the mapped area, in 2D or 3D. Beyond it, the hillshade keeps the ground from going grey.
 - 3D: a dramatic, low angle. A detailed piste map: trees, chalets with windows and stone, moving lifts with loops at each end, cars and buses on the roads.
 - Your position is a 3D puck, like Apple Maps, and friends get the same.
 - Notices are native frosted capsules along the top, clear of the buttons down the right. None during a preview.
+
+- A preview's speed is a frosted circle in its card showing just the speed ("4×"), the size of the menu button, opening the phone's own menu of ½× to 8×, ticked at the current one, as video players do. No bars under the turn banner.

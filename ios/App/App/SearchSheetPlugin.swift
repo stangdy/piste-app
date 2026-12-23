@@ -11,11 +11,14 @@ public class SearchSheetPlugin: CAPPlugin, CAPBridgedPlugin, UIAdaptivePresentat
     public let jsName = "SearchSheet"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "open", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "prepare", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "trouble", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "close", returnType: CAPPluginReturnPromise),
     ]
 
     private let model = SheetModel()
+    /// What it showed last, for a card pulled up into it to show on the way (CardPanelPlugin.swift's PullOverlay).
+    static var lastContent: SheetContent?
     private weak var shown: UIViewController?
 
     override public func load() {
@@ -32,6 +35,7 @@ public class SearchSheetPlugin: CAPPlugin, CAPBridgedPlugin, UIAdaptivePresentat
         let content = SheetContent(call.options as? [String: Any] ?? [:])
         DispatchQueue.main.async {
             self.model.content = content
+            SearchSheetPlugin.lastContent = content
             self.model.typed = ""
             self.model.trouble = nil
             self.model.anyway = nil
@@ -47,8 +51,27 @@ public class SearchSheetPlugin: CAPPlugin, CAPBridgedPlugin, UIAdaptivePresentat
                 sheet.preferredCornerRadius = 14
             }
             host.presentationController?.delegate = self
-            parent.present(host, animated: true)
+            if CardPanelPlugin.pulledUp {
+                // The panel was pulled up into it and already looks like it: it takes the panel's place at once, rather than sliding up.
+                CardPanelPlugin.pulledUp = false
+                parent.present(host, animated: false) {
+                    UIView.animate(withDuration: 0.15) { CardPanelPlugin.pullCover?.alpha = 0 } completion: { _ in
+                        CardPanelPlugin.pullCover?.removeFromSuperview()
+                        CardPanelPlugin.pullCover = nil
+                    }
+                }
+            } else {
+                parent.present(host, animated: true)
+            }
             self.shown = host
+            call.resolve()
+        }
+    }
+
+    @objc func prepare(_ call: CAPPluginCall) {
+        let content = SheetContent(call.options as? [String: Any] ?? [:])
+        DispatchQueue.main.async {
+            if SearchSheetPlugin.lastContent == nil { SearchSheetPlugin.lastContent = content }
             call.resolve()
         }
     }
@@ -167,6 +190,8 @@ final class SheetModel: ObservableObject {
 
 struct SearchSheetView: View {
     @ObservedObject var model: SheetModel
+    /// Only a picture of it, in a card on its way to becoming it: no keyboard.
+    var preview = false
     @FocusState private var typing: Bool
 
     var body: some View {
@@ -240,7 +265,7 @@ struct SearchSheetView: View {
             .scrollDismissesKeyboard(.immediately)
         }
         .background(Color(.systemGroupedBackground))
-        .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { typing = true } }
+        .onAppear { if !preview { DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { typing = true } } }
         .onChange(of: model.typed) { _ in
             if model.trouble != nil { model.trouble = nil; model.anyway = nil }
         }

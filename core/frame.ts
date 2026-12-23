@@ -121,6 +121,12 @@ export function frameTilted(
 /** How far short of a point a ridge may stand without hiding it, and by how much it must rise above the line. Metres. */
 const NEAR_END = 60
 const CLEARANCE = 15
+/**
+ * A line of sight is tested every this far, and only this many points along a run or lift: mountains
+ * big enough to hide one are far wider, and the test runs while the map is about to move. Metres.
+ */
+const SIGHT_STEP = 100
+const SIGHT_POINTS = 12
 /** Looks this close to clear are clear enough. */
 const MOSTLY_SEEN = 0.05
 
@@ -129,8 +135,13 @@ const MOSTLY_SEEN = 0.05
  * Points and ground whose height isn't known are taken as seen.
  */
 export function hiddenShare(spots: readonly Spot[], view: View, fit: { centre: LatLon; zoom: number }, groundAt: (at: LatLon) => number | undefined): number {
-  const known = spots.filter((spot) => spot.ele !== undefined)
-  if (known.length === 0) return 0
+  const heighted = spots.filter((spot) => spot.ele !== undefined)
+  if (heighted.length === 0) return 0
+  // Evenly spread, ends included.
+  const known =
+    heighted.length <= SIGHT_POINTS
+      ? heighted
+      : Array.from({ length: SIGHT_POINTS }, (_, i) => heighted[Math.round((i * (heighted.length - 1)) / (SIGHT_POINTS - 1))]!)
   const { lat, lon } = fit.centre
   const [across, along] = [Math.cos(lat * RAD) * (EARTH / 360), EARTH / 360]
   const scale = (WORLD * 2 ** fit.zoom) / EARTH / Math.cos(lat * RAD)
@@ -142,7 +153,7 @@ export function hiddenShare(spots: readonly Spot[], view: View, fit: { centre: L
   const hidden = known.filter((spot) => {
     const [east, north] = [(spot.lon - lon) * across, (spot.lat - lat) * along]
     const length = Math.hypot(east - camera.east, north - camera.north)
-    const steps = Math.max(8, Math.ceil(length / 40))
+    const steps = Math.max(8, Math.ceil(length / SIGHT_STEP))
     for (let i = 1; i < steps; i++) {
       const share = i / steps
       if (length * (1 - share) < NEAR_END) break
@@ -176,4 +187,48 @@ export function frameInView(
     if (hidden <= MOSTLY_SEEN) break
   }
   return best && { centre: best.centre, zoom: best.zoom, pitch: best.pitch }
+}
+
+/** Directions tried, as on a compass. Degrees. */
+const AROUND = 8
+/** A run whose ends differ less than this in height has no uphill to face. Metres. */
+const SLOPE = 20
+
+/**
+ * The best way round to look at the points, as a piste map is drawn: up the slope, at its face,
+ * with nothing in front, and large on screen; turning far from where the map faces only when it
+ * is clearly better. Then leaning back less if that still helps, as `frameInView`.
+ */
+export function frameBest(
+  spots: readonly Spot[],
+  view: View,
+  room: Room,
+  maxZoom = 22,
+  groundAt: (at: LatLon) => number | undefined = () => undefined,
+): { centre: LatLon; zoom: number; pitch: number; bearing: number } | null {
+  const known = spots.filter((spot) => spot.ele !== undefined)
+  const low = known.reduce<Spot | undefined>((a, b) => (!a || b.ele! < a.ele! ? b : a), undefined)
+  const high = known.reduce<Spot | undefined>((a, b) => (!a || b.ele! > a.ele! ? b : a), undefined)
+  const up = low && high && high.ele! - low.ele! >= SLOPE ? bearingBetween(low, high) : null
+  const turnFrom = (bearing: number) => Math.abs(((bearing - view.bearing + 540) % 360) - 180)
+  const tries = [view.bearing, ...Array.from({ length: AROUND }, (_, i) => (i * 360) / AROUND)]
+  const looks = tries.flatMap((bearing) => {
+    const turned = { ...view, bearing }
+    const fit = frameTilted(spots, turned, room, maxZoom, groundAt)
+    return fit ? [{ bearing, fit, hidden: hiddenShare(spots, turned, fit, groundAt) }] : []
+  })
+  if (looks.length === 0) return null
+  const largest = Math.max(...looks.map(({ fit }) => fit.zoom))
+  const score = ({ bearing, fit, hidden }: (typeof looks)[number]) =>
+    -3 * hidden + (up === null ? 0 : (1 + Math.cos((bearing - up) * RAD)) / 2) + 0.5 * (fit.zoom - largest) - 0.3 * (turnFrom(bearing) / 180)
+  const best = looks.reduce((a, b) => (score(b) > score(a) + 1e-9 ? b : a))
+  const leaned = frameInView(spots, { ...view, bearing: best.bearing }, room, maxZoom, groundAt)
+  return leaned && { ...leaned, bearing: best.bearing }
+}
+
+/** Degrees clockwise from the top of the map, from one point to another. */
+function bearingBetween(from: LatLon, to: LatLon): number {
+  const east = (to.lon - from.lon) * Math.cos(((from.lat + to.lat) / 2) * RAD)
+  const north = to.lat - from.lat
+  return ((Math.atan2(east, north) / RAD) + 360) % 360
 }

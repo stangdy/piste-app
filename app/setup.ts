@@ -177,7 +177,7 @@ const STEPS: Step[] = [
       const { pack, heights } = await loadResort(answers.resort)
       const megabytes = Math.round([...resortTiles(pack, surroundings(pack), heights).values()].reduce((sum, size) => sum + size, 0))
       const now = choiceCard(en('Save them now'), t('About {size} MB. They save while you use the app.', { size: megabytes }), answers.saveMaps)
-      const later = choiceCard(en('Later'), en('You can save them from the bottom panel.'), !answers.saveMaps)
+      const later = choiceCard(en('Later'), en('You can save them from the menu.'), !answers.saveMaps)
       now.addEventListener('click', () => {
         answers.saveMaps = true
         pickOne([now, later], now)

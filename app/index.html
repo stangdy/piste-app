@@ -26,10 +26,6 @@
         <span id="banner-next"></span>
         <span id="banner-hint" hidden>Shows all steps</span>
       </button>
-      <div id="demo-badge" class="note">
-        <p>Preview: not your real position</p>
-        <label><span class="sr">Speed</span><span aria-hidden="true">Slow</span><input id="demo-speed" class="range" type="range" min="-2" max="4.5" step="0.25" value="0" /><span aria-hidden="true">Fast</span></label>
-      </div>
       <div id="sun-bar" class="note" data-symbol="sun.max.fill" hidden>
         <p><span>Sun at <b id="sun-clock"></b></span><button id="sun-now" class="chip" type="button">Now</button><button id="sun-off" class="x" type="button" aria-label="Hide sun and shade"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button></p>
         <label><span class="sr">Time of day</span><input id="sun-time" class="range" type="range" /></label>
@@ -83,11 +79,8 @@
             <button id="home" type="button" data-symbol="house.fill"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8M6 9v11h12V9M10 20v-6h4v6" /></svg></span>Home</button>
             <button id="runs" type="button" data-symbol="figure.skiing.downhill"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3c6 2-5 6 2 9s-3 6 4 9M14 4l6 16" /></svg></span>Piste</button>
             <button id="lifts" type="button" data-symbol="cablecar.fill"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7 21 3M12 5v5M7 10h10v3H7zM8 13v4h9" /></svg></span>Lift</button>
-            <button id="drop" type="button" popovertarget="pins-pop" aria-label="Your pins" data-symbol="mappin"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-7.5 7-13a7 7 0 0 0-14 0c0 5.5 7 13 7 13z" /><circle cx="12" cy="9" r="2.3" /></svg></span>Pin</button>
-            <span class="divider" aria-hidden="true"></span>
-            <button id="difficulty" type="button" popovertarget="difficulty-pop" aria-label="Difficulty: red" data-symbol="mountain.2.fill"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 19 6-10 4 6 3-4 5 8z" /></svg></span>Difficulty</button>
+            <button id="drop" type="button" popovertarget="pins-pop" aria-label="Your pins" data-symbol="mappin.and.ellipse"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-7.5 7-13a7 7 0 0 0-14 0c0 5.5 7 13 7 13z" /><circle cx="12" cy="9" r="2.3" /></svg></span>Pin</button>
           </div>
-          <button id="download" class="tinted" type="button" hidden></button>
         </section>
         <section id="aim-card" aria-label="Drop a pin">
           <p id="aim-title" class="card-title">Move the map under the pin</p>
@@ -112,6 +105,11 @@
             <button id="line-close" class="x" type="button" aria-label="Close details"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
           </div>
           <div id="line-body">
+            <div class="actions">
+              <button id="line-go" type="button">Directions</button>
+              <button id="line-favourite" class="plain" type="button" data-symbol="star" aria-pressed="false" aria-label="Add to favourites"></button>
+            </div>
+            <p id="line-way"></p>
             <p id="line-summary" hidden></p>
             <dl id="line-figures"></dl>
             <div class="group">
@@ -123,8 +121,6 @@
               <label><span class="sr">Time of day</span><input id="line-sun-time" class="range day" type="range" /></label>
               <p id="line-sun-read"></p>
             </div>
-            <button id="line-go" type="button">Directions</button>
-            <p id="line-way"></p>
             <ul id="line-facts"></ul>
           </div>
         </section>
@@ -139,14 +135,17 @@
             <button id="preview-start" type="button">Start</button>
             <button id="preview-play" class="plain" type="button">Preview</button>
             <button id="preview-steps" class="plain" type="button">Steps</button>
+            <button id="preview-favourite" class="plain" type="button" data-symbol="star" aria-pressed="false" aria-label="Add to favourites" hidden></button>
           </div>
         </section>
         <section id="trip" aria-label="Time left">
           <p id="trip-arrived" class="card-title" hidden>Arrived</p>
+          <p id="trip-preview" class="card-title" hidden>Preview</p>
           <p class="figure"><b id="trip-clock"></b> <small>arrive</small></p>
           <p class="figure"><b id="trip-time"></b> <small>min</small></p>
           <p class="figure"><b id="trip-far"></b> <small id="trip-unit"></small></p>
           <button id="trip-menu" class="soft" type="button" aria-label="Menu and SOS" data-symbol="line.3.horizontal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" /></svg></button>
+          <button id="trip-pace" class="soft round" type="button" popovertarget="pace-pop" aria-label="Speed" hidden>1×</button>
           <button id="trip-end" type="button">End</button>
         </section>
       </div>
@@ -168,11 +167,31 @@
       <button id="setup-next" type="button">Next</button>
     </dialog>
 
-    <div id="difficulty-pop" popover aria-label="Hardest run you’ll ski">
+    <dialog id="difficulty-card" aria-labelledby="difficulty-title">
+      <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><h1 id="difficulty-title">Hardest run you’ll ski</h1></form>
+      <div id="difficulty-list" data-card="rows">
       <button type="button" data-hardest="advanced" aria-label="Black"><span class="dot"></span>Everything</button>
       <button type="button" data-hardest="intermediate" aria-label="Red"><span class="dot"></span>Most runs</button>
       <button type="button" data-hardest="easy" aria-label="Blue"><span class="dot"></span>Easy runs</button>
       <button type="button" data-hardest="novice" aria-label="Green"><span class="dot"></span>Gentle only</button>
+      </div>
+    </dialog>
+
+    <dialog id="saved-card" aria-labelledby="saved-title">
+      <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><h1 id="saved-title">Saved</h1></form>
+      <h2 id="saved-favourites-title">Favourites</h2>
+      <div id="saved-favourites" data-card="rows"></div>
+      <p id="saved-none">Tap the star on a run, lift or place to keep it here.</p>
+      <h2 id="saved-pins-title">Your pins</h2>
+      <div id="saved-pins-list" data-card="rows"></div>
+    </dialog>
+
+    <div id="pace-pop" popover aria-label="Speed">
+      <button type="button" data-pace="-1" aria-pressed="false">½×</button>
+      <button type="button" data-pace="0" aria-pressed="true">1×</button>
+      <button type="button" data-pace="1" aria-pressed="false">2×</button>
+      <button type="button" data-pace="2" aria-pressed="false">4×</button>
+      <button type="button" data-pace="3" aria-pressed="false">8×</button>
     </div>
 
     <div id="pins-pop" popover aria-label="Your pins">
@@ -198,6 +217,10 @@
         <button id="picker-drop" type="button" aria-label="Drop a pin on the map"><i style="--badge: #d6246e"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-6.2-6-11a6 6 0 0 1 12 0c0 4.8-6 11-6 11Z" /><circle cx="12" cy="10" r="2.2" /></svg></i><span>Drop a pin</span></button>
       </div>
       <div id="found" class="group"></div>
+      <div id="favourites" hidden>
+        <h2>Favourites</h2>
+        <div id="favourite-list" class="group"></div>
+      </div>
       <div id="recents" hidden>
         <h2>Recents</h2>
         <div id="recent-list" class="group"></div>
@@ -314,7 +337,10 @@
       <button id="open-sos" type="button" data-tone="danger" data-symbol="cross.fill">SOS: get help</button>
       <button id="open-friends" class="plain" type="button" data-card="row" data-symbol="person.2.fill" data-colour="#34c759">Friends</button>
       <button id="switch-resort" class="plain" type="button" data-card="row" data-symbol="mountain.2.fill" data-colour="#0a84ff">Switch resort</button>
+      <button id="open-difficulty" class="plain" type="button" data-card="row" data-symbol="mountain.2.fill">Difficulty</button>
       <button id="switch-language" class="plain" type="button" data-card="row" data-symbol="globe" data-colour="#5e5ce6">Language</button>
+      <button id="download" class="plain" type="button" data-card="row" data-symbol="arrow.down.circle.fill" data-colour="#34c759" hidden></button>
+      <button id="open-saved" class="plain" type="button" data-card="row" data-symbol="star.fill" data-colour="#ff9f0a">Saved</button>
       <button id="open-webcams" class="plain" type="button" hidden data-card="row" data-symbol="video.fill" data-colour="#ff9f0a">Webcams</button>
       <div class="group">
         <label class="toggle">Glove mode<input class="glove switch" type="checkbox" role="switch" /></label>

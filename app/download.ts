@@ -77,10 +77,17 @@ export async function setUpDownload(platform: Platform, sizes: Map<string, numbe
 
   const show = () => {
     const percent = Math.floor((1 - missing.length / tiles.length) * 100)
-    const size = Math.max(1, Math.round(missing.reduce((sum, url) => sum + sizes.get(url)!, 0)))
     const done = missing.length === 0
     button.hidden = done || (!online && !running)
-    button.textContent = running ? t('Saving maps {percent}%: tap to pause', { percent }) : t('Save maps offline ({size} MB)', { size })
+    if (running) button.textContent = t('Saving maps {percent}%: tap to pause', { percent })
+    else {
+      const recommended = document.createElement('mark')
+      recommended.textContent = t('Recommended')
+      button.replaceChildren(t('Save maps offline'), recommended)
+    }
+    // A dot on the menu button, until they're saved.
+    if (button.hidden || running) delete byId('open-about').dataset['badge']
+    else byId('open-about').dataset['badge'] = '#34c759'
     status.textContent = done
       ? t('Satellite and topo maps saved')
       : problem || (percent > 0 ? t('Maps {percent}% saved', { percent }) : t('Satellite and topo maps not saved yet'))

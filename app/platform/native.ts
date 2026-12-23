@@ -76,6 +76,7 @@ function outOfSight(options: { requestPermissions: boolean; distanceFilter?: num
 /** The phone's own sliding sheet for "Where to?": the app's own small plugin, in ios/App/App/SearchSheetPlugin.swift. */
 interface SearchSheetPlugin {
   open(content: SearchSheet): Promise<void>
+  prepare(content: SearchSheet): Promise<void>
   trouble(options: { text: string | null; anyway: SheetRow | null }): Promise<void>
   close(): Promise<void>
   addListener(event: 'pick' | 'remove', listener: (data: { id: string }) => void): Promise<PluginListenerHandle>
@@ -95,7 +96,8 @@ interface CardPanelPlugin {
   show(card: Card): Promise<void>
   hide(): Promise<void>
   present(card: Card): Promise<void>
-  dismiss(): Promise<void>
+  dismiss(options?: { fade: boolean }): Promise<void>
+  ask(question: { title: string; message: string; yes: string; no: string }): Promise<{ yes: boolean }>
   controls(state: Controls): Promise<void>
   banner(state: Banner): Promise<void>
   notices(state: Notices): Promise<void>
@@ -214,8 +216,8 @@ export function createNativePlatform(win: Window = window): Platform {
       present(card) {
         void Panel.present(card).catch(() => {})
       },
-      dismiss() {
-        void Panel.dismiss().catch(() => {})
+      dismiss(fade = false) {
+        void Panel.dismiss({ fade }).catch(() => {})
       },
       controls(state) {
         void Panel.controls(state).catch(() => {})
@@ -242,6 +244,9 @@ export function createNativePlatform(win: Window = window): Platform {
         sheetListener = listener
         void Sheet.open(content).catch(() => {})
       },
+      prepare(content) {
+        void Sheet.prepare(content).catch(() => {})
+      },
       trouble(text, anyway) {
         void Sheet.trouble({ text, anyway }).catch(() => {})
       },
@@ -261,6 +266,8 @@ export function createNativePlatform(win: Window = window): Platform {
         void LiveActivity.end().catch(() => {})
       },
     },
+    ask: async (question) => (await Panel.ask(question).catch(() => ({ yes: false }))).yes,
+
     feel(kind) {
       const done = () => {}
       if (kind === 'tap') void Haptics.impact({ style: ImpactStyle.Light }).catch(done)

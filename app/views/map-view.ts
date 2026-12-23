@@ -4,7 +4,7 @@ import { t } from '../i18n.ts'
 import { throughStore } from './stored-maps.ts'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
-import { frameInView, hiddenShare, type Room, type Spot } from '../../core/frame.ts'
+import { frameBest, frameInView, hiddenShare, type Room, type Spot } from '../../core/frame.ts'
 import { circle } from '../../core/geo.ts'
 import { normalise, turnBetween, turnTowards } from '../../core/heading.ts'
 import type { Box, ResortPack } from '../../core/resort.ts'
@@ -290,12 +290,24 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
   const spotsOf = (points: [number, number][]): Spot[] =>
     points.map(([lon, lat]) => ({ lat, lon, ele: map.queryTerrainElevation([lon, lat]) ?? undefined }))
   const groundAt = ({ lat, lon }: LatLon) => map.queryTerrainElevation([lon, lat]) ?? undefined
-  const tiltedView = (lean = pitch) => ({ bearing: upright, pitch: lean, width: container.clientWidth, height: container.clientHeight, padding: space() })
+  /**
+   * The same, each height read once while choosing a view: the lines of sight from each side cross the
+   * same ground, and asking the map is slow. To about 20 m, finer than the mountain's shape is known.
+   */
+  const groundOnce = () => {
+    const known = new globalThis.Map<string, number | undefined>()
+    return (at: LatLon) => {
+      const key = `${Math.round(at.lat * 5000)},${Math.round(at.lon * 3500)}`
+      if (!known.has(key)) known.set(key, groundAt(at))
+      return known.get(key)
+    }
+  }
+  const tiltedView = (lean = pitch, bearing = upright) => ({ bearing, pitch: lean, width: container.clientWidth, height: container.clientHeight, padding: space() })
   /**
    * Leaning back, how high the ground is also changes where it shows on screen, and that is
    * only known once the map is there. So this looks where these points ended up, and puts it right in one smooth move.
    */
-  const settleLeaning = (points: [number, number][], room: Room, lean: number, left = CORRECTIONS) => {
+  const settleLeaning = (points: [number, number][], room: Room, lean: number, bearing: number, left = CORRECTIONS) => {
     const mine = moves
     // 'idle' waits for the mountain's shape too, however late it comes.
     map.once('idle', () => {
@@ -310,13 +322,13 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
       )
       // The mountains between the camera and the run may only be known now that they have arrived.
       const { lat, lng } = map.getCenter()
-      const hidden = hiddenShare(spotsOf(points), tiltedView(lean), { centre: { lat, lon: lng }, zoom: map.getZoom() }, groundAt)
+      const hidden = hiddenShare(spotsOf(points), tiltedView(lean, bearing), { centre: { lat, lon: lng }, zoom: map.getZoom() }, groundAt)
       if (off < 16 && Math.abs(Math.log2(fits)) < 0.15 && hidden <= 0.05) return
-      const fit = frameInView(spotsOf(points), tiltedView(lean), room, Math.min(maxZoom, 16), groundAt)
+      const fit = frameInView(spotsOf(points), tiltedView(lean, bearing), room, Math.min(maxZoom, 16), groundAt)
       if (!fit) return
       moves++
       map.easeTo({ center: [fit.centre.lon, fit.centre.lat], zoom: fit.zoom, pitch: fit.pitch, duration: fit.pitch === lean ? 450 : 700, easing: (t) => 1 - (1 - t) ** 3 })
-      settleLeaning(points, room, fit.pitch, left - 1)
+      settleLeaning(points, room, fit.pitch, bearing, left - 1)
     })
   }
 
@@ -654,12 +666,13 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
       if (tilted) {
         // Clear of the buttons down the right.
         const room = { top: top + 24, bottom: bottom + 24, left: 40, right: SIDE }
-        // Leaning back less if a mountain in front would hide the run.
-        const fit = frameInView(spotsOf(points), tiltedView(), room, Math.min(maxZoom, 16), groundAt)
+        // From the side that shows it best, as a piste map is drawn: up the slope at its face, with no
+        // mountain in front, large on screen; leaning back less if that still helps.
+        const fit = frameBest(spotsOf(points), tiltedView(pitch, map.getBearing()), room, Math.min(maxZoom, 16), groundOnce())
         if (!fit) return
-        map.easeTo({ center: [fit.centre.lon, fit.centre.lat], zoom: fit.zoom, bearing: upright, pitch: fit.pitch, padding: space(), duration: over })
+        map.easeTo({ center: [fit.centre.lon, fit.centre.lat], zoom: fit.zoom, bearing: fit.bearing, pitch: fit.pitch, padding: space(), duration: over })
         moves++
-        settleLeaning(points, room, fit.pitch)
+        settleLeaning(points, room, fit.pitch, fit.bearing)
         return
       }
       const [lons, lats] = [points.map(([lon]) => lon), points.map(([, lat]) => lat)]

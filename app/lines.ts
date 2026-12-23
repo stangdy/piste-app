@@ -1,3 +1,4 @@
+import { starButton, type Favourites } from './favourites.ts'
 import { distance, nearestOnPath } from '../core/geo.ts'
 import type { LatLon } from '../core/types.ts'
 import type { Chart } from '../core/card.ts'
@@ -36,17 +37,23 @@ const percent = (slope: number) => `${Math.round(slope * 100)}%`
 const height = (ele: number) => `${number(Math.round(ele))}\u00a0m`
 
 interface Surroundings {
+  /** Asks yes or no, as the phone's own alert. */
+  ask: (question: { title: string; message: string; yes: string; no: string }) => Promise<boolean>
   pack: ResortPack
   views: Switcher
   here: Here
   route: RouteGuide
   sun: { showRun(points: LatLon[] | null): void }
   liftsOpen: { describe(name: string): string | null }
+  favourites: Favourites
   follow: () => void
 }
 
 /** Tap a run or lift: it stands out, everything else fades, and a card says what it is like. */
-export function setUpLines({ pack, views, here, route, sun, liftsOpen, follow }: Surroundings) {
+/** How long after a run's card opens its sun is worked out, so the map's move starts smoothly. Milliseconds. */
+const SUN_AFTER = 400
+
+export function setUpLines({ ask, pack, views, here, route, sun, liftsOpen, favourites, follow }: Surroundings) {
   const { graph } = pack
   const chart = byId('line-chart')
   let open: LineDetails | null = null
@@ -135,8 +142,10 @@ export function setUpLines({ pack, views, here, route, sun, liftsOpen, follow }:
     const way = route.estimate(destination(open))
     const on = progress(graph, open, here.spot()) !== null
     byId('line-way').textContent = on && !way.harder ? way.text.replace(' away', ' to get back to its start') : way.text
-    byId('line-go').textContent = way.harder ? 'Show it anyway' : 'Directions'
+    // Always Directions: if the way there needs a harder run, it asks first.
+    byId('line-go').textContent = t('Directions')
     byId('line-go').hidden = way.route === false
+    drawStar()
 
     const tall = chart.clientHeight || HEIGHT
     const width = Math.max(200, chart.clientWidth)
@@ -213,8 +222,12 @@ export function setUpLines({ pack, views, here, route, sun, liftsOpen, follow }:
     byId('line-body').scrollTop = 0
     draw()
     fit()
-    // Lifts carry people up whatever the light.
-    sun.showRun(edge.kind === 'run' ? open.samples.map((sample) => sample.at) : null)
+    // Lifts carry people up whatever the light. The sun is worked out once the map has set off, not while it starts.
+    sun.showRun(null)
+    if (edge.kind === 'run') {
+      const shown = open
+      setTimeout(() => open === shown && sun.showRun(shown.samples.map((sample) => sample.at)), SUN_AFTER)
+    }
   }
 
   const close = () => {
@@ -262,12 +275,21 @@ export function setUpLines({ pack, views, here, route, sun, liftsOpen, follow }:
     else if (mode() === 'line') close()
   })
   byId('line-close').addEventListener('click', close)
+  // Only named runs and lifts can be found again in "Where to?".
+  const starKey = () => (open?.edge.name ? `${destination(open).kind}:${destination(open).name}` : null)
+  const drawStar = starButton(byId('line-favourite'), favourites, starKey)
   byId('line-go').addEventListener('click', () => {
     if (!open) return
     const { edge } = open
     const to = destination(open)
-    route.preview(to, route.estimate(to).harder, (how) => {
-      if (how === 'back') show(edge, true)
+    const way = route.estimate(to)
+    const go = () =>
+      route.preview(to, way.harder, (how) => {
+        if (how === 'back') show(edge, true)
+      })
+    if (!way.harder) return go()
+    void ask({ title: t('Go with a harder run?'), message: way.text, yes: t('Show the way'), no: t('Cancel') }).then((yes) => {
+      if (yes) go()
     })
   })
 
@@ -304,6 +326,11 @@ export function setUpLines({ pack, views, here, route, sun, liftsOpen, follow }:
     /** Call with each position, as they may be on the run being shown. */
     /** Call when lifts open or close, as one may be on the card. */
     redraw: () => draw(),
+    /** Opens a run's or lift's card, by its name. */
+    showNamed(kind: 'run' | 'lift', name: string) {
+      const edge = graph.edges.find((each) => each.kind === kind && each.name === name)
+      if (edge) show(edge)
+    },
     onFix() {
       const spot = here.spot()
       if (open && (spot || last)) draw()
