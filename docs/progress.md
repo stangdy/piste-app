@@ -396,3 +396,8 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - Tignes: #TIGNES by the lake, placed on its OpenStreetMap outline (way 1313042504, 9.9 m long). Blue #, red letters, on a steel base with chequer plate, as made by Aupied2lalettre. Letter height (about 2.5 m) and base (0.35 m) estimated from photos.
 - Sainte Foy: #FOY on the Plan Bois plateau (top of Grand Plan), with Mont Pourri behind it, from two photos Andy sent: five pieces all 2 m tall, dark steel, "ste" in white up a square panel. Not in OpenStreetMap; a travel blog's "photo spot in Grand Plan" and the photos' larches agree (the Marquise summit is above the trees). It stands 60 m south-south-west of the lift's top, on open snow clear of runs; trees in front of it are cleared (`clearing` in `core/signs.ts`). Move it in `resort.json` if the real spot differs.
 - `docs/adding-a-resort.md` now has a checklist of what makes a resort feel like itself (letters, landmarks such as the Aiguille Percée, photo spots). Landmarks are not built yet.
+
+## Village names on the piste map (22 Dec 2026, branch `village-names`)
+
+- The app's own piste map now names villages and hamlets (`village-names` in `app/views/piste-map.ts`), from zoom 11, dark grey and larger than run names, as Apple Maps names towns. They come from the pack's `settlement` places (OSM `place=village|hamlet` inside the ski area).
+- Sainte Foy has only Bonconseil (the station) and l'Arpettaz inside its area; Sainte-Foy-Tarentaise village itself is down in the valley, outside it. Tignes has Tignes, Val-d'Isère, Le Fornet, les Boisses, La Daille and Le Laisinant.
