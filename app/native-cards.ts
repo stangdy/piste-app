@@ -142,7 +142,8 @@ export function useNativeCards(platform: Platform): void {
     predicted = null
     if (!near) dispatchEvent(new Event('panelsettled'))
   }
-  let shown = true
+  // Nothing of the phone's shows until the page says so (see step), not over the opening logo.
+  let shown = false
   // A card for another mode is on its way: a long one opens to just under half the screen (as
   // CardPanelPlugin.swift's half way, less the home bar's gap), which is where most are seen.
   let predicted: number | null = null
@@ -338,7 +339,10 @@ export function useNativeCards(platform: Platform): void {
       byId('top').getBoundingClientRect().top,
       ...ABOVE_NOTES.map((id) => byId(id)).filter((element) => element.checkVisibility()).map((element) => element.getBoundingClientRect().bottom + 8),
     )
-    const state: Notices = { items, top: Math.round(top), hidden: !shown }
+    // Clear of the buttons down the right, where they are beside the messages.
+    const side = byId('side').getBoundingClientRect()
+    const right = side.width > 0 && side.top < top + 120 && byId('side').checkVisibility() ? innerWidth - side.left + 8 : 12
+    const state: Notices = { items, top: Math.round(top), right: Math.round(right), hidden: !shown }
     const json = JSON.stringify(state)
     if (json === noticesSent) return
     noticesSent = json

@@ -59,6 +59,8 @@ export interface Notices {
   }[]
   /** From the top of the screen. Points. */
   top: number
+  /** From the right of the screen, clear of the buttons there. Points. */
+  right: number
   hidden: boolean
 }
 

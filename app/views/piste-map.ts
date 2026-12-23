@@ -163,7 +163,7 @@ export function createPisteMap(container: HTMLElement, pack: ResortPack, up: num
       },
       ROUTE_NAMES(13, 19),
     ]),
-  }, { ...tiltable(heights), smooth })
+  }, { ...tiltable(heights), smooth, inside: pack.terrain })
   let tilted = false
   return {
     ...view,

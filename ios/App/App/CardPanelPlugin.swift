@@ -35,6 +35,7 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
     private let noticesModel = NoticesModel()
     private var noticesHost: UIHostingController<NoticesView>?
     private var noticesTop: NSLayoutConstraint?
+    private var noticesRight: NSLayoutConstraint?
     private var controlsHost: UIHostingController<ControlsView>?
     private var controlsTop: NSLayoutConstraint?
     private var controlsRight: NSLayoutConstraint?
@@ -109,6 +110,7 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
             guard let host = self.noticesHost else { return }
             let items = state.hidden ? [] : state.items
             self.noticesTop?.constant = CGFloat(state.top)
+            self.noticesRight?.constant = -CGFloat(state.right)
             // Only what is shown takes touches: the map under an empty strip stays in use.
             host.view.isUserInteractionEnabled = !items.isEmpty
             withAnimation(.spring(response: 0.42, dampingFraction: 0.82)) {
@@ -128,12 +130,14 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
         parent.view.addSubview(host.view)
         host.didMove(toParent: parent)
         let top = host.view.topAnchor.constraint(equalTo: parent.view.topAnchor, constant: 60)
+        let right = host.view.trailingAnchor.constraint(equalTo: parent.view.trailingAnchor, constant: -12)
         NSLayoutConstraint.activate([
             top,
+            right,
             host.view.leadingAnchor.constraint(equalTo: parent.view.safeAreaLayoutGuide.leadingAnchor, constant: 12),
-            host.view.trailingAnchor.constraint(equalTo: parent.view.safeAreaLayoutGuide.trailingAnchor, constant: -12),
         ])
         noticesTop = top
+        noticesRight = right
         noticesHost = host
     }
 
@@ -1341,6 +1345,7 @@ struct NoticeItem: Decodable, Equatable, Identifiable {
 struct NoticesState: Decodable {
     var items: [NoticeItem]
     var top: Double
+    var right: Double
     var hidden: Bool
 }
 
