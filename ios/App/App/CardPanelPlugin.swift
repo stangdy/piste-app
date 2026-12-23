@@ -199,17 +199,7 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
 
     @objc func hide(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
-            if CardPanelPlugin.pulledUp, let window = self.host?.view.window, let cover = window.snapshotView(afterScreenUpdates: false) {
-                // Pulled up into the search, which it now looks like: goes at once, leaving a picture of the screen until the search is up.
-                cover.frame = window.bounds
-                window.addSubview(cover)
-                CardPanelPlugin.pullCover = cover
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { if CardPanelPlugin.pullCover === cover { cover.removeFromSuperview(); CardPanelPlugin.pullCover = nil } }
-                self.host?.dismiss(animated: false)
-                self.pullModel.progress = 0
-            } else {
-                self.host?.dismiss(animated: true)
-            }
+            self.host?.dismiss(animated: true)
             self.host = nil
             self.link?.invalidate()
             self.link = nil
@@ -487,12 +477,34 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
     /// Pulled down to just its top, a card that can be closed closes, as Apple's do.
     public func sheetPresentationControllerDidChangeSelectedDetentIdentifier(_ sheet: UISheetPresentationController) {
         if sheet.selectedDetentIdentifier == CardPanelPlugin.pulled, let pull = model.card.pull {
-            CardPanelPlugin.pulledUp = true
-            notifyListeners("tap", data: ["id": pull])
+            DispatchQueue.main.async { self.giveWayToSearch(pull) }
             return
         }
         guard sheet.selectedDetentIdentifier == CardPanelPlugin.compact, let close = model.card.close else { return }
         notifyListeners("tap", data: ["id": close])
+    }
+
+    /// Pulled up into the search, which it now looks like. Under a picture of the screen it drops back to its own
+    /// size, out of sight, and the search opens over it (SearchSheetPlugin.swift) and the picture goes: one search,
+    /// nothing blank between, and the card is back as it was once the search is closed.
+    private func giveWayToSearch(_ pull: String) {
+        guard let sheet = host?.sheetPresentationController else { return }
+        if let window = host?.view.window, let cover = window.snapshotView(afterScreenUpdates: false) {
+            cover.frame = window.bounds
+            window.addSubview(cover)
+            CardPanelPlugin.pullCover = cover
+            // Should the search not come, the map shows again.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                guard CardPanelPlugin.pullCover === cover else { return }
+                CardPanelPlugin.pullCover = nil
+                CardPanelPlugin.pulledUp = false
+                UIView.animate(withDuration: 0.2) { cover.alpha = 0 } completion: { _ in cover.removeFromSuperview() }
+            }
+        }
+        sheet.selectedDetentIdentifier = CardPanelPlugin.full
+        pullModel.progress = 0
+        CardPanelPlugin.pulledUp = true
+        notifyListeners("tap", data: ["id": pull])
     }
 
     /// Where the panel's top is, as it moves, so the page can keep things above it.
