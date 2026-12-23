@@ -243,7 +243,6 @@ Sun, lift hours, webcams, preview and windows (2026-12-21, branch `sun-lifts`):
 - **Lift queue times** and **groomed pistes:** see the plan above; both need the resort's data.
 - **Battery saver:** lower-accuracy GPS while the phone is in a pocket, full accuracy when looked at.
 - **Bluetooth beacons:** a trial with the resort at lift stations, or clipped to piste-marker poles when they go in each season.
-- **Tidy lift names** that carry the map's codes, such as "TSD6 Chaudannes".
 - **Ski hire:** book skis through partners such as Skiset and Intersport, inside the app. Open it by tapping a hire shop on the map, or from "Ski hire" in the menu. One simple screen: the shop, then packages as large cards (skis only; skis + boots; skis + boots + helmet), each with a level (beginner / intermediate / expert), price and dates, then "Book with Skiset". Booking and payment happen on the partner's own page, so the app never handles card details and earns a commission per booking. Needs each partner's affiliate scheme or booking API; start with whoever has a public affiliate programme. Shops come from OSM (`shop=ski`), with each shop's brand.
 
 ## Tignes added (21 Dec 2026)
