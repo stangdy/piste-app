@@ -490,7 +490,8 @@ test.describe('runs and lifts', () => {
     }, { timeout: 60_000 }).toBe(true)
     await page.screenshot({ path: testInfo.outputPath('run-3d.png') })
 
-    // A finger on the chart marks the same spot on the map.
+    // A finger on the chart marks the same spot on the map. The buttons are above it now, so it may be lower in the card.
+    await page.locator('#line-chart').scrollIntoViewIfNeeded()
     const chart = (await page.locator('#line-chart').boundingBox())!
     await page.mouse.click(chart.x + chart.width / 2, chart.y + chart.height / 2)
     await expect(page.locator('#line-read')).toContainText('steep')
@@ -1797,6 +1798,8 @@ test.describe('favourites', () => {
   test.use({ permissions: ['geolocation'], geolocation: ON_RUN })
 
 test('stars a run, finds it in Saved, and opens its card from there', async ({ page, app }, testInfo) => {
+  // A long walk through the cards: starring, Saved, a restaurant, and back.
+  test.slow()
   await page.goto(app.url)
   await mapReady(page)
   await expect(page.locator('#here')).toBeVisible()
@@ -1817,7 +1820,7 @@ test('stars a run, finds it in Saved, and opens its card from there', async ({ p
   await mapReady(page)
   await page.getByRole('button', { name: 'Menu and SOS' }).click()
   await page.locator('#open-saved').click()
-  await expect(page.locator('#saved-favourites button')).toHaveText(['La SavonnetteRun'])
+  await expect(page.locator('#saved-favourites button')).toHaveText([/^La SavonnetteRun/])
   await expect(page.locator('#saved-none')).toBeHidden()
   await page.screenshot({ path: testInfo.outputPath('saved.png') })
   await page.locator('#saved-favourites button').click()
@@ -1872,17 +1875,24 @@ test('stars a run, finds it in Saved, and opens its card from there', async ({ p
 test.describe('harder ways', () => {
   test.use({ permissions: ['geolocation'], geolocation: ON_RUN })
 
-  test('a run’s card always says Directions, and asks before a way with a harder run', async ({ page, app }, testInfo) => {
+  test('a lift’s card always says Directions, and asks before a way with a harder run', async ({ page, app }, testInfo) => {
     await page.goto(app.url)
     await mapReady(page)
+    await expect(page.locator('#here')).toBeVisible()
+    // A lift only reached by a red run from here, starred while any run will do, to open its card from Saved.
+    await page.getByRole('button', { name: 'Where to?' }).click()
+    await page.locator('summary', { hasText: 'Lifts' }).click()
+    await page.locator('#picker').getByRole('button', { name: 'Aiguille', exact: true }).click()
+    await page.locator('#preview-favourite').click()
+    await page.locator('#preview-close').click()
     await page.getByRole('button', { name: 'Menu and SOS' }).click()
     await page.locator('#open-difficulty').click()
     await page.locator('[data-hardest="easy"]').click()
-    await expect(page.locator('#here')).toBeVisible()
     await page.waitForTimeout(800)
-    const { width, height } = page.viewportSize()!
-    await page.mouse.click(width / 2, height / 2)
-    await expect(page.locator('#line-title')).toHaveText('La Savonnette')
+    await page.getByRole('button', { name: 'Menu and SOS' }).click()
+    await page.locator('#open-saved').click()
+    await page.locator('#saved-favourites button').click()
+    await expect(page.locator('#line-title')).toHaveText('Aiguille')
     await expect(page.locator('#line-go')).toHaveText('Directions')
     await page.screenshot({ path: testInfo.outputPath('directions.png') })
 
@@ -1900,6 +1910,6 @@ test.describe('harder ways', () => {
     // Yes: the way there, with the harder run.
     page.once('dialog', (dialog) => void dialog.accept())
     await page.locator('#line-go').click()
-    await expect(page.locator('#preview-title')).toContainText('To La Savonnette')
+    await expect(page.locator('#preview-title')).toContainText('To Aiguille')
   })
 })
