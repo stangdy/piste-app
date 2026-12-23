@@ -1,6 +1,6 @@
 # How Ma Piste looks and moves
 
-Andy's decisions so far, gathered from feedback. Follow them in every change; ask before going against one.
+Decisions so far, gathered from feedback. Follow them in every change; ask before going against one.
 
 ## Overall
 

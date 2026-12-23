@@ -1,8 +1,8 @@
 # Official piste maps are copyrighted: never commit them
 resorts/*/private/
 
-# The full brief stays on this Mac; CLAUDE.md holds the technical rules
-docs/brief.md
+# Private notes stay on this Mac; CLAUDE.md holds the technical rules
+docs/private/
 
 # Secrets
 .env
