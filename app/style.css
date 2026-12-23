@@ -78,7 +78,7 @@ button svg { display: block; width: 24px; height: 24px; fill: none; stroke: curr
 
 /* Glass: see-through, blurred and brightened behind, with light along the edge. Solid for gloves and for anyone who asks for it. */
 .glass:not(.gloves) { --panel: rgb(255 255 255 / 72%); --dark: rgb(16 36 63 / 74%); }
-.glass:not(.gloves) :is(#sheet, .stack, #compass, #recentre, #banner, .note, #map-credit, dialog) {
+.glass:not(.gloves) :is(#sheet, .stack, #compass, #recentre, #banner, .note, dialog) {
   -webkit-backdrop-filter: blur(16px) saturate(1.8) brightness(1.25);
   backdrop-filter: blur(16px) saturate(1.8) brightness(1.25);
 }
@@ -166,7 +166,19 @@ body:not(.demo) #demo-badge { display: none; }
 #floating button, #sheet { pointer-events: auto; }
 #notes button { box-shadow: var(--gleam), var(--shadow); }
 #notes #recentre { background: var(--panel); color: var(--blue-ink); box-shadow: var(--rim), var(--shadow); }
-#map-credit { padding: 2px 7px; border-radius: 7px; background: rgb(255 255 255 / 70%); color: var(--ink); font-size: 10px; text-align: right; text-wrap: balance; }
+/* As Apple Maps writes its own: small grey words straight on the map, kept readable by a soft white edge, at the left. */
+#map-credit {
+  justify-self: start;
+  max-width: 78%;
+  margin: 0;
+  padding: 0 2px;
+  color: rgb(60 60 67);
+  font: 500 10px/1.3 -apple-system, system-ui, sans-serif;
+  letter-spacing: 0.01em;
+  text-align: left;
+  text-wrap: balance;
+  text-shadow: 0 0 1px #fff, 0 0 1px #fff, 0 0 2px #fff, 0 0 2px #fff, 0 0 4px #fff, 0 0 6px #fff;
+}
 #sheet {
   position: relative;
   width: min(100% - 16px, 520px);
