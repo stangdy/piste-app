@@ -390,6 +390,8 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
     picker.close()
   })
   return {
+    /** Their favourites, as rows, newest first, and the way to each. */
+    favourites: () => starred().map((to) => ({ to, row: rowOf(to), go: () => choose(to) })),
     /** The group, once it is set up, to list its members. */
     useGroup(members: () => Member[], goTo: (id: string) => void) {
       group = { members, goTo }

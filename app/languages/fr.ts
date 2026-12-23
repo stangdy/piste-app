@@ -287,7 +287,7 @@ export default {
   "Favourite": "Favori",
   "Add to favourites": "Ajouter aux favoris",
   "Saved": "Enregistrés",
-  "Tap Add to favourites on a run or lift to keep it here.": "Touchez Ajouter aux favoris sur une piste ou une remontée pour la garder ici.",
+  "Tap the star on a run, lift or place to keep it here.": "Touchez l’étoile d’une piste, d’une remontée ou d’un lieu pour le garder ici.",
   "Recents": "Récents",
   "Your group": "Votre groupe",
   "More": "Plus",

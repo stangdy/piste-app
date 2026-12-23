@@ -48,6 +48,7 @@ Andy's decisions so far, gathered from feedback. Follow them in every change; as
 - Saved, in the menu, is like Apple Maps' Places: Favourites, then Home and your pins, each a row with its coloured icon. Tapping one dissolves the sheet into that run's card; nothing slides.
 - Every card is exactly as tall as what it shows: no empty space below the last row. Never give a card or sheet a minimum height that is more than its contents (a 200-point minimum once padded short cards such as Saved). When adding a short card, look at its bottom edge in the simulator.
 - A run's or lift's card puts its buttons (Directions, Favourite) straight under the name, as Apple Maps does, then how long to get there, then the details.
+- Anything you can go to can be a favourite: runs and lifts from their card, restaurants, toilets and other places from their way-there card. Saved lists them all with their own icons.
 - Credits: one short line ("© OpenStreetMap · © IGN") in a small frosted box, bottom left. The full wording is in the menu.
 - No picture-in-picture corner map. Maps switch from the layers button.
 - The camera can't go far past the mapped area, in 2D or 3D. Beyond it, the hillshade keeps the ground from going grey.

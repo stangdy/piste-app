@@ -170,10 +170,8 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     byId('steps-end').textContent = walk > OFF_PISTE ? t('Then {distance} from the run to {place}.', { distance: metres(walk), place: to.name }) : ''
   }
 
-  // Heading for a run or lift, its star: they can unstar it, or star it, on the way there.
-  const drawStar = starButton(byId('preview-favourite'), favourites, () =>
-    trip && (trip.to.kind === 'run' || trip.to.kind === 'lift') ? `${trip.to.kind}:${trip.to.name}` : null,
-  )
+  // Where they're heading, its star: they can star it, or unstar it, on the way there. Pins are kept already.
+  const drawStar = starButton(byId('preview-favourite'), favourites, () => (trip && trip.to.kind !== 'pin' ? `${trip.to.kind}:${trip.to.name}` : null))
   const drawPreview = ({ to, route, preferred, stretched }: Trip) => {
     byId('preview-title').textContent = t('To {place}', { place: to.name })
     drawStar()

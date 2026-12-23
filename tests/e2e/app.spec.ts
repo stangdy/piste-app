@@ -1834,6 +1834,25 @@ test('stars a run, finds it in Saved, and opens its card from there', async ({ p
   await page.locator('#open-saved').click()
   await page.locator('#saved-favourites button').click()
 
+  // A restaurant can be starred too, from its way there, and is listed with the run.
+  await page.locator('#line-close').click()
+  await page.getByRole('button', { name: 'Where to?' }).click()
+  await page.locator('#nearest-restaurant').click()
+  await page.locator('#preview-favourite').click()
+  await expect(page.locator('#preview-favourite')).toHaveAttribute('aria-pressed', 'true')
+  await page.locator('#preview-close').click()
+  await page.getByRole('button', { name: 'Menu and SOS' }).click()
+  await page.locator('#open-saved').click()
+  await expect(page.locator('#saved-favourites button')).toHaveCount(2)
+  await expect(page.locator('#saved-favourites button').first()).toContainText('Restaurant')
+  await page.locator('#saved-favourites button').first().click()
+  await expect(page.locator('#preview-favourite')).toHaveAttribute('aria-pressed', 'true')
+  await page.locator('#preview-favourite').click()
+  await page.locator('#preview-close').click()
+  await page.getByRole('button', { name: 'Menu and SOS' }).click()
+  await page.locator('#open-saved').click()
+  await page.locator('#saved-favourites button').click()
+
   // Taken off again.
   await page.locator('#line-favourite').click()
   await expect(page.locator('#line-favourite')).toHaveAttribute('aria-label', 'Add to favourites')

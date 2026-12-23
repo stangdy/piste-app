@@ -99,7 +99,7 @@ const picker = await setUpPicker(platform, pack, route, pins, favourites, () => 
 const sun = setUpSun(pack, heights, views, () => !detail.rich())
 setUpWebcams(platform, pack)
 const liftsOpen = setUpLiftsOpen(platform, pack, () => lines.redraw())
-setUpSaved(pack, favourites, pins, (kind, name) => lines.showNamed(kind, name))
+setUpSaved(() => picker.favourites(), pins, (kind, name) => lines.showNamed(kind, name))
 const lines = setUpLines({ pack, views, here, route, sun, liftsOpen, favourites, follow: () => position.follow() })
 let found: () => void = () => {}
 const firstFix = new Promise<void>((resolve) => (found = resolve))
