@@ -58,3 +58,5 @@ Andy's decisions so far, gathered from feedback. Follow them in every change; as
 - Notices are native frosted capsules along the top, clear of the buttons down the right. None during a preview.
 
 - A preview's speed is a frosted circle in its card showing just the speed ("4×"), the size of the menu button, opening the phone's own menu of ½× to 8×, ticked at the current one, as video players do. No bars under the turn banner.
+
+- Lists people have made themselves (Saved) slide as in Mail: left to remove (red), right to share (blue), with the phone's own list and its full slide.

@@ -1820,10 +1820,10 @@ test('stars a run, finds it in Saved, and opens its card from there', async ({ p
   await mapReady(page)
   await page.getByRole('button', { name: 'Menu and SOS' }).click()
   await page.locator('#open-saved').click()
-  await expect(page.locator('#saved-favourites button')).toHaveText([/^La SavonnetteRun/])
+  await expect(page.locator('#saved-favourites .line')).toHaveText([/^La SavonnetteRun/])
   await expect(page.locator('#saved-none')).toBeHidden()
   await page.screenshot({ path: testInfo.outputPath('saved.png') })
-  await page.locator('#saved-favourites button').click()
+  await page.locator('#saved-favourites .line').click()
   await expect(page.locator('#line-title')).toHaveText('La Savonnette')
   await expect(page.locator('#line-favourite')).toHaveAttribute('aria-label', 'Favourite')
 
@@ -1840,7 +1840,7 @@ test('stars a run, finds it in Saved, and opens its card from there', async ({ p
   await page.locator('#preview-close').click()
   await page.getByRole('button', { name: 'Menu and SOS' }).click()
   await page.locator('#open-saved').click()
-  await page.locator('#saved-favourites button').click()
+  await page.locator('#saved-favourites .line').click()
 
   // A restaurant can be starred too, from its way there, and is listed with the run.
   await page.locator('#line-close').click()
@@ -1851,15 +1851,15 @@ test('stars a run, finds it in Saved, and opens its card from there', async ({ p
   await page.locator('#preview-close').click()
   await page.getByRole('button', { name: 'Menu and SOS' }).click()
   await page.locator('#open-saved').click()
-  await expect(page.locator('#saved-favourites button')).toHaveCount(2)
-  await expect(page.locator('#saved-favourites button').first()).toContainText('Restaurant')
-  await page.locator('#saved-favourites button').first().click()
+  await expect(page.locator('#saved-favourites .line')).toHaveCount(2)
+  await expect(page.locator('#saved-favourites .line').first()).toContainText('Restaurant')
+  await page.locator('#saved-favourites .line').first().click()
   await expect(page.locator('#preview-favourite')).toHaveAttribute('aria-pressed', 'true')
   await page.locator('#preview-favourite').click()
   await page.locator('#preview-close').click()
   await page.getByRole('button', { name: 'Menu and SOS' }).click()
   await page.locator('#open-saved').click()
-  await page.locator('#saved-favourites button').click()
+  await page.locator('#saved-favourites .line').click()
 
   // Taken off again.
   await page.locator('#line-favourite').click()
@@ -1867,9 +1867,84 @@ test('stars a run, finds it in Saved, and opens its card from there', async ({ p
   await page.locator('#line-close').click()
   await page.getByRole('button', { name: 'Menu and SOS' }).click()
   await page.locator('#open-saved').click()
-  await expect(page.locator('#saved-favourites button')).toHaveCount(0)
+  await expect(page.locator('#saved-favourites .line')).toHaveCount(0)
   await expect(page.locator('#saved-none')).toBeVisible()
 })
+})
+
+test.describe('sliding a line in Saved', () => {
+  test.use({ geolocation: ON_RUN, permissions: ['geolocation'] })
+  test('left removes it, right shares it, and a tap still opens it', async ({ page, app }, testInfo) => {
+    test.slow()
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'share', { value: async (data: object) => void Object.assign(window, { shared: data }) })
+    })
+    const saved = async () => {
+      await page.getByRole('button', { name: 'Menu and SOS' }).click()
+      await page.locator('#open-saved').click()
+      await page.waitForTimeout(500)
+    }
+    const slide = async (name: string, by: number) => {
+      const box = (await page.locator('#saved-card .line', { hasText: name }).boundingBox())!
+      const [x, y] = [box.x + (by < 0 ? box.width - 20 : 20), box.y + box.height / 2]
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.mouse.move(x + by, y, { steps: 6 })
+      await page.mouse.up()
+      await page.waitForTimeout(400)
+    }
+    await page.goto(app.url)
+    await mapReady(page)
+    await expect(page.locator('#here')).toBeVisible()
+    await page.getByRole('button', { name: 'Where to?' }).click()
+    await page.locator('#nearest-restaurant').click()
+    const place = (await page.locator('#preview-title').textContent())!.replace(/^To /, '')
+    await page.locator('#preview-favourite').click()
+    await page.locator('#preview-close').click()
+    // A pin of their own.
+    await unfold(page)
+    await page.locator('#drop').click()
+    await page.locator('#drop-pin').click()
+    await page.locator('#aim-set').click()
+    await page.locator('#pin-save').click()
+    await page.locator('#pin-name').fill('Lunch')
+    await page.locator('#naming-form button[type="submit"]').last().click()
+    await page.locator('#pin-close').click()
+
+    await saved()
+    await expect(page.locator('#saved-card .line')).toHaveCount(2)
+    // Slid a little, the button shows; the end of the slide opens nothing.
+    await slide('Lunch', 100)
+    await page.screenshot({ path: testInfo.outputPath('slid-right.png') })
+    await page.getByRole('button', { name: 'Share Lunch' }).click()
+    await expect.poll(() => page.evaluate(() => (window as unknown as { shared?: { url: string } }).shared?.url)).toContain('name=Lunch')
+    await slide(place, 100)
+    await page.getByRole('button', { name: `Share ${place}` }).click()
+    await expect.poll(() => page.evaluate(() => (window as unknown as { shared: { url: string } }).shared.url)).toContain(encodeURIComponent(place))
+    const { url } = await page.evaluate(() => (window as unknown as { shared: { url: string } }).shared)
+    await slide('Lunch', -100)
+    await page.screenshot({ path: testInfo.outputPath('slid-left.png') })
+    await expect(page.locator('#saved-card')).toBeVisible()
+    await page.getByRole('button', { name: 'Remove Lunch' }).click()
+    await expect(page.locator('#saved-card .line')).toHaveCount(1)
+    await expect(page.locator('#saved-pins-title')).toBeHidden()
+    // All the way across removes it outright.
+    await slide(place, -(page.viewportSize()!.width * 0.75))
+    await expect(page.locator('#saved-none')).toBeVisible()
+    await page.locator('#saved-card').getByRole('button', { name: 'Close' }).click()
+    await saved()
+    await expect(page.locator('#saved-card .line')).toHaveCount(0)
+
+    // Gone for good, and the shared link opens at the place, with a way there.
+    await page.goto('about:blank')
+    await page.goto(url)
+    await mapReady(page)
+    await expect(page.locator('#pin-card')).toContainText(place)
+    await expect(page.locator('#pin-go')).toBeVisible()
+    await page.locator('#pin-close').click()
+    await saved()
+    await expect(page.locator('#saved-card .line')).toHaveCount(0)
+  })
 })
 
 test.describe('harder ways', () => {
@@ -1891,7 +1966,7 @@ test.describe('harder ways', () => {
     await page.waitForTimeout(800)
     await page.getByRole('button', { name: 'Menu and SOS' }).click()
     await page.locator('#open-saved').click()
-    await page.locator('#saved-favourites button').click()
+    await page.locator('#saved-favourites .line').click()
     await expect(page.locator('#line-title')).toHaveText('Aiguille')
     await expect(page.locator('#line-go')).toHaveText('Directions')
     await page.screenshot({ path: testInfo.outputPath('directions.png') })
@@ -1936,5 +2011,43 @@ test.describe('harder ways', () => {
     await page.locator('#picker').getByRole('button', { name: 'Grand Plan', exact: true }).click()
     await expect(page.locator('#preview-title')).toContainText('To Grand Plan')
     await expect(page.locator('#preview-warning')).toContainText('La Savonnette')
+  })
+
+  test('asks over Saved, which stays if they say no, and closes if they say yes', async ({ page, app }) => {
+    test.slow()
+    await page.goto(app.url)
+    await mapReady(page)
+    await expect(page.locator('#here')).toBeVisible()
+    await page.getByRole('button', { name: 'Where to?' }).click()
+    await page.locator('#nearest-restaurant').click()
+    await page.locator('#preview-favourite').click()
+    await page.locator('#preview-close').click()
+    // Home, dropped in the middle of the map.
+    await unfold(page)
+    await page.locator('#home').click()
+    await page.locator('#aim-set').click()
+    await page.locator('#pin-close').click()
+    await page.getByRole('button', { name: 'Menu and SOS' }).click()
+    await page.locator('#open-difficulty').click()
+    await page.locator('[data-hardest="easy"]').click()
+    await page.waitForTimeout(800)
+    await page.getByRole('button', { name: 'Menu and SOS' }).click()
+    await page.locator('#open-saved').click()
+    // Home is listed once, not again as a pin.
+    await expect(page.locator('#saved-pins-list .line')).toHaveCount(1)
+
+    let asked = ''
+    page.once('dialog', (dialog) => {
+      asked = dialog.message()
+      void dialog.dismiss()
+    })
+    await page.locator('#saved-favourites .line').click()
+    await expect.poll(() => asked).toContain('Go with a harder run?')
+    await expect(page.locator('#saved-card')).toBeVisible()
+    await expect(page.locator('#preview')).toBeHidden()
+    page.once('dialog', (dialog) => void dialog.accept())
+    await page.locator('#saved-favourites .line').click()
+    await expect(page.locator('#saved-card')).toBeHidden()
+    await expect(page.locator('#preview')).toBeVisible()
   })
 })

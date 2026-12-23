@@ -1,4 +1,5 @@
 import { createDrawnMap } from '../core/drawn-map.ts'
+import { whereIs } from '../core/places.ts'
 import { liftsBeyond } from '../core/reach.ts'
 import { normalise } from '../core/heading.ts'
 import { chooseResort } from './choose-resort.ts'
@@ -99,7 +100,12 @@ const picker = await setUpPicker(platform, pack, route, pins, favourites, () => 
 const sun = setUpSun(pack, heights, views, () => !detail.rich())
 setUpWebcams(platform, pack)
 const liftsOpen = setUpLiftsOpen(platform, pack, () => lines.redraw())
-setUpSaved(() => picker.favourites(), pins, (kind, name) => lines.showNamed(kind, name))
+setUpSaved(() => picker.favourites(), pins, {
+  openLine: (kind, name) => lines.showNamed(kind, name),
+  unstar: ({ kind, name }) => favourites.toggle(`${kind}:${name}`),
+  where: (to) => whereIs(pack, to),
+  say,
+})
 const lines = setUpLines({ ask: (question) => platform.ask(question), pack, views, here, route, sun, liftsOpen, favourites, follow: () => position.follow() })
 let found: () => void = () => {}
 const firstFix = new Promise<void>((resolve) => (found = resolve))

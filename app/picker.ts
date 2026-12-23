@@ -6,6 +6,7 @@ import type { Place, ResortPack } from '../core/resort.ts'
 import { byId, makeButton } from './dom.ts'
 import type { Pins } from './pins.ts'
 import type { Platform } from './platform/types.ts'
+import type { Starred } from './saved-card.ts'
 import { light, savedHardest } from './difficulty.ts'
 import { COLOURS } from './views/layers.ts'
 import type { RouteGuide } from './route.ts'
@@ -89,6 +90,19 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
       return
     }
     show(to, limit)
+  }
+  /** From Saved, which stays up while they are asked, and is put away by `leave`. Says why if there is no way. */
+  const goSaved = async (to: Destination, leave: () => void): Promise<string | null> => {
+    const way = route.estimate(to)
+    if (way.route === false) return way.text
+    if (
+      (way.harder || way.warns) &&
+      !(await platform.ask({ title: t('Go with a harder run?'), message: way.why ?? way.text, yes: t('Show the way'), no: t('Cancel') }))
+    )
+      return null
+    leave()
+    show(to, way.harder)
+    return null
   }
   const show = (to: Destination, limit: Difficulty | null) => {
     const trouble = route.preview(to, limit)
@@ -245,8 +259,10 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
     if (what === 'anyway') return goAnyway()
     if (what === 'nearest-toilets' || what === 'nearest-restaurant') return goNearest(what === 'nearest-toilets' ? 'toilets' : 'restaurant')
     if (what === 'to') return choose(all[Number(value)]!)
+    // Asks first if it takes a harder run, over the list, which closes once they agree.
+    if (what === 'home' && pins.home()) return void pins.goHome(() => sheet?.close())
     sheet?.close()
-    if (what === 'home') return pins.home() ? pins.goHome() : pins.aim(true)
+    if (what === 'home') return pins.aim(true)
     if (what === 'drop') return pins.aim()
     if (what === 'pin') {
       const pin = pins.saved().find(({ name }) => name === value)
@@ -371,9 +387,9 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
   }
   showLimit()
   byId('picker-home').addEventListener('click', () => {
+    if (pins.home()) return void pins.goHome(() => picker.close())
     picker.close()
-    if (pins.home()) pins.goHome()
-    else pins.aim(true)
+    pins.aim(true)
   })
   function goNearest(kind: Place['kind']) {
     const found = route.nearest(kind)
@@ -400,7 +416,7 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
   })
   return {
     /** Their favourites, as rows, newest first, and the way to each. */
-    favourites: () => starred().map((to) => ({ to, row: rowOf(to), go: () => choose(to) })),
+    favourites: (): Starred[] => starred().map((to) => ({ to, row: rowOf(to), go: (leave) => goSaved(to, leave) })),
     /** The group, once it is set up, to list its members. */
     useGroup(members: () => Member[], goTo: (id: string) => void) {
       group = { members, goTo }

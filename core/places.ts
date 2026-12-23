@@ -2,6 +2,7 @@ import type { Difficulty, Edge } from './graph.ts'
 import { nearestRuns, type Spot } from './locate.ts'
 import type { Place, ResortPack } from './resort.ts'
 import { signName } from './signs.ts'
+import type { LatLon } from './types.ts'
 import { findRoute, startsFrom, type upTo } from './route.ts'
 
 /** Somewhere the app can guide people to. */
@@ -43,6 +44,15 @@ export function destinations({ graph, places, signs = [] }: ResortPack): Destina
   return [...found.values()]
     .map(({ height: _height, ...destination }) => destination)
     .sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true }))
+}
+
+/** Where somewhere is on the ground: the place itself, the foot of a lift or the top of a run. */
+export function whereIs({ graph, places, signs = [] }: Pick<ResortPack, 'graph' | 'places' | 'signs'>, { kind, name, goals }: Destination): LatLon | null {
+  const at =
+    places.find((place) => place.kind === kind && place.name === name)?.at ??
+    (kind === 'sign' ? signs.find((sign) => signName(sign) === name)?.at : undefined) ??
+    (goals[0] && graph.edges[goals[0].edge]?.path[0])
+  return at ? { lat: at.lat, lon: at.lon } : null
 }
 
 /** Walking in ski boots to somewhere beside a run. Metres per second. */

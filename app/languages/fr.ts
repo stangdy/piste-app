@@ -197,6 +197,7 @@ export default {
   "Set pin": "Placer le repère",
   "Set your home": "Définir votre domicile",
   "Share": "Partager",
+  "Share {name}": "Partager {name}",
   "Share where I am": "Partager ma position",
   "Shortcuts": "Raccourcis",
   "Show my what3words address ›": "Afficher mon adresse what3words ›",

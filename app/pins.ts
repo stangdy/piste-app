@@ -4,6 +4,7 @@ import { nearestRuns } from '../core/locate.ts'
 import { pinChoices, type PinChoice } from '../core/pin.ts'
 import { pinHash, readPin, tidyName } from '../core/pin-link.ts'
 import type { Destination } from '../core/places.ts'
+import { signName } from '../core/signs.ts'
 import type { ResortPack } from '../core/resort.ts'
 import type { Fix, LatLon } from '../core/types.ts'
 import { byId, freeSpace, makeButton, sharedLink } from './dom.ts'
@@ -74,6 +75,10 @@ export async function setUpPins({ platform, pack, views, here, route, release, s
     return on && on.away <= ON_THE_RUN ? { lat: on.at.lat, lon: on.at.lon } : pin!.dropped
   }
   const destination = (): Destination | null => {
+    // A restaurant or the like, shared by name: as near a run as it needs to be when picked from the list.
+    const known = [...pack.places, ...(pack.signs ?? []).map((sign) => ({ name: signName(sign), at: sign.at }))]
+    if (known.some(({ name, at }) => name === pin!.name && distance(at, place()) < HERE))
+      return { kind: 'pin', name: pin!.name!, difficulty: null, goals: nearestRuns(pack.graph, place(), HOME_REACH) }
     const on = choice()
     if (!on) return null
     if (isHome(pin!.name)) return { kind: 'pin', name: t(HOME), difficulty: null, goals: nearestRuns(pack.graph, place(), HOME_REACH) }
@@ -184,23 +189,21 @@ export async function setUpPins({ platform, pack, views, here, route, release, s
     if (problem) byId('pin-note').textContent = problem.text
     else draw()
   }
-  const goHome = () => {
+  /** Asks before a way home with a harder run; `leave` puts away whatever it was chosen from, once they agree. */
+  const goHome = async (leave: () => void = () => {}) => {
     const to = home()
     if (!to) return
+    // The pin's card says so if they are there.
+    const there = fix !== null && distance(fix, to.at) < HERE
+    const way = there ? null : route.estimate({ kind: 'pin', name: t(HOME), difficulty: null, goals: nearestRuns(pack.graph, to.at, HOME_REACH) })
+    if (way?.warns && !(await platform.ask({ title: t('Go with a harder run?'), message: way.why!, yes: t('Show the way'), no: t('Cancel') }))) return
+    leave()
     show(to)
-    // The pin's card says so if they are there, and asks first if it takes a harder run.
-    if (fix && distance(fix, place()) < HERE) return
-    const there = destination()
-    const way = there ? route.estimate(there) : null
-    if (!way) return directions(false, true)
-    if (!way.warns) return directions(false, true)
-    void platform
-      .ask({ title: t('Go with a harder run?'), message: way.why!, yes: t('Show the way'), no: t('Cancel') })
-      .then((yes) => yes && directions(false, true))
+    if (!there) directions(false, true)
   }
   const drawHome = () => byId('home').setAttribute('aria-label', t(home() ? 'Home: take me there' : 'Home: set where you’re staying'))
   drawHome()
-  byId('home').addEventListener('click', () => (home() ? goHome() : aim(true)))
+  byId('home').addEventListener('click', () => (home() ? void goHome() : aim(true)))
   byId('pin-go').addEventListener('click', () => {
     const to = pin && destination()
     const way = to ? route.estimate(to) : null
@@ -220,14 +223,16 @@ export async function setUpPins({ platform, pack, views, here, route, release, s
   })
   byId('naming-close').addEventListener('click', () => naming.close())
   for (const button of byId('name-ideas').querySelectorAll('button')) button.addEventListener('click', () => void keep(button.textContent))
-  byId('pin-share').addEventListener('click', async () => {
-    if (!pin) return
-    const link = sharedLink(pinHash({ resort: pack.id, name: pin.name, at: place() }))
-    const shared = await platform.share.url(pin.name ?? t('Meet me here'), link)
+  const share = async (called: string | null, at: LatLon) => {
+    // Their home isn't the home of whoever gets the link.
+    const name = isHome(called) ? null : called
+    const link = sharedLink(pinHash({ resort: pack.id, name, at }))
+    const shared = await platform.share.url(name ?? t('Meet me here'), link)
     if (shared.ok) return
     const copied = (await platform.share.copy(link)).ok
     say(t(copied ? 'Link copied. Paste it into a message.' : 'This phone couldn’t share the pin.'), copied ? 'link' : 'exclamationmark.triangle.fill')
-  })
+  }
+  byId('pin-share').addEventListener('click', () => pin && void share(pin.name, place()))
 
   const aim = (home = false) => {
     clear()
@@ -279,6 +284,7 @@ export async function setUpPins({ platform, pack, views, here, route, release, s
     home,
     goHome,
     saved: saved.get,
+    share,
     remove(name: string) {
       void saved.set(saved.get().filter((each) => each.name !== name))
       onChange()
