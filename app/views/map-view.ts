@@ -5,7 +5,7 @@ import { throughStore } from './stored-maps.ts'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { frameBest, frameInView, hiddenShare, type Room, type Spot } from '../../core/frame.ts'
-import { circle } from '../../core/geo.ts'
+import { circle, distance } from '../../core/geo.ts'
 import { normalise, turnBetween, turnTowards } from '../../core/heading.ts'
 import type { Box, ResortPack } from '../../core/resort.ts'
 import type { Piece } from '../../core/route.ts'
@@ -21,6 +21,10 @@ setWorkerUrl(workerUrl)
 
 /** Room kept on the right when fitting something in view, for the buttons there. Pixels. */
 const SIDE = 84
+/** A run or lift this small is hard to make out from the usual height. Metres. */
+const SMALL = 200
+/** How near the edge a friend being followed may get. Pixels. */
+const EDGE = 70
 export interface Camera {
   centre: LatLon
   zoom: number
@@ -65,6 +69,8 @@ export interface MapView {
   pose(pose: Pose, over?: number): void
   /** Fits these lines between the controls, the map's normal way up. Space taken at the top and bottom is in pixels. */
   frame(paths: LatLon[][], space: { top: number; bottom: number }, over?: number): void
+  /** Brings a moving place back to the middle of the free space, once it nears the edge of it. */
+  chase(at: LatLon, space: { top: number; bottom: number }, over: number): void
   /** Moves the map just enough to bring a place out from under the controls. */
   reveal(at: LatLon, space: { top: number; bottom: number }, over?: number): void
   /** Shows a pin, or takes it away. */
@@ -110,6 +116,8 @@ export interface FriendMark {
   at: LatLon
   /** Sent a while ago, so drawn faded. */
   old: boolean
+  /** How long to take getting there from where it was: 0 to be there at once. Milliseconds. */
+  glide?: number
 }
 
 /** A picture of where the shade lies, the first row in the north. */
@@ -302,6 +310,13 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
       return known.get(key)
     }
   }
+  /** Whether a run or lift is a beginners' one, among the houses: seen from nearer and from higher up, or it is lost behind them. */
+  const small = (points: [number, number][]) => {
+    const [lons, lats] = [points.map(([lon]) => lon), points.map(([, lat]) => lat)]
+    return distance({ lat: Math.min(...lats), lon: Math.min(...lons) }, { lat: Math.max(...lats), lon: Math.max(...lons) }) < SMALL
+  }
+  /** How far in to go: not so far that a short run fills the screen. */
+  const closest = (points: [number, number][]) => Math.min(maxZoom, small(points) ? 17.4 : 16)
   const tiltedView = (lean = pitch, bearing = upright) => ({ bearing, pitch: lean, width: container.clientWidth, height: container.clientHeight, padding: space() })
   /**
    * Leaning back, how high the ground is also changes where it shows on screen, and that is
@@ -324,7 +339,7 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
       const { lat, lng } = map.getCenter()
       const hidden = hiddenShare(spotsOf(points), tiltedView(lean, bearing), { centre: { lat, lon: lng }, zoom: map.getZoom() }, groundAt)
       if (off < 16 && Math.abs(Math.log2(fits)) < 0.15 && hidden <= 0.05) return
-      const fit = frameInView(spotsOf(points), tiltedView(lean, bearing), room, Math.min(maxZoom, 16), groundAt)
+      const fit = frameInView(spotsOf(points), tiltedView(lean, bearing), room, closest(points), groundAt)
       if (!fit) return
       moves++
       map.easeTo({ center: [fit.centre.lon, fit.centre.lat], zoom: fit.zoom, pitch: fit.pitch, duration: fit.pitch === lean ? 450 : 700, easing: (t) => 1 - (1 - t) ** 3 })
@@ -399,6 +414,30 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
   let glowing = 0
   let pinned = false
   const friendMarkers = new globalThis.Map<string, Marker>()
+  /** Friends on their way from one place to the next, so live ones slide along rather than hop. */
+  const gliding = new globalThis.Map<string, { marker: Marker; from: [number, number]; to: [number, number]; began: number; over: number }>()
+  let glides = 0
+  const glideFriends = () => {
+    const now = performance.now()
+    for (const [id, { marker, from, to, began, over }] of gliding) {
+      const share = Math.min(1, (now - began) / over)
+      marker.setLngLat([from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share])
+      if (share === 1) gliding.delete(id)
+    }
+    glides = gliding.size > 0 ? requestAnimationFrame(glideFriends) : 0
+  }
+  const moveFriend = (id: string, marker: Marker, to: [number, number], over: number) => {
+    const going = gliding.get(id)
+    if (going && going.to[0] === to[0] && going.to[1] === to[1]) return
+    const { lng, lat } = marker.getLngLat()
+    if (over === 0) {
+      gliding.delete(id)
+      return void marker.setLngLat(to)
+    }
+    if (lng === to[0] && lat === to[1]) return
+    gliding.set(id, { marker, from: [lng, lat], to, began: performance.now(), over })
+    glides ||= requestAnimationFrame(glideFriends)
+  }
   let point = (_place: Pointed) => {}
   const pointedAt = (at: LatLon): Pointed => {
     const { centre, zoom } = projection.fromView({ centre: at, zoom: map.getZoom() })
@@ -668,7 +707,7 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
         const room = { top: top + 24, bottom: bottom + 24, left: 40, right: SIDE }
         // From the side that shows it best, as a piste map is drawn: up the slope at its face, with no
         // mountain in front, large on screen; leaning back less if that still helps.
-        const fit = frameBest(spotsOf(points), tiltedView(pitch, map.getBearing()), room, Math.min(maxZoom, 16), groundOnce())
+        const fit = frameBest(spotsOf(points), tiltedView(small(points) ? Math.min(pitch, 40) : pitch, map.getBearing()), room, closest(points), groundOnce())
         if (!fit) return
         map.easeTo({ center: [fit.centre.lon, fit.centre.lat], zoom: fit.zoom, bearing: fit.bearing, pitch: fit.pitch, padding: space(), duration: over })
         moves++
@@ -678,7 +717,7 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
       const [lons, lats] = [points.map(([lon]) => lon), points.map(([, lat]) => lat)]
       const camera = map.cameraForBounds([Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)], {
         padding: { top: top + 24, bottom: bottom + 24, left: 40, right: SIDE },
-        maxZoom: Math.min(maxZoom, 16),
+        maxZoom: closest(points),
         bearing: upright,
       })
       if (!camera) return
@@ -687,6 +726,12 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
       const offset: [number, number] = [0, (top - bottom) / 2 - space().top / 2]
       map.easeTo({ center: centre, zoom: camera.zoom ?? map.getZoom(), bearing: upright, pitch, padding: space(), offset, duration: over })
       moves++
+    },
+    chase(at, { top, bottom }, over) {
+      const { x, y } = map.project(position(projection.pin(at)))
+      const [left, right, highest, lowest] = [EDGE, container.clientWidth - EDGE - SIDE / 2, top + EDGE, container.clientHeight - bottom - EDGE]
+      if (x > left && x < right && y > highest && y < lowest) return
+      map.panBy([x - (left + right) / 2, y - (highest + lowest) / 2], { duration: over })
     },
     reveal(at, { top, bottom }, over = 0) {
       const { y } = map.project(position(projection.pin(at)))
@@ -724,8 +769,8 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
     },
     showFriends(friends) {
       const keep = new Set(friends.map(({ id }) => id))
-      for (const [id, marker] of friendMarkers) if (!keep.has(id)) (marker.remove(), friendMarkers.delete(id))
-      for (const { id, name, at, old } of friends) {
+      for (const [id, marker] of friendMarkers) if (!keep.has(id)) (marker.remove(), friendMarkers.delete(id), gliding.delete(id))
+      for (const { id, name, at, old, glide = 0 } of friends) {
         let marker = friendMarkers.get(id)
         if (!marker) {
           const element = document.createElement('button')
@@ -733,7 +778,7 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
           element.className = 'friend'
           element.dataset['friend'] = id
           element.append(document.createElement('span'), document.createElement('b'))
-          marker = new Marker({ element, anchor: 'left', offset: [-14, 0], opacityWhenCovered: '1' }).setLngLat(position(projection.pin(at))).addTo(map)
+          marker = new Marker({ element, anchor: 'left', offset: [-14, 0], opacityWhenCovered: '1', subpixelPositioning: true }).setLngLat(position(projection.pin(at))).addTo(map)
           friendMarkers.set(id, marker)
         }
         const element = marker.getElement()
@@ -741,7 +786,7 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
         element.lastElementChild!.textContent = name
         element.classList.toggle('old', old)
         element.setAttribute('aria-label', t('{name}: show the way there', { name }))
-        marker.setLngLat(position(projection.pin(at)))
+        moveFriend(id, marker, position(projection.pin(at)), glide)
       }
     },
     onPoint: (listener) => void (point = listener),

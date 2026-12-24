@@ -6,6 +6,8 @@ import type { FriendMark, MapView, Pointed, Shade } from './map-view.ts'
 const FOLLOW_ZOOM = 15
 /** How long moves take, in milliseconds. Turning is quick, as a new direction comes many times a second. */
 const GLIDE = 500
+/** Slower, to keep up with a friend on the move. Milliseconds. */
+const CHASE = 1200
 const TURN = 150
 /** How quickly the map catches up with a gliding position: this share of the way a second, over and over. */
 const CATCH_UP = 5
@@ -46,6 +48,9 @@ export interface Switcher {
    * the map since (or `anyway`). It says whether the map was following them, for that to start again.
    */
   remember(): (anyway?: boolean) => boolean
+  /** Keeps a moving place in view. Nothing happens once the map has been moved by hand since `hand()` gave this number. */
+  chase(at: LatLon, space: { top: number; bottom: number }, since: number): void
+  hand(): number
   /** Moves the map just enough to bring a place out from under the controls. */
   reveal(at: LatLon, space: { top: number; bottom: number }): void
   /** Shows a pin on every view, or takes it away. */
@@ -280,6 +285,10 @@ export function createSwitcher(main: MapView, inset: MapView, onUserMove: () => 
         return followed
       }
     },
+    chase(at, space, since) {
+      if (byHand === since) main.chase(at, space, CHASE)
+    },
+    hand: () => byHand,
     reveal: (at, space) => main.reveal(at, space, GLIDE),
     showDestination(at) {
       destination = at

@@ -116,6 +116,9 @@ const HANGING = vertex(
 type Attribute = [name: string, count: number, kind: 'float' | 'share' | 'colour', stride: number, offset: number, each: 0 | 1]
 const CORNERS: Attribute[] = [['corner', 4, 'float', CORNER, 0, 0], ['paint', 3, 'colour', CORNER, 16, 0]]
 
+/** One tree's place, out of all of them. */
+const TREE_PLACES: Attribute[] = [['at', 4, 'share', 8, 0, 1]]
+
 /**
  * Draws trees, buildings and working lifts. They stand on the mountain in 3D, and on the
  * flat map they are seen from straight above. `heights` names the map's source of heights.
@@ -218,6 +221,7 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
     touched = performance.now()
     map.triggerRepaint()
   }
+  const matrix = new Float32Array(16)
   let draw = (_gl: WebGL2RenderingContext, _matrix: Float32Array, _lifted: number) => {}
 
   const layer: CustomLayerInterface = {
@@ -313,10 +317,13 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
         }
       })
       const works = liftWorks(lifts)
-      const still = [chalets(scenery, size), works.shape].map((shape) => {
+      const still: { count: number; shape: WebGLVertexArrayObject }[] = []
+      const stand = (shape: ArrayBuffer) => {
         const buffer = store(shape)
-        return { count: shape.byteLength / CORNER, shape: arrange(() => attach(standing, buffer, CORNERS)) }
-      })
+        still.push({ count: shape.byteLength / CORNER, shape: arrange(() => attach(standing, buffer, CORNERS)) })
+      }
+      for (const lot of chalets(scenery, size)) stand(lot)
+      stand(works.shape)
       const one = tree()
       const [treeBuffer, placeBuffer] = [store(one), store(places)]
       const treeShape = arrange(() => attach(forest, treeBuffer, CORNERS))
@@ -359,6 +366,21 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
       let lit = 0
       const toLngLat = (x: number, y: number) => new MercatorCoordinate(corner.x + x * metre, corner.y + y * metre).toLngLat()
 
+      const uniforms = new globalThis.Map([standing, forest, moving, driving, placed].map((made) => {
+        const at = (name: string) => gl.getUniformLocation(made, name)
+        return [made, { matrix: at('matrix'), lifted: at('lifted'), fade: at('fade'), area: at('area'), shading: at('shading'), shade: at('shade') }]
+      }))
+      const forestSize = gl.getUniformLocation(forest, 'size')
+      // Used again in every frame: thirty lots of these a second would soon fill a phone's memory with leftovers.
+      const out: number[] = []
+      const cars: number[][] = vehicles.map(() => [])
+      let parcel = new Float32Array(4096)
+      const send = (values: number[]) => {
+        if (values.length > parcel.length) parcel = new Float32Array(values.length * 2)
+        parcel.set(values)
+        gl.bufferData(gl.ARRAY_BUFFER, parcel, gl.DYNAMIC_DRAW, 0, values.length)
+      }
+
       // A fresh copy goes to the graphics chip with the trees already cleared.
       unsent = false
       draw = (_, matrix, lifted) => {
@@ -372,25 +394,27 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
         gl.depthMask(true)
         for (const off of [gl.CULL_FACE, gl.BLEND, gl.STENCIL_TEST]) gl.disable(off)
         const use = (made: WebGLProgram) => {
+          const at = uniforms.get(made)!
           gl.useProgram(made)
-          gl.uniformMatrix4fv(gl.getUniformLocation(made, 'matrix'), false, matrix)
-          gl.uniform1f(gl.getUniformLocation(made, 'lifted'), lifted)
-          gl.uniform1f(gl.getUniformLocation(made, 'fade'), fading)
-          gl.uniform2f(gl.getUniformLocation(made, 'area'), ...size)
-          gl.uniform1f(gl.getUniformLocation(made, 'shading'), shading)
+          gl.uniformMatrix4fv(at.matrix, false, matrix)
+          gl.uniform1f(at.lifted, lifted)
+          gl.uniform1f(at.fade, fading)
+          gl.uniform2f(at.area, size[0], size[1])
+          gl.uniform1f(at.shading, shading)
           gl.activeTexture(gl.TEXTURE0)
           gl.bindTexture(gl.TEXTURE_2D, shadeTexture)
-          gl.uniform1i(gl.getUniformLocation(made, 'shade'), 0)
+          gl.uniform1i(at.shade, 0)
         }
-        const part = (row: number, [x, y, z]: readonly [number, number, number]) => matrix[row]! * x + matrix[4 + row]! * y + matrix[8 + row]! * z * lifted + matrix[12 + row]!
+        const part = (row: number, x: number, y: number, z: number) => matrix[row]! * x + matrix[4 + row]! * y + matrix[8 + row]! * z * lifted + matrix[12 + row]!
         const steepness = (row: number) => Math.hypot(matrix[row]!, matrix[4 + row]!, matrix[8 + row]!)
         const [across, down, away] = [steepness(0), steepness(1), steepness(3)]
         const tall = map.getCanvas().clientHeight
         /** Pixels to a metre there, or 0 if nothing within this many metres can be on screen. */
-        const scaleAt = (place: readonly [number, number, number], reach: number) => {
-          const w = part(3, place) + reach * away
-          if (w <= 0 || Math.abs(part(0, place)) > w + reach * across || Math.abs(part(1, place)) > w + reach * down) return 0
-          return ((down * tall) / 2) / Math.max(1e-9, part(3, place) - (reach * away) / 2)
+        const scaleAt = (x: number, y: number, z: number, reach: number) => {
+          const depth = part(3, x, y, z)
+          const w = depth + reach * away
+          if (w <= 0 || Math.abs(part(0, x, y, z)) > w + reach * across || Math.abs(part(1, x, y, z)) > w + reach * down) return 0
+          return ((down * tall) / 2) / Math.max(1e-9, depth - (reach * away) / 2)
         }
 
         use(standing)
@@ -402,7 +426,7 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
         if (lettering.length > 0) {
           use(placed)
           for (const { x, y, way, spot, count, shape } of lettering) {
-            if (scaleAt([x, y, 0], 5000) === 0) continue
+            if (scaleAt(x, y, 0, 5000) === 0) continue
             gl.bindVertexArray(shape)
             gl.bindBuffer(gl.ARRAY_BUFFER, spot)
             gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([x, y, lifted ? onTheGround(x, y, 0) : 0, 0, ...way]), gl.DYNAMIC_DRAW)
@@ -411,13 +435,13 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
         }
 
         use(forest)
-        gl.uniform2f(gl.getUniformLocation(forest, 'size'), ...size)
+        gl.uniform2f(forestSize, size[0], size[1])
         gl.bindVertexArray(treeShape)
         for (const { first, count, middle } of squares) {
-          const scale = scaleAt(middle, REACH)
+          const scale = scaleAt(middle[0], middle[1], middle[2], REACH)
           if (scale === 0) continue
           const share = Math.max(FEWEST, Math.min(1, (scale * 20) / ALL_FROM))
-          attach(forest, placeBuffer, [['at', 4, 'share', 8, 0, 1]], first)
+          attach(forest, placeBuffer, TREE_PLACES, first)
           gl.drawArraysInstanced(gl.TRIANGLES, 0, one.byteLength / CORNER, Math.ceil(count * share))
         }
 
@@ -430,14 +454,14 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
         for (const lift of hung) {
           const { name, style, speed, line, cables, spots, count, shape } = lift
           if (!stopped.has(name)) lift.ran += step
-          if (line.some(([x, y, ground]) => scaleAt([x, y, ground], 60) > VISIBLE)) seen = true
-          const out: number[] = []
+          if (!seen && line.some(([x, y, ground]) => scaleAt(x, y, ground, 60) > VISIBLE)) seen = true
+          out.length = 0
           // A cable car's two cabins shuttle; everything else goes round and round.
           if (style.type === 'tram') cabinsOn(cables[0]!, shuttle(sideOf(cables[0]!), speed, CABIN_WAIT, lift.ran)[0], out)
           else for (const cable of cables) hangOn(cable, style, lift.ran * speed, out)
           gl.bindVertexArray(shape)
           gl.bindBuffer(gl.ARRAY_BUFFER, spots)
-          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(out), gl.DYNAMIC_DRAW)
+          send(out)
           gl.drawArraysInstanced(gl.TRIANGLES, 0, count, out.length / 6)
         }
 
@@ -445,8 +469,8 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
         for (const train of trains) {
           const { name, speed, rails, spots, count, shape, underground } = train
           if (!stopped.has(name)) train.ran += step
-          if (!seen && rails.spots.some(([x, y, ground]) => scaleAt([x, y, ground], 60) > VISIBLE)) seen = true
-          const out: number[] = []
+          if (!seen && rails.spots.some(([x, y, ground]) => scaleAt(x, y, ground, 60) > VISIBLE)) seen = true
+          out.length = 0
           carsOn(rails, shuttle(rails.along.at(-1)!, speed, FUNICULAR_WAIT, train.ran), out)
           if (underground) {
             for (let i = 0; i < out.length; i += 6) {
@@ -457,7 +481,7 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
           }
           gl.bindVertexArray(shape)
           gl.bindBuffer(gl.ARRAY_BUFFER, spots)
-          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(out), gl.DYNAMIC_DRAW)
+          send(out)
           gl.drawArraysInstanced(gl.TRIANGLES, 0, count, 2)
         }
 
@@ -468,21 +492,21 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
 
         driven += step
         use(driving)
-        const out: number[][] = vehicles.map(() => [])
+        for (const each of cars) each.length = 0
         for (const { loop: road, speed, drivers } of traffic) {
           for (const { start, shape } of drivers) {
             const [x, y, stored, east, south] = placeOn(road, start + driven * speed)
-            const z = lifted && scaleAt([x, y, stored], 20) > 0 ? onTheGround(x, y, stored) : stored
-            out[shape]!.push(x, y, z, TYRES_UP, east, south)
-            if (!seen && scaleAt([x, y, z], 20) > VISIBLE) seen = true
+            const z = lifted && scaleAt(x, y, stored, 20) > 0 ? onTheGround(x, y, stored) : stored
+            cars[shape]!.push(x, y, z, TYRES_UP, east, south)
+            if (!seen && scaleAt(x, y, z, 20) > VISIBLE) seen = true
           }
         }
         vehicles.forEach(({ spots, count, shape }, i) => {
-          if (out[i]!.length === 0) return
+          if (cars[i]!.length === 0) return
           gl.bindVertexArray(shape)
           gl.bindBuffer(gl.ARRAY_BUFFER, spots)
-          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(out[i]!), gl.DYNAMIC_DRAW)
-          gl.drawArraysInstanced(gl.TRIANGLES, 0, count, out[i]!.length / 6)
+          send(cars[i]!)
+          gl.drawArraysInstanced(gl.TRIANGLES, 0, count, cars[i]!.length / 6)
         })
         gl.bindVertexArray(null)
         clearTimeout(next)
@@ -506,9 +530,8 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
       }
       // Worked out in full precision here, as the graphics chip has too little for places on the whole Earth.
       const m = defaultProjectionData.mainMatrix
-      const matrix = new Float32Array(16)
       for (let i = 0; i < 4; i++) {
-        for (const column of [0, 4, 8]) matrix[column + i] = m[column + i]! * metre
+        for (let column = 0; column < 12; column += 4) matrix[column + i] = m[column + i]! * metre
         matrix[12 + i] = m[i]! * corner.x + m[4 + i]! * corner.y + m[12 + i]!
       }
       draw(gl as WebGL2RenderingContext, matrix, onGround ? 1 : 0)

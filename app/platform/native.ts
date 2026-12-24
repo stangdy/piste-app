@@ -109,6 +109,7 @@ interface CardPanelPlugin {
   /** The phone's own share sheet. `shared` is false if it was closed without sharing. */
   share(options: { title: string; url: string }): Promise<{ shared: boolean }>
   copy(options: { text: string }): Promise<void>
+  picture(): Promise<{ picture: string }>
   /** The phone's own opening (MainViewController.swift): shown if not already, and lifted away. */
   opening(): Promise<void>
   opened(): Promise<void>
@@ -348,6 +349,11 @@ export function createNativePlatform(win: Window = window): Platform {
       // Kept in the app's own files, which the phone doesn't clear for space.
       protect: async () => ({ ok: true, value: undefined }),
     },
-    device: { ...web.device, installed: () => true },
+    device: {
+      ...web.device,
+      installed: () => true,
+      describe: () => `iPhone app, ${web.device.describe()}`,
+      picture: async () => (await Panel.picture().catch(() => null))?.picture ?? null,
+    },
   }
 }

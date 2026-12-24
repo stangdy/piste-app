@@ -1557,6 +1557,73 @@ test.describe('friends', () => {
     await expect(page.locator('#piste-map .friend')).toHaveCount(0)
   })
 
+  test('follow one live: sent and fetched every couple of seconds, sliding along the map, and never in secret', async ({ page, app }, testInfo) => {
+    test.slow()
+    const sent: { time: number; body: { watch?: string; at?: unknown } | null }[] = []
+    let watchers: string[] = []
+    const began = Date.now()
+    // Alex skis north at about 10 m/s.
+    const alexAt = () => ({ lat: 45.5795 + ((Date.now() - began) / 1000) * 0.00009, lon: 6.9028 })
+    await page.route('**/api/friends/*', async (route) => {
+      const request = route.request()
+      sent.push({ time: Date.now(), body: request.postDataJSON?.() ?? null })
+      const now = Date.now()
+      await route.fulfill({ json: { now, until: null, friends: [{ id: 'a1a1a1a1a1a1', name: 'Alex', at: alexAt(), time: now }], ...(request.method() === 'POST' && { watchers }) } })
+    })
+    await page.goto(app.url)
+    await mapReady(page)
+    await expect(page.locator('#here')).toBeVisible()
+    await page.getByRole('button', { name: 'Menu and SOS' }).filter({ visible: true }).click()
+    await page.getByRole('button', { name: 'Friends' }).click()
+    await page.getByLabel('Your name').fill('Sam')
+    await page.getByRole('button', { name: 'Start a group' }).click()
+    await expect(page.locator('#friends-list')).toContainText('Alex')
+    expect(sent.some(({ body }) => body?.watch)).toBe(false)
+    await page.locator('#friends-list button').click()
+    await expect(page.locator('#pin-title')).toHaveText('Alex')
+    await expect(page.locator('#pin-note')).toContainText('Live')
+    await expect(page.locator('#pin-save')).toBeHidden()
+    const from = sent.length
+    await page.waitForTimeout(9000)
+    // About every two seconds, saying whom they are watching.
+    const lately = sent.slice(from)
+    expect(lately.length).toBeGreaterThanOrEqual(2)
+    expect(lately.every(({ body }) => body?.watch === 'a1a1a1a1a1a1')).toBe(true)
+    // Alex slides rather than hops: moving in most looks, a little each time, and stays on screen.
+    const dot = page.locator('#piste-map .friend', { hasText: 'Alex' })
+    const places = await dot.evaluate(async (element) => {
+      const seen: number[] = []
+      for (let i = 0; i < 40; i++) {
+        seen.push(element.getBoundingClientRect().y)
+        await new Promise((done) => setTimeout(done, 100))
+      }
+      return seen
+    })
+    const moves = places.slice(1).filter((y, i) => Math.abs(y - places[i]!) > 0.05).length
+    expect(moves).toBeGreaterThan(8)
+    expect(places.at(-1)!).toBeGreaterThan(0)
+    expect(places.at(-1)!).toBeLessThan(page.viewportSize()!.height)
+    await page.screenshot({ path: testInfo.outputPath('friend-live.png') })
+
+    // Being watched is said.
+    watchers = ['Alex']
+    await expect(page.locator('#notice')).toContainText('Alex is following you live', { timeout: 20_000 })
+    // Closing the card ends their own watching.
+    await page.locator('#pin-close').click()
+    await page.getByRole('button', { name: 'Menu and SOS' }).filter({ visible: true }).click()
+    await page.getByRole('button', { name: 'Friends' }).click()
+    await expect(page.locator('#friends-watched')).toContainText('Alex is following you live')
+    await expect.poll(() => sent.at(-1)!.body?.watch, { timeout: 20_000 }).toBeUndefined()
+    await page.screenshot({ path: testInfo.outputPath('friends-watched.png') })
+    // It can be turned off, and then this phone sends no more often than usual.
+    await page.getByRole('switch', { name: 'Let friends follow me live' }).click()
+    await expect(page.locator('#friends-watched')).toBeHidden()
+    await page.waitForTimeout(3000)
+    const quiet = sent.length
+    await page.waitForTimeout(8000)
+    expect(sent.length - quiet).toBeLessThanOrEqual(1)
+  })
+
   test('says when a group has ended, and lets them start another', async ({ page, app }, testInfo) => {
     let ended = false
     await page.route('**/api/friends/*', (route) =>

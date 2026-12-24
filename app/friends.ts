@@ -5,7 +5,8 @@ import { distance, insideBox } from '../core/geo.ts'
 import { tidyName } from '../core/pin-link.ts'
 import type { ResortPack } from '../core/resort.ts'
 import type { Fix, LatLon } from '../core/types.ts'
-import { byId, sharedLink } from './dom.ts'
+import { byId, freeSpace, sharedLink } from './dom.ts'
+import type { Pins } from './pins.ts'
 import type { Platform } from './platform/types.ts'
 import { load } from './saved.ts'
 import type { Switcher } from './views/switcher.ts'
@@ -13,8 +14,19 @@ import { metres } from './words.ts'
 
 /** How often to send and fetch while the app is open. Milliseconds. */
 const EVERY = 30_000
-/** Out of sight, where the phone allows it, send after moving this far, and no more often than EVERY. Metres. */
+/** The same while watching a friend live, or being watched. */
+const LIVE = 2000
+/** Watching stops by itself after this long, to spare both batteries. Milliseconds. */
+const LIVE_FOR = 10 * 60_000
+/** The map has reached a friend this long after they were tapped. Milliseconds. */
+const ARRIVED = 1500
+/** A place no older than this is live. Milliseconds. */
+const FRESH = 10_000
+/** Between places sent further apart than this, a friend isn't slid along: nobody knows the way they went. Milliseconds. */
+const TOO_LONG = 60_000
+/** Out of sight, where the phone allows it, send after moving this far, and no more often than EVERY (or LIVE). Metres. */
 const MOVED = 50
+const MOVED_LIVE = 5
 /** Older than this, a friend is drawn faded. Milliseconds. */
 const OLD = 10 * 60_000
 
@@ -25,6 +37,8 @@ interface Membership {
   secret: string
   id: string
   sharing: boolean
+  /** Whether friends may watch them live. They may, unless this is false. */
+  live?: boolean
   /** When the group ends, null for never, or undefined until the relay has said. */
   until?: number | null
 }
@@ -47,7 +61,7 @@ interface Surroundings {
   /** Where they really are, whatever a preview shows. */
   real: () => Fix | null
   /** Shows a friend's place, with the way there. */
-  show: (friend: { name: string; at: LatLon }) => void
+  pins: Pick<Pins, 'showFriend' | 'moveFriend' | 'friend'>
   say: (text: string, symbol?: string) => void
 }
 
@@ -56,12 +70,13 @@ interface Surroundings {
  * no accounts and wipes everything after a day. While the app is open, and, where the
  * phone allows it, with the app out of sight too.
  */
-export async function setUpFriends({ platform, pack, views, real, show, say }: Surroundings) {
+export async function setUpFriends({ platform, pack, views, real, pins, say }: Surroundings) {
   const saved = await load<Membership | null>(platform, 'friends', null, isMembership)
   const dialog = byId('friends') as HTMLDialogElement
   const nameBox = byId('friends-name') as HTMLInputElement
   const codeBox = byId('friends-code') as HTMLInputElement
   const sharing = byId('friends-sharing') as HTMLInputElement
+  const maybeLive = byId('friends-live') as HTMLInputElement
   const note = byId('friends-note')
   if (platform.location.watchAlways) {
     byId('friends-intro').textContent = t('See each other on the map. While you share, where you are is sent even with your phone locked, and wiped after a day. No account needed.')
@@ -71,6 +86,14 @@ export async function setUpFriends({ platform, pack, views, real, show, say }: S
   /** The relay's clock less this phone's. */
   let skew = 0
   let trouble = ''
+  /** The friend being watched live, since when, and how often the map had been moved by hand then. */
+  let watching: { id: string; since: number; hand: number } | null = null
+  /** Who is watching them live. */
+  let watchedBy: string[] = []
+  /** How long each friend's last move took them, by the relay's clock. */
+  let glides = new Map<string, number>()
+  const mayWatch = () => saved.get()?.live !== false
+  const live = () => watching !== null || (watchedBy.length > 0 && mayWatch())
 
   // The installed app is told where the relay is; the website has it at home.
   const address = (code: string) => `${import.meta.env.VITE_RELAY ?? import.meta.env.BASE_URL}api/friends/${code}`
@@ -86,46 +109,73 @@ export async function setUpFriends({ platform, pack, views, real, show, say }: S
         return void (trouble = t('Group {code} has ended.', { code: showCode(me.code) }))
       }
       if (!response.ok) return void (trouble = t('Couldn’t reach your friends just now.'))
-      const answer = (await response.json()) as { now: number; until?: number | null; friends: Friend[] }
+      const answer = (await response.json()) as { now: number; until?: number | null; friends: Friend[]; watchers?: string[] }
       skew = answer.now - Date.now()
       if (answer.until !== undefined && saved.get() === me && me.until !== answer.until) await saved.set({ ...me, until: answer.until })
+      const before = new Map(friends.map(({ id, time }) => [id, time]))
       friends = answer.friends.filter(({ id }) => id !== me.id)
+      glides = new Map(
+        friends.map(({ id, time }) => {
+          const took = time - (before.get(id) ?? 0)
+          return [id, took > 0 ? (took > TOO_LONG ? 0 : Math.min(took, LIVE * 1.5)) : (glides.get(id) ?? 0)]
+        }),
+      )
+      if (answer.watchers) heard(answer.watchers)
       trouble = ''
     } catch {
       trouble = t('Couldn’t reach your friends just now.')
     }
   }
 
+  /** Says so when someone starts watching them. */
+  const heard = (names: string[]) => {
+    const fresh = names.filter((name) => !watchedBy.includes(name))
+    watchedBy = names
+    if (fresh.length > 0 && mayWatch() && document.visibilityState === 'visible') say(t('{name} is following you live', { name: fresh.join(', ') }), 'dot.radiowaves.left.and.right')
+  }
+  /** What is sent each time: where they are, and whom they are watching. */
+  const report = (me: Membership, at: LatLon) => ({ secret: me.secret, id: me.id, name: me.name, at: { lat: at.lat, lon: at.lon }, ...(watching && { watch: watching.id }) })
+  const wordFor = (friend: Friend) => {
+    const old = Date.now() + skew - friend.time
+    return old < FRESH ? t('Live') : phrase(ago(old))
+  }
+
   /** Out of sight, where the phone allows it, keeps sending where they are. */
   let stopAlways: (() => void) | null = null
+  /** How far they move between readings, as asked for. */
+  let every = 0
   let sentAt = 0
   const keepSharing = () => {
-    const me = saved.get()
-    const wanted = Boolean(me?.sharing && platform.location.watchAlways)
-    if (!wanted) {
-      stopAlways?.()
-      stopAlways = null
-      return
-    }
-    stopAlways ??= platform.location.watchAlways!(
-      MOVED,
-      (fix) => {
-        // In sight, the timer below does this.
-        const now = Date.now()
-        const me = saved.get()
-        if (document.visibilityState === 'visible' || !me?.sharing || now - sentAt < EVERY) return
-        sentAt = now
-        void send('POST', { secret: me.secret, id: me.id, name: me.name, at: { lat: fix.lat, lon: fix.lon } })
-      },
-      () => {},
-    )
+    const wanted = saved.get()?.sharing && platform.location.watchAlways ? (watchedBy.length > 0 && mayWatch() ? MOVED_LIVE : MOVED) : 0
+    if (wanted === every) return
+    every = wanted
+    // The next begins before the last ends, so the phone never thinks it is done with and puts the app to sleep.
+    const last = stopAlways
+    stopAlways = wanted
+      ? platform.location.watchAlways!(
+          wanted,
+          async (fix) => {
+            // In sight, the timer below does this.
+            const now = Date.now()
+            const me = saved.get()
+            if (document.visibilityState === 'visible' || !me?.sharing || now - sentAt < (wanted === MOVED_LIVE ? LIVE : EVERY)) return
+            sentAt = now
+            await send('POST', report(me, fix))
+            keepSharing()
+          },
+          () => {},
+        )
+      : null
+    last?.()
   }
 
   const draw = () => {
     keepSharing()
     const me = saved.get()
     const now = Date.now() + skew
-    views.showFriends(me ? friends.filter(({ at }) => insideBox(at, pack.bbox)).map(({ id, name, at, time }) => ({ id, name, at, old: now - time > OLD })) : [])
+    views.showFriends(me ? friends.filter(({ at }) => insideBox(at, pack.bbox)).map(({ id, name, at, time }) => ({ id, name, at, old: now - time > OLD, glide: glides.get(id) ?? 0 })) : [])
+    const shown = friends.find(({ id }) => id === pins.friend())
+    if (shown) pins.moveFriend(shown.id, shown.at, wordFor(shown))
     byId('friends-out').hidden = me !== null
     byId('friends-in').hidden = me === null
     if (!me) return void (note.textContent = trouble)
@@ -133,6 +183,9 @@ export async function setUpFriends({ platform, pack, views, real, show, say }: S
       me.until === null ? t('No end date. Leave the group when you’re done.') : me.until === undefined ? '' : t('Ends {when}. Everything in it is then wiped.', { when: when(me.until - skew, pack.timeZone) })
     byId('friends-group').textContent = showCode(me.code)
     sharing.checked = me.sharing
+    byId('friends-watched').hidden = watchedBy.length === 0 || !mayWatch()
+    byId('friends-watched').textContent = t('{name} is following you live', { name: watchedBy.join(', ') })
+    maybeLive.checked = mayWatch()
     const fix = real()
     byId('friends-list').replaceChildren(
       ...friends.map((friend) => {
@@ -146,7 +199,7 @@ export async function setUpFriends({ platform, pack, views, real, show, say }: S
         name.textContent = friend.name
         const detail = document.createElement('small')
         const far = fix ? ' · ' + t('{distance} away', { distance: metres(distance(fix, friend.at)) }) : ''
-        detail.textContent = `${phrase(ago(now - friend.time))}${insideBox(friend.at, pack.bbox) ? far : ' · ' + t('not at the resort')}`
+        detail.textContent = `${wordFor(friend)}${insideBox(friend.at, pack.bbox) ? far : ' · ' + t('not at the resort')}`
         words.append(name, detail)
         button.append(dot, words)
         button.addEventListener('click', () => go(friend))
@@ -163,14 +216,29 @@ export async function setUpFriends({ platform, pack, views, real, show, say }: S
   let busy = false
   const update = async () => {
     const me = saved.get()
+    // Watching ends once something else is shown, or after a while.
+    if (watching && pins.friend() !== watching.id) watching = null
+    if (watching && Date.now() - watching.since > LIVE_FOR) {
+      watching = null
+      say(t('Live following has stopped, to save battery. Tap them again to carry on.'))
+    }
     if (!me || !online || busy || document.visibilityState !== 'visible') return draw()
     busy = true
     const fix = real()
-    await (me.sharing && fix ? send('POST', { secret: me.secret, id: me.id, name: me.name, at: { lat: fix.lat, lon: fix.lon } }) : send('GET'))
+    await (me.sharing && fix ? send('POST', report(me, fix)) : send('GET'))
     busy = false
     draw()
+    const friend = watching && friends.find(({ id }) => id === watching!.id)
+    // Not while the map is still on its way there.
+    if (watching && friend && Date.now() - watching.since > ARRIVED && insideBox(friend.at, pack.bbox)) views.chase(friend.at, freeSpace(), watching.hand)
   }
-  setInterval(() => void update(), EVERY)
+  /** Again in a while: sooner while someone is watching. */
+  let next: ReturnType<typeof setTimeout> | undefined
+  const again = () => {
+    clearTimeout(next)
+    next = setTimeout(() => void update().finally(again), live() ? LIVE : EVERY)
+  }
+  again()
   document.addEventListener('visibilitychange', () => void update())
   platform.connectivity.watch((now) => {
     online = now
@@ -180,7 +248,11 @@ export async function setUpFriends({ platform, pack, views, real, show, say }: S
   const go = (friend: Friend) => {
     if (!insideBox(friend.at, pack.bbox)) return say(t('{name} isn’t at the resort.', { name: friend.name }))
     dialog.close()
-    show({ name: friend.name, at: friend.at })
+    pins.showFriend(friend.id, friend.name, friend.at, wordFor(friend))
+    watching = { id: friend.id, since: Date.now(), hand: views.hand() }
+    // Asked for by sending where they are themselves: to follow someone live, you share too.
+    if (!saved.get()?.sharing) say(t('Share where you are to follow friends live.'))
+    void update().finally(again)
   }
   // Their dots on the map are buttons too.
   document.addEventListener('click', (event) => {
@@ -220,6 +292,13 @@ export async function setUpFriends({ platform, pack, views, real, show, say }: S
     if (!sharing.checked && online) await send('DELETE', { secret: me.secret })
     await update()
   })
+  maybeLive.addEventListener('change', async () => {
+    const me = saved.get()
+    if (!me) return
+    await saved.set({ ...me, live: maybeLive.checked })
+    draw()
+    again()
+  })
   byId('friends-invite').addEventListener('click', async () => {
     const me = saved.get()
     if (!me) return
@@ -233,6 +312,8 @@ export async function setUpFriends({ platform, pack, views, real, show, say }: S
     if (!me) return
     if (online) await send('DELETE', { secret: me.secret })
     friends = []
+    watching = null
+    watchedBy = []
     trouble = ''
     await saved.set(null)
     draw()

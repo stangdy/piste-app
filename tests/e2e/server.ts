@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { extname, join } from 'node:path'
-import { test as base, type BrowserContext } from '@playwright/test'
+import { expect, test as base, type BrowserContext, type Page } from '@playwright/test'
 import { fingerprint } from '../../core/fingerprint.ts'
 import { encodePng } from '../../pipeline/png.ts'
 
@@ -22,6 +22,8 @@ export interface AppServer {
   url: string
   /** Makes the service worker differ, as a new release would. */
   release(): void
+  /** Problem reports, as they arrive. While `down`, they get no answer, as without signal. */
+  reports: { got: Record<string, unknown>[]; down: boolean }
   /** Takes the server away completely, so nothing can come from the network. */
   stop(): Promise<void>
 }
@@ -29,9 +31,17 @@ export interface AppServer {
 /** Serves the build from a subfolder, as GitHub Pages does. */
 async function startServer(): Promise<AppServer> {
   let releases = 0
+  const reports: AppServer['reports'] = { got: [], down: false }
   const server = createServer(async (request, response) => {
     const { pathname } = new URL(request.url ?? '/', 'http://localhost')
     const name = pathname.slice(BASE.length) || 'index.html'
+    if (name === 'api/reports' && request.method === 'POST') {
+      if (reports.down) return void request.socket.destroy()
+      let body = ''
+      for await (const part of request) body += part
+      reports.got.push(JSON.parse(body))
+      return void response.writeHead(200, { 'content-type': 'application/json' }).end('{"ok":true}')
+    }
     try {
       if (!pathname.startsWith(BASE) || name.includes('..')) throw new Error('outside the app')
       let body = await readFile(join('dist-e2e', name))
@@ -49,6 +59,7 @@ async function startServer(): Promise<AppServer> {
 
   return {
     url: `http://localhost:${(server.address() as AddressInfo).port}${BASE}`,
+    reports,
     release: () => void releases++,
     stop: () =>
       new Promise<void>((resolve) => {
@@ -149,3 +160,17 @@ export const test = base.extend<{ app: AppServer; tiles: string[]; resortImage: 
     await server.stop()
   },
 })
+
+/** The first time, sets up as it goes: the phone's language, this resort, red runs, no questions, maps later. Then waits for the map. */
+export async function ready(page: Page) {
+  await page.locator('#setup[open], #piste-map[data-ready]').first().waitFor({ timeout: 20_000 })
+  const setup = page.locator('#setup')
+  if (await page.locator('#setup[open]').count()) {
+    for (let screen = 0; screen < 4; screen++) await setup.getByRole('button', { name: 'Next' }).click()
+    await setup.getByRole('button', { name: /^Later/ }).click()
+    await setup.getByRole('button', { name: 'Done' }).click()
+    await expect(setup).toBeHidden()
+  }
+  await expect(page.locator('#veil')).toHaveCount(0, { timeout: 10_000 })
+  for (const id of ['#piste-map', '#real-map']) await expect(page.locator(id)).toHaveAttribute('data-ready', '', { timeout: 20_000 })
+}

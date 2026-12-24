@@ -240,7 +240,7 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
       sections: [
         ...browse.filter(({ first }) => first),
         ...(starred().length > 0 ? [{ title: t('Favourites'), rows: starred().map(rowOf) }] : []),
-        ...(recents().length > 0 ? [{ title: t('Recents'), rows: recents().map(rowOf) }] : []),
+        ...(recents().length > 0 ? [{ title: t('Recents'), rows: recents().map((to): SheetRow => ({ ...rowOf(to), id: `recent:${all.indexOf(to)}`, removable: true })) }] : []),
         ...(pins.saved().length > 0
           ? [{ title: t('Your pins'), rows: pins.saved().map((pin): SheetRow => ({ id: `pin:${pin.name}`, title: pin.name, colour: BADGES.pin[0], symbol: 'mappin', removable: true })) }]
           : []),
@@ -250,6 +250,8 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
       ].map(({ title, rows }) => ({ title, rows })),
       searchable: all.map(rowOf),
       most: MOST_FOUND,
+      // Asked for the runs, or the lifts, they want the list rather than the keyboard.
+      typing: kind === undefined,
     }
   }
   /** What a row in the phone's own sheet does. */
@@ -258,7 +260,7 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
     const value = rest.join(':')
     if (what === 'anyway') return goAnyway()
     if (what === 'nearest-toilets' || what === 'nearest-restaurant') return goNearest(what === 'nearest-toilets' ? 'toilets' : 'restaurant')
-    if (what === 'to') return choose(all[Number(value)]!)
+    if (what === 'to' || what === 'recent') return choose(all[Number(value)]!)
     // Asks first if it takes a harder run, over the list, which closes once they agree.
     if (what === 'home' && pins.home()) return void pins.goHome(() => sheet?.close())
     sheet?.close()
@@ -273,7 +275,7 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
 
   // The phone's panel, pulled up, turns into the list on the way, so it needs to know what the list shows:
   // told once the rest is set up, which the list draws on.
-  if (sheet) setTimeout(() => sheet.prepare(content()), 2000)
+  if (sheet) setTimeout(() => sheet.prepare(content()), 500)
 
   /** Opens the list, at one group of places if that is what they asked for. */
   const open = (kind?: Destination['kind']) => {
@@ -281,7 +283,11 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
     if (sheet) {
       return sheet.open(content(kind), {
         pick: act,
-        remove: (id) => pins.remove(id.slice('pin:'.length)),
+        remove(id) {
+          if (id.startsWith('pin:')) return pins.remove(id.slice('pin:'.length))
+          const gone = keyOf(all[Number(id.slice('recent:'.length))]!)
+          void recent.set(recent.get().filter((key) => key !== gone))
+        },
         paste(text) {
           const trouble = pins.open(text)
           if (trouble) sheet.trouble(trouble, null)

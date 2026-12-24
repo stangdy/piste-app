@@ -3,6 +3,9 @@ interface DurableObjectStorage {
   get<T>(key: string): Promise<T | undefined>
   put<T>(key: string, value: T): Promise<void>
   setAlarm(time: number): Promise<void>
+  getAlarm(): Promise<number | null>
+  delete(key: string): Promise<boolean>
+  list<T>(options: { prefix: string }): Promise<Map<string, T>>
   deleteAll(): Promise<void>
 }
 interface DurableObjectState {

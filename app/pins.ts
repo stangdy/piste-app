@@ -66,7 +66,8 @@ export async function setUpPins({ platform, pack, views, here, route, release, s
   /** The pin being placed is for home. */
   let forHome = false
 
-  let pin: { name: string | null; dropped: LatLon; choices: PinChoice[]; chosen: number } | null = null
+  /** `friend` and `word` are for a friend's place: who, and how fresh it is, such as Live. Their own dot marks it. */
+  let pin: { name: string | null; dropped: LatLon; choices: PinChoice[]; chosen: number; friend?: string; word?: string } | null = null
 
   const choice = () => pin!.choices[pin!.chosen]
   /** On the run if it is close to one, and otherwise exactly where it was put. */
@@ -109,9 +110,12 @@ export async function setUpPins({ platform, pack, views, here, route, release, s
     const way = to && route.estimate(to)
     // Always Directions: if the way there needs a harder run, it asks first.
     byId('pin-go').textContent = t('Directions')
-    byId('pin-note').textContent = there ? t('You’re here') : way ? way.text : t('There’s no run close enough to guide you to. This app can’t guide you off the pistes.')
+    const word = pin.word ? `${pin.word} · ` : ''
+    byId('pin-note').textContent = word + (there ? t('You’re here') : way ? way.text : t('There’s no run close enough to guide you to. This app can’t guide you off the pistes.'))
     byId('pin-go').hidden = !to || there
-    byId('pin-save').hidden = !to
+    byId('pin-save').hidden = !to || pin.friend !== undefined
+    // Where a friend is stays in the group.
+    byId('pin-share').hidden = pin.friend !== undefined
   }
 
   const clear = () => {
@@ -140,6 +144,24 @@ export async function setUpPins({ platform, pack, views, here, route, release, s
     pin!.choices = pin!.choices.slice(0, 1)
     draw()
     views.frame([[place()]], freeSpace())
+  }
+
+  /** Shows a friend's place: on the map by their own dot, so without a pin over it. */
+  const showFriend = (id: string, name: string, at: LatLon, word: string) => {
+    show({ name, at })
+    pin!.friend = id
+    pin!.word = word
+    views.showPin(null)
+    draw()
+  }
+  /** Their place now. Nothing happens if something else is shown. */
+  const moveFriend = (id: string, at: LatLon, word: string) => {
+    if (!pin || pin.friend !== id) return
+    pin.dropped = at
+    pin.word = word
+    pin.choices = pinChoices(pack.graph, at, EXACT).slice(0, 1)
+    pin.chosen = 0
+    draw()
   }
 
   const keep = async (typed: string) => {
@@ -285,6 +307,10 @@ export async function setUpPins({ platform, pack, views, here, route, release, s
     goHome,
     saved: saved.get,
     share,
+    showFriend,
+    moveFriend,
+    /** The friend whose place is shown, or on the way to, if any. */
+    friend: () => pin?.friend ?? null,
     remove(name: string) {
       void saved.set(saved.get().filter((each) => each.name !== name))
       onChange()

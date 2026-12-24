@@ -310,8 +310,14 @@ body.folded:not(.gloves) #shortcuts { display: none; }
 .figure b { display: block; font-size: 25px; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .figure small { color: var(--soft-ink); }
 .demo .figure:has(#trip-clock) { display: none; }
+/* The title on a line of its own, or the End button is pushed off a narrow screen. */
+.demo #trip { flex-wrap: wrap; row-gap: 4px; }
+#trip-preview { flex: 1 0 100%; }
 #trip-menu { margin-left: auto; }
 #trip-end { margin-left: -8px; background: var(--danger); }
+/* Their words for End are longer. */
+body:not(.gloves):is(:lang(fr), :lang(de)) #trip { gap: 9px; }
+body:not(.gloves):is(:lang(fr), :lang(de)) #trip-end { margin-left: -2px; padding-inline: 12px; }
 /* A preview's speed: a frosted button that opens the speeds, as video players do. */
 #trip-pace { width: 52px; min-width: 52px; height: 52px; min-height: 52px; padding: 0; border-radius: 50%; flex: none; font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; margin-left: -8px; }
 #pace-pop { position: fixed; inset: auto; margin: 0; padding: 8px; border: none; border-radius: 28px; background: rgba(255,255,255,0.82); backdrop-filter: blur(20px) saturate(1.8); -webkit-backdrop-filter: blur(20px) saturate(1.8); box-shadow: 0 10px 30px rgba(0,0,0,0.22); transform-origin: 50% 100%;
@@ -396,6 +402,7 @@ dialog .heading { flex-wrap: wrap; padding-top: 0; }
 .grab::before { content: ''; width: 40px; height: 5px; border-radius: 3px; background: rgb(60 60 67 / 30%); }
 .gloves .grab { height: 68px; min-height: 68px; }
 dialog button { width: 100%; }
+dialog textarea { width: 100%; margin: 10px 0; padding: 12px 14px; border: 0; border-radius: 18px; background: var(--fill); color: var(--ink); font: inherit; font-size: 17px; line-height: 1.4; resize: none; }
 dialog input:is([type='text'], [type='search']) {
   width: 100%;
   min-height: 50px;
@@ -509,7 +516,14 @@ dialog .choice { min-height: 50px; margin-bottom: 8px; padding: 8px 14px; border
 .gloves #banner-now { font-size: 26px; }
 .gloves #banner-next { font-size: 20px; }
 .gloves .figure b { font-size: 29px; }
-.gloves #trip { gap: 14px; }
+/* As on the iPhone's own card: the figures, then the buttons on a line of their own, End as wide as it can be. */
+.gloves #trip { flex-wrap: wrap; gap: 10px 14px; }
+.gloves #trip::before { content: ''; flex: 1 0 100%; order: 1; height: 0; margin-top: -10px; }
+.gloves #trip > button { order: 2; }
+.gloves #trip .figure { margin-right: 12px; }
+.gloves #trip-menu { margin-left: 0; }
+.gloves #trip-pace, .gloves #trip-end { margin-left: 0; }
+.gloves #trip-end { flex: 1; }
 .gloves .tile { font-size: 17px; }
 .gloves .call { padding-block: 22px; font-size: 25px; }
 

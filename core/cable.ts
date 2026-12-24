@@ -80,6 +80,13 @@ function measured(spots: Spot[]): Cable {
   return { spots, along }
 }
 
+/** Adds the spot this share of the way from a to b, and the way it goes. Done for every chair in every frame, so it makes nothing to throw away. */
+function between(a: Spot, b: Spot, t: number, out: number[]): void {
+  const [dx, dy] = [b[0] - a[0], b[1] - a[1]]
+  const long = Math.hypot(dx, dy) || 1
+  out.push(a[0] + dx * t, a[1] + dy * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t, dx / long, dy / long)
+}
+
 /**
  * Where everything hanging from a loop of cable is, once the cable has moved this far: as near
  * `apart` from each other as fits the loop evenly. Adds six numbers for each: its spot, and the way it goes.
@@ -95,7 +102,7 @@ export function hangOn({ spots, along }: Cable, { apart }: Pick<LiftStyle, 'apar
     while (i < along.length - 1 && along[i]! < at) i++
     const [a, b] = [spots[i - 1]!, spots[i]!]
     const t = Math.min(1, (at - along[i - 1]!) / (along[i]! - along[i - 1]! || 1))
-    out.push(...([0, 1, 2, 3] as const).map((k) => a[k] + (b[k] - a[k]) * t), ...way(a, b))
+    between(a, b, t, out)
   }
 }
 
@@ -139,7 +146,7 @@ function placeAt({ spots, along }: Cable, at: number, out: number[]): void {
   while (i < along.length - 1 && along[i]! < at) i++
   const [a, b] = [spots[i - 1]!, spots[i]!]
   const t = Math.max(0, Math.min(1, (at - along[i - 1]!) / (along[i]! - along[i - 1]! || 1)))
-  out.push(...([0, 1, 2, 3] as const).map((k) => a[k] + (b[k] - a[k]) * t), ...way(a, b))
+  between(a, b, t, out)
 }
 
 /** How long one side of a lift's loop of cable is, between the wheels at its ends. Metres. */

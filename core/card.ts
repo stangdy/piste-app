@@ -117,7 +117,7 @@ export type Block =
   | ({ type: 'chart'; id: string } & Chart)
   | { type: 'section'; text: string }
   | { type: 'rows'; items: Row[]; tiles?: boolean }
-  | { type: 'field'; id: string; label: string; value: string; code?: boolean; go?: Action & { style: ButtonStyle } }
+  | { type: 'field'; id: string; label: string; value: string; code?: boolean; long?: boolean; go?: Action & { style: ButtonStyle } }
   | { type: 'choice'; label: string; options: Option[]; note?: string }
 
 /**
@@ -272,6 +272,7 @@ export function toBlocks(part: Part): Block[] {
     const label = part.attrs['placeholder'] || labelOf(part)
     return [{ type: 'field', id: part.id, label, value: part.attrs['value'] ?? '', ...(part.attrs['autocapitalize'] === 'characters' && { code: true }) }]
   }
+  if (part.tag === 'textarea') return [{ type: 'field', id: part.id, label: part.attrs['placeholder'] || labelOf(part), value: part.attrs['value'] ?? '', long: true }]
   if (part.tag === 'h2' || part.tag === 'legend') return part.text ? [{ type: 'section', text: part.text }] : []
   if (part.tag === 'h1') return part.text ? [{ type: 'title', text: part.text }] : []
   if (kind === 'shortcuts') {
@@ -344,7 +345,8 @@ export function toBlocks(part: Part): Block[] {
     // A figure at the end of a line, in a box of its own, as a step's length, goes to the right.
     const asides = lines.map((child) => {
       const last = child.children.at(-1)
-      return last && ['span', 'small'].includes(last.tag) && last.text && last.text !== child.text ? last.text : null
+      // Only at the very end: a run named in a sentence is in a box too.
+      return last && ['span', 'small'].includes(last.tag) && last.text && last.text !== child.text && child.text.endsWith(last.text) ? last.text : null
     })
     const trim = (words: string, aside: string | null) => (aside && words.endsWith(aside) ? words.slice(0, -aside.length).trim() : words)
     const items = lines.map((child, i) => trim(child.text, asides[i]!))
@@ -353,8 +355,10 @@ export function toBlocks(part: Part): Block[] {
           if (!child.pieces) return null
           const aside = asides[i]!
           const last = child.pieces.at(-1)
-          if (!aside || !last || !('text' in last) || !last.text.endsWith(aside)) return child.pieces
-          const left = last.text.slice(0, -aside.length)
+          // The words here keep their own spaces, such as the one before “m” that never breaks.
+          const words = last && 'text' in last ? last.text.replace(/\s+/g, ' ').trimEnd() : ''
+          if (!aside || !words.endsWith(aside)) return child.pieces
+          const left = words.slice(0, -aside.length).trimEnd()
           return [...child.pieces.slice(0, -1), ...(left ? [{ text: left }] : [])]
         })
       : undefined
