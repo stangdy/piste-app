@@ -71,3 +71,4 @@ Decisions so far, gathered from feedback. Follow them in every change; ask befor
 - A card on its way out goes by its own height, not the next card's. A flash that shows only now and then is found by opening and closing the cards a dozen times on film and counting.
 - Your own marker and your friends' fade to a quarter, gently, while a mountain stands in front of them in 3D, as on Apple Maps. Pins and the end of a route stay in full view: they are what you are looking for.
 - The map names OpenStreetMap and IGN on screen at all times. Map credits, at the foot of the menu, says what comes from whom and from when, with a link to each licence.
+- Compass: if they turned the map by hand, a tap straightens it and the next tap turns it back, until they move the map. Otherwise a tap turns it the way they face, and the next one straightens it.

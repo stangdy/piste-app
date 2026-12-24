@@ -272,12 +272,14 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
         else { return call.reject("Not controls") }
         DispatchQueue.main.async {
             defer { call.resolve() }
-            if self.controlsHost == nil { self.addControls() }
-            let moved = state.top != self.controlsModel.state.top || state.abovePanel != self.controlsModel.state.abovePanel
+            let first = self.controlsHost == nil
+            if first { self.addControls() }
+            let moved = !first && (state.top != self.controlsModel.state.top || state.abovePanel != self.controlsModel.state.abovePanel)
             self.controlsModel.state = state
             // The view has a little room around the buttons, for the glass's edge.
             self.controlsRight?.constant = -CGFloat(state.right) + 4
-            if self.controlsTop?.constant == 0 { self.placeControls() }
+            // Put in place before anything is animated, or they'd slide in from the corner they were made in.
+            if first { self.placeControls(); self.controlsHost?.view.superview?.layoutIfNeeded() }
             if moved { UIView.animate(withDuration: 0.3) { self.placeControls(); self.controlsHost?.view.superview?.layoutIfNeeded() } }
             UIView.animate(withDuration: 0.2) { self.controlsHost?.view.alpha = state.hidden ? 0 : 1 }
         }
@@ -336,8 +338,10 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
 
     private func addControls() {
         guard let parent = bridge?.viewController else { return }
+        // Unseen until they are in place and the page says to show them: they can be made while the opening is up.
         let host = UIHostingController(rootView: ControlsView(model: controlsModel, tap: { [weak self] id in self?.notifyListeners("tap", data: ["id": id]) }))
         host.view.backgroundColor = .clear
+        host.view.alpha = 0
         host.sizingOptions = .intrinsicContentSize
         host.view.translatesAutoresizingMaskIntoConstraints = false
         parent.addChild(host)
