@@ -242,7 +242,10 @@ function slideable(dialog: HTMLDialogElement) {
       leaving = null
       dialog.getAnimations().forEach((animation) => animation.cancel())
     }
-    if (!dialog.open) showModal()
+    if (dialog.open) return
+    showModal()
+    // However far down it was left the last time, a page opens at its top.
+    dialog.scrollTop = 0
   }
   // Escape, and the ✕ buttons that close it without code.
   dialog.addEventListener('cancel', (event) => {

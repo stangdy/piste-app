@@ -44,6 +44,27 @@ export interface Controls {
   hidden: boolean
 }
 
+/** Where they are, for the phone to draw over the map: a capsule that opens the run or lift. */
+export interface Place {
+  /** The page's button, and the one that puts it away. */
+  id: string
+  close: { id: string; label: string }
+  words: Piece[]
+  /** From the top and the right of the screen, at the least. Points. */
+  top: number
+  right: number
+  big: boolean
+  hidden: boolean
+}
+
+/** Who made the map, for the phone to draw just above the panel, moving with it. */
+export interface Credit {
+  text: string
+  /** In full, for a screen reader. */
+  label: string
+  hidden: boolean
+}
+
 /** Short messages over the map, for the phone to draw as its own, one under another. */
 export interface Notices {
   items: {
@@ -165,6 +186,8 @@ export interface Platform {
     controls(state: Controls): void
     banner(state: Banner): void
     notices(state: Notices): void
+    place(state: Place): void
+    credit(state: Credit): void
     /** The opening: playing while the page starts, and lifted away once `ready`. */
     opening(ready: boolean): void
     listen(listener: (event: CardEvent) => void): void

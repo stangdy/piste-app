@@ -20,6 +20,18 @@ export const RUN_COLOUR = [
   UNGRADED,
 ] as unknown as ExpressionSpecification
 
+/**
+ * How a run is drawn on the maps, as Apple Maps draws a route: a lighter middle with a thin, darker edge of the same
+ * colour, and its name in white on that dark. Anywhere else, a run's colour is the one above.
+ */
+const MIDDLES: Record<Difficulty, string> = { novice: '#3fbf60', easy: '#4794fb', intermediate: '#fb5a55', advanced: '#4a4c55' }
+const EDGES: Record<Difficulty, string> = { novice: '#177a36', easy: '#1d49d6', intermediate: '#b3131f', advanced: '#08090c' }
+const shaded = (colours: Record<Difficulty, string>, ungraded: string) =>
+  ['match', ['get', 'difficulty'], ...Object.entries(colours).flat(), ungraded] as unknown as ExpressionSpecification
+export const RUN_MIDDLE = shaded(MIDDLES, '#ffab33')
+export const RUN_EDGE = shaded(EDGES, '#b86a00')
+export const RUN_NAME = { 'text-color': '#fff', 'text-halo-color': RUN_EDGE, 'text-halo-width': 1.8 } as const
+
 export const position = (p: LatLon): [number, number] => [p.lon, p.lat]
 
 export const feature = (geometry: Geometry, properties: GeoJsonProperties = {}): Feature => ({
@@ -50,7 +62,10 @@ export function resortSources(pack: ResortPack): Record<string, GeoJSONSourceSpe
   // within reach shares an end, its circle still shows in full.
   const stations = pack.graph.edges
     .filter((edge) => edge.kind === 'lift')
-    .flatMap((lift) => [lift.path[0]!, lift.path.at(-1)!].map((at) => ({ at, line: lift.line })))
+    .flatMap((lift) => {
+      const type = (lift.name && pack.liftStyles[lift.name]?.type) || 'chair'
+      return [{ at: lift.path[0]!, foot: true, type, line: lift.line }, { at: lift.path.at(-1)!, foot: false, type, line: lift.line }]
+    })
   return {
     areas: geojson(
       pack.areas.map(({ ring, difficulty }) =>
@@ -59,7 +74,7 @@ export function resortSources(pack: ResortPack): Record<string, GeoJSONSourceSpe
     ),
     runs: geojson(linesOf(pack, 'run')),
     lifts: geojson(linesOf(pack, 'lift')),
-    stations: geojson(stations.map(({ at, line }) => feature({ type: 'Point', coordinates: position(at) }, { line }))),
+    stations: geojson(stations.map(({ at, ...about }) => feature({ type: 'Point', coordinates: position(at) }, about))),
     places: geojson(
       pack.places.map(({ kind, name, at }) => feature({ type: 'Point', coordinates: position(at) }, { kind, name })),
     ),
@@ -82,15 +97,28 @@ export const routeFeatures = (ahead: Piece[], done: LatLon[][]): FeatureCollecti
     ...ahead.map(({ path, kind, name, difficulty }) => feature({ type: 'LineString', coordinates: path.map(position) }, { done: false, kind, name, difficulty })),
   ])
 
-/** The route, in the colours of its runs and lifts. Once covered, it turns grey. */
-export const routeLayers = (far: number, near: number): LayerSpecification[] => {
+/** Grows like the ground itself when zooming in: the first value at zoom 13, the second at zoom 17. */
+export const growing = (far: number, near: number): ExpressionSpecification => ['interpolate', ['exponential', 1.6], ['zoom'], 13, far, 17, near]
+/** A line's width far out and close in, and how it gets from one to the other. */
+export type Width = [grow: typeof byZoom, far: number, near: number]
+
+/** A lift's part of a route, drawn as its runs are. */
+const LIFT_MIDDLE = '#8b4fc0'
+const LIFT_EDGE = '#45106e'
+const IS_LIFT: ExpressionSpecification = ['==', ['get', 'kind'], 'lift']
+
+/**
+ * The route, or the run or lift they picked: drawn as any run is, a little wider, with a soft glow of its own colour,
+ * while the rest of the map fades. Once covered, it turns grey, and glows no more.
+ */
+export const routeLayers = ([grow, far, near]: Width): LayerSpecification[] => {
   const layout = { 'line-cap': 'round', 'line-join': 'round' } as const
-  const colour = ['case', ['get', 'done'], '#9aa4b0', ['==', ['get', 'kind'], 'lift'], LIFT_COLOUR, RUN_COLOUR] as unknown as ExpressionSpecification
+  const paintOf = (done: string, lift: string, run: ExpressionSpecification) => ['case', ['get', 'done'], done, IS_LIFT, lift, run] as unknown as ExpressionSpecification
   return [
-    { id: 'route-edge', type: 'line', source: 'route', layout, paint: { 'line-color': '#0a1628', 'line-width': byZoom(far + 4, near + 7) } },
-    { id: 'route-casing', type: 'line', source: 'route', layout, paint: { 'line-color': '#fff', 'line-width': byZoom(far + 2.5, near + 5) } },
-    { id: 'route', type: 'line', source: 'route', layout, paint: { 'line-color': colour, 'line-width': byZoom(far, near) } },
-    { id: 'route-glow', type: 'line', source: 'route-glow', layout, paint: { 'line-width': byZoom(far + 3, near + 6), 'line-blur': 2, 'line-gradient': glowAt(-1) } },
+    { id: 'route-halo', type: 'line', source: 'route', layout, filter: ['!', ['get', 'done']], paint: { 'line-color': paintOf('#a9b2bd', LIFT_MIDDLE, RUN_MIDDLE), 'line-opacity': 0.55, 'line-width': grow(far * 4.5, near * 3.7), 'line-blur': grow(far * 2, near * 1.7) } },
+    { id: 'route-casing', type: 'line', source: 'route', layout, paint: { 'line-blur': EDGE / 2, 'line-color': paintOf('#6d7783', LIFT_EDGE, RUN_EDGE), 'line-width': grow(far + 2.4, near + 4) } },
+    { id: 'route', type: 'line', source: 'route', layout, paint: { 'line-blur': EDGE / 2, 'line-color': paintOf('#a9b2bd', LIFT_MIDDLE, RUN_MIDDLE), 'line-width': grow(far, near) } },
+    { id: 'route-glow', type: 'line', source: 'route-glow', layout, paint: { 'line-width': grow(far, near), 'line-blur': 2, 'line-gradient': glowAt(-1) } },
   ]
 }
 
@@ -105,11 +133,11 @@ export function glowAt(head: number): ExpressionSpecification {
   return ['interpolate', ['linear'], ['line-progress'], ...stops.flatMap((x) => [x, `rgba(255, 255, 255, ${(0.95 * strength(x)).toFixed(3)})`])] as ExpressionSpecification
 }
 
-/** Goes over every other name. */
+/** Goes over every other name: on the line, as the runs' own are. */
 export const ROUTE_NAMES = (far: number, near: number): LayerSpecification => ({
   id: 'route-names', type: 'symbol', source: 'route', minzoom: 13, filter: ['!', ['get', 'done']],
-  layout: { 'text-pitch-alignment': 'viewport', 'symbol-placement': 'line', 'symbol-spacing': 300, 'text-field': ['coalesce', ['get', 'name'], ''], 'text-font': FONT, 'text-size': byZoom(far, near), 'text-offset': [0, -1.1] },
-  paint: { 'text-color': ['case', ['==', ['get', 'kind'], 'lift'], LIFT_COLOUR, RUN_COLOUR] as unknown as ExpressionSpecification, ...GLOW },
+  layout: { 'text-pitch-alignment': 'viewport', 'symbol-placement': 'line', 'symbol-spacing': 300, 'text-field': ['coalesce', ['get', 'name'], ''], 'text-font': FONT, 'text-size': byZoom(far, near) },
+  paint: { ...RUN_NAME, 'text-halo-color': ['case', IS_LIFT, LIFT_EDGE, RUN_EDGE] as unknown as ExpressionSpecification },
 })
 
 /**
@@ -120,8 +148,8 @@ export const EDGE = 1
 
 /** How much of each of these stays while a route is shown, so that the route stands out. */
 const SHARES: Record<string, number> = {
-  drawing: 0.45, terrain: 0.7, areas: 0.4, 'runs-casing': 0.3, runs: 0.35, 'lifts-casing': 0.3, lifts: 0.35, stations: 0.45,
-  restaurants: 0.5, 'run-directions': 0.4, 'place-names': 0.6, 'peak-marks': 0.6, 'peak-names': 0.6, 'run-names': 0.5, 'lift-names': 0.5,
+  drawing: 0.45, terrain: 0.7, far: 0.7, areas: 0.4, 'runs-casing': 0.3, runs: 0.35, 'lifts-casing': 0.3, lifts: 0.35, stations: 0.45, 'stations-far': 0.45, 'lift-badges': 0.45,
+  restaurants: 0.5, 'run-directions': 0.4, 'peak-marks': 0.6, 'peak-names': 0.6, 'run-names': 0.5, 'lift-names': 0.5,
 }
 export const stepBack = (layers: LayerSpecification[]): LayerSpecification[] =>
   layers.map((layer) => withinReach(layer.id in SHARES ? { ...layer, metadata: { share: SHARES[layer.id] } } : layer))
@@ -151,9 +179,9 @@ function withinReach(layer: LayerSpecification): LayerSpecification {
   }
   return { ...layer, paint } as LayerSpecification
 }
-type Opacity = `${'line' | 'fill' | 'text' | 'raster' | 'circle' | 'circle-stroke'}-opacity`
+type Opacity = `${'line' | 'fill' | 'text' | 'icon' | 'raster' | 'circle' | 'circle-stroke'}-opacity`
 const OPACITIES: Partial<Record<LayerSpecification['type'], Opacity[]>> = {
-  line: ['line-opacity'], fill: ['fill-opacity'], symbol: ['text-opacity'], raster: ['raster-opacity'], circle: ['circle-opacity', 'circle-stroke-opacity'],
+  line: ['line-opacity'], fill: ['fill-opacity'], symbol: ['text-opacity', 'icon-opacity'], raster: ['raster-opacity'], circle: ['circle-opacity', 'circle-stroke-opacity'],
 }
 /** What to change to fade a layer, or bring it back. Empty for layers that never fade. */
 export function fadeOf(layer: LayerSpecification, faded: boolean): [property: Opacity, value: number | ExpressionSpecification][] {
@@ -174,18 +202,42 @@ export const pathLayers = (far: number, near: number): LayerSpecification[] => {
   ]
 }
 
-/** Small arrows in the runs. They are stored downhill, so arrows along the line point the way to ski. */
-export const directions = (far: number, near: number, apart: number, edge: number, onRoute = false): LayerSpecification => ({
+/** The arrow's picture, and how far across a line it reaches at its full size. Pixels. */
+export const ARROW = 'arrow'
+const ARROW_ACROSS = 32
+/** How much of the lighter middle of a line an arrow takes up: never its darker edge. */
+const ARROW_SHARE = 0.86
+
+/** A plain chevron pointing along the line, in the very middle of its picture. Drawn here, so that it needs no download. */
+export function drawArrow(): ImageData {
+  const [wide, tall, stroke] = [48, 2 * ARROW_ACROSS, 11]
+  const canvas = Object.assign(document.createElement('canvas'), { width: wide, height: tall })
+  const pen = canvas.getContext('2d')!
+  Object.assign(pen, { strokeStyle: '#fff', lineWidth: stroke, lineCap: 'round', lineJoin: 'round' })
+  const reach = (tall - stroke) / 2
+  pen.moveTo((wide - reach) / 2, stroke / 2)
+  pen.lineTo((wide + reach) / 2, tall / 2)
+  pen.lineTo((wide - reach) / 2, tall - stroke / 2)
+  pen.stroke()
+  return pen.getImageData(0, 0, wide, tall)
+}
+
+/**
+ * Small, soft arrows down the middle of a line this wide. Runs are stored downhill, so arrows along the line point the
+ * way to ski.
+ */
+export const directions = ([grow, far, near]: Width, apart: number, onRoute = false): LayerSpecification => ({
   id: onRoute ? 'route-directions' : 'run-directions', type: 'symbol', source: onRoute ? 'route' : 'runs', minzoom: 14,
   // Level connections are skied both ways, but a route has only one.
   filter: onRoute ? ['all', ['!', ['get', 'done']], ['!=', ['get', 'kind'], 'lift']] : ['get', 'oneWay'],
   layout: {
     'symbol-placement': 'line', 'symbol-spacing': apart,
-    'text-field': '›', 'text-font': FONT, 'text-size': byZoom(far, near), 'text-keep-upright': false,
-    'text-allow-overlap': true, 'text-ignore-placement': true,
+    'icon-image': ARROW, 'icon-size': grow((far * ARROW_SHARE) / ARROW_ACROSS, (near * ARROW_SHARE) / ARROW_ACROSS),
+    // Lying on the ground, as the line does.
+    'icon-rotation-alignment': 'map', 'icon-pitch-alignment': 'map', 'icon-keep-upright': false,
+    'icon-allow-overlap': true, 'icon-ignore-placement': true,
   },
-  // Where the line is thinner than the arrow, an edge in the run's colour keeps it readable.
-  paint: { 'text-color': '#fff', 'text-halo-color': RUN_COLOUR, 'text-halo-width': edge },
+  paint: { 'icon-opacity': 0.8 },
 })
 
 export const ACCURACY_LAYER: LayerSpecification = {

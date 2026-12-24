@@ -6,6 +6,8 @@ const packs = import.meta.glob<string>('../resorts/*/pack.json', { query: '?url'
 
 const terrains = import.meta.glob<string>('../resorts/*/terrain.webp', { query: '?url', import: 'default', eager: true })
 
+const fars = import.meta.glob<string>('../resorts/*/far.webp', { query: '?url&no-inline', import: 'default', eager: true })
+
 const sceneries = import.meta.glob<string>('../resorts/*/scenery.bin', { query: '?url&no-inline', import: 'default', eager: true })
 
 const heightFiles = import.meta.glob<string>('../resorts/*/heights/*/*/*.png', { query: '?url&no-inline', import: 'default', eager: true })
@@ -35,6 +37,8 @@ export type Heights = Map<string, string>
 interface Resort {
   pack: ResortPack
   terrainUrl: string
+  /** The mountains beyond the ski area. */
+  farUrl: string
   heights: Heights
   scenery: () => Promise<Scenery>
   pictures: ReadonlyMap<string, string>
@@ -45,7 +49,8 @@ export async function loadResort(id: string): Promise<Resort> {
   const file = `../resorts/${id}/pack.json`
   const url = packs[file]
   const terrain = file && terrains[file.replace('pack.json', 'terrain.webp')]
-  if (!url || !terrain) throw new Error('No resort in this build')
+  const far = fars[file.replace('pack.json', 'far.webp')]
+  if (!url || !terrain || !far) throw new Error('No resort in this build')
   const response = await fetch(url)
   if (!response.ok) throw new Error(`Resort pack: ${response.status}`)
   // The map library needs a full address, not one relative to the page.
@@ -61,5 +66,5 @@ export async function loadResort(id: string): Promise<Resort> {
   const pack = (await response.json()) as ResortPack
   // Runs with their corners rounded off, as drawn and followed: smoother lines, the same download.
   pack.graph.edges = pack.graph.edges.map((edge) => (edge.kind === 'run' ? { ...edge, path: rounded(edge.path) } : edge))
-  return { pack, terrainUrl: new URL(terrain, location.href).href, heights, scenery, pictures }
+  return { pack, terrainUrl: new URL(terrain, location.href).href, farUrl: new URL(far, location.href).href, heights, scenery, pictures }
 }

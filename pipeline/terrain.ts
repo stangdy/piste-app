@@ -2,12 +2,12 @@
 // Run: npm run terrain <resort id>, after pack and heights. Then pack again, to record the picture's position.
 // Everything comes from IGN, the French mapping agency: laser-scanned heights, and its map of buildings.
 import { readFile, writeFile } from 'node:fs/promises'
-import { chromium } from '@playwright/test'
 import { nearestOnPath } from '../core/geo.ts'
 import type { Box, ResortPack } from '../core/resort.ts'
 import { EIGHTH, FULL, packScenery, rectangleAround, shareOf, treeLine, treetops } from '../core/scenery.ts'
 import type { LatLon } from '../core/types.ts'
-import { decodePng, encodePng } from './png.ts'
+import { decodePng } from './png.ts'
+import { toWebp } from './webp.ts'
 
 const CELL = 2.5 // metres
 const MARGIN = 1200 // metres of mountain around the lifts and runs
@@ -231,21 +231,7 @@ for (let y = 0; y < height; y++) {
     rgba.set([...colour.map(Math.round), Math.round(255 * edge)], i * 4)
   }
 }
-// Chrome is here already for the tests, and it can write WebP, which is a tenth of the size.
-const browser = await chromium.launch()
-const page = await browser.newPage()
-await page.route('https://picture.invalid/', (route) => route.fulfill({ contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: encodePng(width, height, rgba) }))
-const base64 = await page.evaluate(async () => {
-  const picture = await createImageBitmap(await (await fetch('https://picture.invalid/')).blob())
-  const canvas = new OffscreenCanvas(picture.width, picture.height)
-  canvas.getContext('2d')!.drawImage(picture, 0, 0)
-  const bytes = new Uint8Array(await (await canvas.convertToBlob({ type: 'image/webp', quality: 0.8 })).arrayBuffer())
-  let text = ''
-  for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i, i + 8192))
-  return btoa(text)
-})
-await browser.close()
-const picture = Buffer.from(base64, 'base64')
+const picture = await toWebp(width, height, rgba, 0.8)
 await writeFile(new URL('terrain.webp', dir), picture)
 await writeFile(new URL('terrain.json', dir), JSON.stringify({ bounds }) + '\n')
 console.log(`terrain.webp: ${Math.round(picture.length / 1024)} KB`)

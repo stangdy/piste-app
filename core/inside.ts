@@ -52,10 +52,42 @@ export function groundCorners({ centre, zoom, bearing, width, height }: View): L
   })
 }
 
-/** The nearest view to this one whose ground lies inside the box: closer in if it must be, then moved. */
+/** The nearest view to this one whose ground lies inside the box: closer in if it must be, by just enough, then moved. */
 export function viewInside(view: View, box: Box, maxZoom: number): { centre: LatLon; zoom: number } {
-  let zoom = view.zoom
-  for (let i = 0; i < 200 && zoom < maxZoom && keepInside(groundCorners({ ...view, zoom }), box).tooWide; i++) zoom += 0.02
+  const corners = groundCorners(view)
+  const spread = (values: number[]) => Math.max(...values) - Math.min(...values)
+  const tooWide = Math.max(spread(corners.map((at) => at.lat)) / (box[2] - box[0]), spread(corners.map((at) => at.lon)) / (box[3] - box[1]))
+  // Each zoom level halves the ground in view. Exact, or pinching at the limit would shake between one step and the next.
+  const zoom = tooWide > 1 ? Math.max(view.zoom, Math.min(maxZoom, view.zoom + Math.log2(tooWide))) : view.zoom
   const move = keepInside(groundCorners({ ...view, zoom }), box)
   return { centre: { lat: view.centre.lat + move.lat, lon: view.centre.lon + move.lon }, zoom }
+}
+
+/** The box, stretched to take in a view that already looks past its edge: it may stay, or come back, but go no further. */
+export function boxWith(box: Box, view: View): Box {
+  const corners = groundCorners(view)
+  const [lats, lons] = [corners.map((at) => at.lat), corners.map((at) => at.lon)]
+  return [Math.min(box[0], ...lats), Math.min(box[1], ...lons), Math.max(box[2], ...lats), Math.max(box[3], ...lons)]
+}
+
+/** The map library's camera is this many screen heights from what it looks at. */
+const CAMERA_AWAY = 1.5
+/** How much of the way along the line of sight two views may differ by and still be one: their sums are rounded differently. */
+const ROUNDING = 0.02
+
+/**
+ * Whether two views are from one camera, told apart only by how high the ground in the middle is taken to be. Letting
+ * go of a map with mountains changes that: the middle slides along the line of sight, and the zoom to match, though
+ * nothing moves on screen. `lean` is how far back the camera leans, in degrees, and `height` the whole screen's.
+ */
+export function sameCamera(before: View, after: Pick<View, 'centre' | 'zoom'>, lean: number, height: number): boolean {
+  const across = Math.cos((before.centre.lat * Math.PI) / 180)
+  const away = ({ centre, zoom }: Pick<View, 'centre' | 'zoom'>) => (CAMERA_AWAY * height * EARTH * Math.cos((centre.lat * Math.PI) / 180)) / (TILE * 2 ** zoom)
+  const north = (after.centre.lat - before.centre.lat) * METRES_PER_DEGREE
+  const east = (after.centre.lon - before.centre.lon) * METRES_PER_DEGREE * across
+  const turn = (before.bearing * Math.PI) / 180
+  const [ahead, aside] = [north * Math.cos(turn) + east * Math.sin(turn), east * Math.cos(turn) - north * Math.sin(turn)]
+  const sight = ahead / Math.sin((Math.max(1, lean) * Math.PI) / 180)
+  const slack = 0.01 + ROUNDING * Math.abs(sight)
+  return Math.abs(aside) <= slack && Math.abs(away(after) - away(before) - sight) <= slack
 }

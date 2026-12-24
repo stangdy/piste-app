@@ -1,7 +1,7 @@
 import { stops, toCard, type Part, type Piece } from '../core/card.ts'
 import { byId, setPanelComing, setPanelTop } from './dom.ts'
 import { mode } from './mode.ts'
-import type { Banner, CardEvent, Controls, Notices, Platform } from './platform/types.ts'
+import type { Banner, CardEvent, Controls, Credit, Notices, Place, Platform } from './platform/types.ts'
 
 /** Each card's part of the page, by what the screen is for. */
 const CARDS: Record<string, string> = { browse: 'browse', aim: 'aim-card', pin: 'pin-card', line: 'line', preview: 'preview', navigate: 'trip' }
@@ -225,6 +225,7 @@ export function useNativeCards(platform: Platform): void {
     }
     if (web === !shown) return
     shown = !web
+    sendCredit()
     soonControls()
     soonBanner()
     soonNotices()
@@ -336,10 +337,23 @@ export function useNativeCards(platform: Platform): void {
   // Short messages over the map, drawn by the phone as frosted capsules along the top; the page's stay, out of
   // sight, to be read. Each says what it is with a picture: data-symbol, set on the page.
   const NOTES = ['sun-bar', 'offline-badge', 'other-resort', 'message', 'notice', 'download-problem']
-  /** What sits along the top above the messages: the turn banner. */
-  const ABOVE_NOTES = ['banner']
+  /** What sits along the top above the messages: the turn banner, or where they are. */
+  const ABOVE_NOTES = ['banner', 'here']
   /** Where a message's words are, when it holds more than words. */
   const WORDS: Record<string, string> = { 'other-resort': '#other-resort-text', 'sun-bar': 'p > span' }
+  let placeSent = ''
+  /** Where they are, drawn by the phone where the page has it. */
+  const sendPlace = (right: number) => {
+    const here = byId('here')
+    const seen = here.checkVisibility()
+    // On its way out, it stays where it was, as it was.
+    const { top } = here.getBoundingClientRect()
+    const state: Place = { id: 'here-open', close: { id: 'here-close', label: byId('here-close').getAttribute('aria-label') ?? '' }, words: seen ? piecesOf(byId('here-name')) : [], top: Math.round(seen ? top : 0), right, big: document.body.classList.contains('gloves'), hidden: !shown || !seen }
+    const json = JSON.stringify(state)
+    if (json === placeSent) return
+    placeSent = json
+    cards.place(state)
+  }
   let noticesSent = ''
   const sendNotices = () => {
     const items: Notices['items'] = []
@@ -380,12 +394,24 @@ export function useNativeCards(platform: Platform): void {
     // Clear of the buttons down the right, where they are beside the messages.
     const side = byId('side').getBoundingClientRect()
     const right = side.width > 0 && side.top < top + 120 && byId('side').checkVisibility() ? innerWidth - side.left + 8 : 12
+    sendPlace(Math.round(right))
     const state: Notices = { items, top: Math.round(top), right: Math.round(right), hidden: !shown }
     const json = JSON.stringify(state)
     if (json === noticesSent) return
     noticesSent = json
     cards.notices(state)
   }
+  // Who made the map, just above the panel. The page's own would trail behind a card on the move.
+  const credit = byId('map-credit')
+  let creditSent = ''
+  const sendCredit = () => {
+    const state: Credit = { text: credit.textContent ?? '', label: credit.getAttribute('aria-label') ?? '', hidden: !shown || !credit.textContent }
+    const json = JSON.stringify(state)
+    if (json === creditSent) return
+    creditSent = json
+    cards.credit(state)
+  }
+  new MutationObserver(sendCredit).observe(credit, { attributes: true, childList: true, characterData: true, subtree: true })
   let noticesQueued = false
   const soonNotices = () => {
     if (noticesQueued) return
@@ -398,6 +424,7 @@ export function useNativeCards(platform: Platform): void {
   for (const id of [...NOTES, ...ABOVE_NOTES]) new MutationObserver(soonNotices).observe(byId(id), { subtree: true, attributes: true, childList: true, characterData: true })
   new MutationObserver(soonNotices).observe(document.body, { attributes: true, attributeFilter: ['data-mode', 'class'] })
   sendNotices()
+  sendCredit()
 
   // The next turn, along the top, drawn by the phone; the page's stays, out of sight, to be read.
   const banner = byId('banner')

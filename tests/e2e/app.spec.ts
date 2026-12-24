@@ -226,6 +226,8 @@ test.describe('turning the map', () => {
 
   test('two fingers turn the map, but a pinch does not', async ({ page, context, app, browserName }) => {
     test.skip(browserName !== 'chromium', 'Only Chromium can pretend to have fingers')
+    // Many turns of the map, each waited for: over twenty seconds with nothing else running.
+    test.slow()
     await page.goto(app.url)
     await mapReady(page)
     await expect.poll(() => dotOffset(page)).toBeLessThan(3)
@@ -1008,27 +1010,39 @@ test.describe('3D', () => {
 test.describe('where you are', () => {
   test.use({ permissions: ['geolocation'], geolocation: ON_LIFT })
 
-  test('names the run or lift and the next lift', async ({ page, context, app }, testInfo) => {
+  test('says which run or lift, until it is put away, and then once it is another', async ({ page, context, app }, testInfo) => {
     await page.goto(app.url)
     await mapReady(page)
     const card = page.locator('#here')
-    await expect(card).toContainText('Arpettaz lift')
-    await expect(card).toContainText(/Next lift: Aiguille, \d+\sm from the top/)
+    await expect(card).toContainText('You’re on Arpettaz lift')
     await page.waitForTimeout(800)
     await page.screenshot({ path: testInfo.outputPath('on-a-lift.png') })
 
     await context.setGeolocation(ON_RUN)
-    await expect(page.locator('#here-name')).toHaveText('La Savonnette')
+    await expect(page.locator('#here-name')).toHaveText('You’re on La Savonnette')
     await expect(page.locator('#here-name .sign')).toHaveCount(1)
-    await expect(card).toContainText('Nearest lift: Grand Plan')
     await page.waitForTimeout(800)
     await page.screenshot({ path: testInfo.outputPath('on-a-run.png') })
     await choose(page, 'Satellite')
     await page.waitForTimeout(800)
     await page.screenshot({ path: testInfo.outputPath('on-a-run-real-map.png') })
 
+    // Tapped, it opens the run, which says how far is left and which lift is next.
+    await page.locator('#here-open').click()
+    await expect(page.locator('#line-title')).toHaveText('La Savonnette')
+    await expect(page.locator('#line')).toContainText('Nearest lift: Grand Plan')
+    await expect(card).toBeHidden()
+    await page.locator('#line-close').click()
+    await expect(card).toBeVisible()
+
+    // Put away, it stays away on this run, and comes back on another place.
+    await page.locator('#here-close').click()
+    await expect(card).toBeHidden()
+    await context.setGeolocation({ ...ON_RUN, latitude: ON_RUN.latitude + 0.00003 })
+    await page.waitForTimeout(1500)
+    await expect(card).toBeHidden()
     await context.setGeolocation({ latitude: 45.595, longitude: 6.9, accuracy: 10 })
-    await expect(card).toContainText('Not on a run or lift')
+    await expect(card).toContainText('You’re off the runs')
     await context.setGeolocation(LONDON)
     await expect(card).toBeHidden()
   })
@@ -2221,4 +2235,24 @@ test.describe('in the resort, far from every run', () => {
     await page.locator('#line-go').click()
     await expect(page.locator('#preview-start')).toBeVisible()
   })
+})
+
+test('a page opens at its top, however far down the last one was', async ({ page, app }) => {
+  // Short, so that the menu and the credits both scroll.
+  await page.setViewportSize({ width: 360, height: 520 })
+  await page.goto(app.url)
+  await mapReady(page)
+  await page.getByRole('button', { name: 'Menu and SOS' }).click()
+  const top = (id: string) => page.locator(id).evaluate((dialog) => dialog.scrollTop)
+  for (let i = 0; i < 2; i++) {
+    await page.locator('#about').evaluate((dialog) => (dialog.scrollTop = dialog.scrollHeight))
+    expect(await top('#about')).toBeGreaterThan(50)
+    await page.locator('#open-credits').click()
+    await expect(page.locator('#credits')).toBeVisible()
+    expect(await top('#credits')).toBe(0)
+    await page.locator('#credits').evaluate((dialog) => (dialog.scrollTop = dialog.scrollHeight))
+    await page.locator('#credits-back').click()
+    await expect(page.locator('#about')).toBeVisible()
+    await expect(page.locator('#credits')).toBeHidden()
+  }
 })

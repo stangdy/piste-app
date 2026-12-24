@@ -72,7 +72,7 @@ export function setUpLines({ ask, pack, views, here, route, sun, liftsOpen, favo
     const { edge, parts, length, steepest, facing, branches } = details
     const out: (string | (string | Node)[])[] = []
     const away = progress(graph, details, here.spot())
-    if (away !== null) out.push(t('You’re on it, with {distance} to go.', { distance: metres(length - away) }))
+    if (away !== null) out.push(t('You’re on it, with {distance} to go.', { distance: metres(length - away) }), `${here.lift()}.`)
     if (edge.kind === 'lift') {
       const open = edge.name ? liftsOpen.describe(edge.name) : null
       if (open) out.push(open)
@@ -209,6 +209,11 @@ export function setUpLines({ ask, pack, views, here, route, sun, liftsOpen, favo
   const fit = () => {
     if (open && mode() === 'line') views.frame(open.parts.map((part) => part.path), { ...freeSpace(), top: 40 })
   }
+
+  byId('here-open').addEventListener('click', () => {
+    const edge = here.line()
+    if (edge) show(edge)
+  })
 
   const show = (edge: Edge, again = false) => {
     if (mode() === 'browse' && !again) goBack = views.remember()
