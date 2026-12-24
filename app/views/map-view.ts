@@ -1,5 +1,5 @@
 import { LngLat, Map, Marker, setWorkerUrl, type Coordinates, type GeoJSONSource, type ImageSource, type MapMouseEvent, type MapTouchEvent, type PaddingOptions, type StyleSpecification } from 'maplibre-gl'
-import { viewInside } from '../../core/inside.ts'
+import { boxWith, sameCamera, viewInside } from '../../core/inside.ts'
 import { t } from '../i18n.ts'
 import { throughStore } from './stored-maps.ts'
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -11,7 +11,7 @@ import type { Box, ResortPack } from '../../core/resort.ts'
 import type { Piece } from '../../core/route.ts'
 import type { Fix, LatLon } from '../../core/types.ts'
 import type { Drawing } from './scenery.ts'
-import { fadeOf, feature, glowAt, position, REACH_STATE, routeFeatures } from './layers.ts'
+import { ARROW, drawArrow, fadeOf, feature, glowAt, position, REACH_STATE, routeFeatures } from './layers.ts'
 import { RANK } from '../../core/reach.ts'
 import type { Difficulty } from '../../core/graph.ts'
 
@@ -238,6 +238,14 @@ export function createScaleView(container: HTMLElement, pack: ResortPack, up: nu
 /** How much of someone's marker still shows while a mountain stands in front of them, as on Apple Maps. */
 const COVERED = '0.25'
 
+/** The parts of the map library's own painting that `keepLinesFresh` uses. */
+interface Painter {
+  renderToTexture?: {
+    prepareForRender(style: unknown, zoom: number, moving: boolean): void
+    terrain?: { tileManager?: { getRenderableTiles?(): { releaseRTT?(painter: Painter): void }[] } }
+  } | null
+}
+
 export function createMapView(container: HTMLElement, options: ViewOptions): MapView {
   const { style, bounds, maxBounds, maxZoom, padding, projection, heights, address, upright, smooth = false, inside } = options
   const map = new Map({
@@ -259,19 +267,56 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
     attributionControl: false,
   })
   map.touchPitch.disable()
+  // Asked for once, when the first arrow is wanted.
+  map.setMissingStyleImageResolver((id) => {
+    if (id === ARROW && !map.hasImage(ARROW)) map.addImage(ARROW, drawArrow(), { pixelRatio: 2 })
+  })
   if (inside) {
-    // Asking the map how it is turned from in here would ask this again, so it is noted as it moves.
-    let bearing = upright
+    // Asking the map how it is turned from in here would ask this again, so the last view is noted as it moves.
+    const held = (centre: LatLon, zoom: number, bearing: number) => ({ centre, zoom, bearing, width: container.clientWidth * HELD, height: container.clientHeight * HELD })
+    let last: { centre: LatLon; zoom: number; bearing: number; lean: number } | null = null
     map.on('move', () => {
-      bearing = map.getBearing()
+      const { lat, lng } = map.getCenter()
+      last = { centre: { lat, lon: lng }, zoom: map.getZoom(), bearing: map.getBearing(), lean: map.getPitch() }
     })
     map.setTransformConstrain((lngLat, zoom) => {
+      const asked = { centre: { lat: lngLat.lat, lon: lngLat.lng }, zoom }
+      const before = last && held(last.centre, last.zoom, last.bearing)
+      // Letting go of a mountain only changes what the view is measured from: holding that to the edge would pull
+      // the map back under their finger. So it is let be, and from there it can go no further out, or in.
+      if (before && last && heights && sameCamera(before, asked, last.lean, container.clientHeight)) return { center: lngLat, zoom }
+      const closestIn = Math.max(maxZoom, last?.zoom ?? 0)
       // Only the middle of the screen is held on the map: the edges may look a little way beyond it.
-      const view = { centre: { lat: lngLat.lat, lon: lngLat.lng }, zoom, bearing, width: container.clientWidth * HELD, height: container.clientHeight * HELD }
-      const kept = viewInside(view, inside, maxZoom)
-      return { center: new LngLat(kept.centre.lon, kept.centre.lat), zoom: Math.min(maxZoom, kept.zoom) }
+      const kept = viewInside(held(asked.centre, zoom, last?.bearing ?? upright), before ? boxWith(inside, before) : inside, closestIn)
+      return { center: new LngLat(kept.centre.lon, kept.centre.lat), zoom: Math.min(closestIn, kept.zoom) }
     })
   }
+
+  /**
+   * On a mountain, the library paints the lines and the ground into a picture for each square of it. While the zoom
+   * changes it only stretches those, and paints them again one by one once it stops: the runs lag behind the trees
+   * and lifts, then change width a square at a time. So all are let go together, each time the zoom has changed by
+   * a little, and painted afresh in that frame.
+   */
+  const REPAINT = 0.1
+  let painted = map.getZoom()
+  let watched: unknown = null
+  const keepLinesFresh = () => {
+    const { painter } = map as unknown as { painter?: Painter }
+    const drape = painter?.renderToTexture
+    // Not on a mountain, or another version of the library, with other names inside: as it was.
+    if (!painter || !drape || drape === watched || typeof drape.prepareForRender !== 'function') return
+    watched = drape
+    const prepare = drape.prepareForRender.bind(drape)
+    drape.prepareForRender = (style, zoom, moving) => {
+      if (Math.abs(zoom - painted) >= REPAINT) {
+        painted = zoom
+        for (const tile of drape.terrain?.tileManager?.getRenderableTiles?.() ?? []) tile.releaseRTT?.(painter)
+      }
+      prepare(style, zoom, moving)
+    }
+  }
+  if (heights) map.on('render', keepLinesFresh)
 
   /** How far to turn the view itself, for a compass direction to be at the top. */
   const turnFor = (bearing: Camera['bearing']) => (bearing === null ? upright : bearing + projection.north)
@@ -646,8 +691,8 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
       drawing?.shade(shadeShown)
       void loaded.then(() => {
         const source = map.getSource<ImageSource>('sunlight')
-        // The white glow round runs would shine through the shade, so it goes while the sun is shown.
-        for (const glow of ['areas', 'runs-casing']) if (map.getLayer(glow)) map.setLayoutProperty(glow, 'visibility', shade ? 'none' : 'visible')
+        // The white of the open slopes would shine through the shade, so it goes while the sun is shown.
+        if (map.getLayer('areas')) map.setLayoutProperty('areas', 'visibility', shade ? 'none' : 'visible')
         if (!shade) {
           if (map.getLayer('sunlight')) map.setLayoutProperty('sunlight', 'visibility', 'none')
           return

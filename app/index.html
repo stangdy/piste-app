@@ -26,6 +26,7 @@
         <span id="banner-next"></span>
         <span id="banner-hint" hidden>Shows all steps</span>
       </button>
+      <div id="here" role="group" aria-label="Where you are" hidden><button id="here-open" class="plain" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 3 10.5l8 2.5 2.5 8z" /></svg><span id="here-name"></span></button><button id="here-close" class="x" type="button" aria-label="Hide until you’re somewhere else"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button></div>
       <div id="sun-bar" class="note" data-symbol="sun.max.fill" hidden>
         <p><span>Sun at <b id="sun-clock"></b></span><button id="sun-now" class="chip" type="button">Now</button><button id="sun-off" class="x" type="button" aria-label="Hide sun and shade"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button></p>
         <label><span class="sr">Time of day</span><input id="sun-time" class="range" type="range" /></label>
@@ -67,10 +68,6 @@
       <div id="sheet">
         <button id="grabber" type="button" aria-label="Shortcuts" aria-expanded="true"></button>
         <section id="browse" aria-label="Find your way">
-          <div id="here" role="group" aria-label="Where you are" hidden>
-            <p id="here-name" class="card-title"></p>
-            <p id="here-lift"></p>
-          </div>
           <div class="find" data-card="search">
             <button id="go" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7" /><path d="m16 16 5 5" /></svg>Where to?</button>
             <button id="open-about" class="soft" type="button" aria-label="Menu and SOS" data-symbol="line.3.horizontal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" /></svg></button>
@@ -181,7 +178,7 @@
       <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><button id="saved-back" class="back" type="button" aria-label="Back" data-back="menu" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button><h1 id="saved-title">Saved</h1></form>
       <h2 id="saved-favourites-title">Favourites</h2>
       <div id="saved-favourites" data-card="rows"></div>
-      <p id="saved-none">Tap the star on a run, lift or place to keep it here.</p>
+      <div id="saved-none" class="facts" data-card="facts"><div data-symbol="star.fill" data-colour="#ff9f0a" style="--badge: #ff9f0a"><h2>Nothing saved yet</h2><p>Tap the star on a run, lift or place to keep it here.</p></div></div>
       <h2 id="saved-pins-title">Your pins</h2>
       <div id="saved-pins-list" data-card="rows"></div>
     </dialog>

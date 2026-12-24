@@ -23,6 +23,7 @@
 		9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E846302683BC004C1ED7 /* CapacitorView.swift */; };
 		A1B2C3D4E5F6A7B8C9D00003 /* MainViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D00004 /* MainViewController.swift */; };
 		A1B2C3D4E5F6A7B8C9D00001 /* AltimeterPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D00002 /* AltimeterPlugin.swift */; };
+		A1B2C3D4E5F6A7B8C9D0E001 /* HeadingPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E002 /* HeadingPlugin.swift */; };
 		C1D2E3F4A5B6C7D8E9F00001 /* SearchSheetPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1D2E3F4A5B6C7D8E9F00002 /* SearchSheetPlugin.swift */; };
 		C1D2E3F4A5B6C7D8E9F00003 /* TileSchemeHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1D2E3F4A5B6C7D8E9F00004 /* TileSchemeHandler.swift */; };
 		C1D2E3F4A5B6C7D8E9F00005 /* CardPanelPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1D2E3F4A5B6C7D8E9F00006 /* CardPanelPlugin.swift */; };
@@ -71,6 +72,7 @@
 		9575E846302683BC004C1ED7 /* CapacitorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapacitorView.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D00004 /* MainViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainViewController.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D00002 /* AltimeterPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AltimeterPlugin.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0E002 /* HeadingPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeadingPlugin.swift; sourceTree = "<group>"; };
 		C1D2E3F4A5B6C7D8E9F00002 /* SearchSheetPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchSheetPlugin.swift; sourceTree = "<group>"; };
 		C1D2E3F4A5B6C7D8E9F00004 /* TileSchemeHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TileSchemeHandler.swift; sourceTree = "<group>"; };
 		C1D2E3F4A5B6C7D8E9F00006 /* CardPanelPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardPanelPlugin.swift; sourceTree = "<group>"; };
@@ -120,6 +122,7 @@
 				9575E846302683BC004C1ED7 /* CapacitorView.swift */,
 				A1B2C3D4E5F6A7B8C9D00004 /* MainViewController.swift */,
 				A1B2C3D4E5F6A7B8C9D00002 /* AltimeterPlugin.swift */,
+				A1B2C3D4E5F6A7B8C9D0E002 /* HeadingPlugin.swift */,
 				C1D2E3F4A5B6C7D8E9F00002 /* SearchSheetPlugin.swift */,
 				C1D2E3F4A5B6C7D8E9F00004 /* TileSchemeHandler.swift */,
 				C1D2E3F4A5B6C7D8E9F00006 /* CardPanelPlugin.swift */,
@@ -262,6 +265,7 @@
 				9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D00003 /* MainViewController.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D00001 /* AltimeterPlugin.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0E001 /* HeadingPlugin.swift in Sources */,
 				C1D2E3F4A5B6C7D8E9F00001 /* SearchSheetPlugin.swift in Sources */,
 				C1D2E3F4A5B6C7D8E9F00003 /* TileSchemeHandler.swift in Sources */,
 				C1D2E3F4A5B6C7D8E9F00005 /* CardPanelPlugin.swift in Sources */,

@@ -22,6 +22,8 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
         CAPPluginMethod(name: "banner", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "share", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "notices", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "place", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "credit", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "copy", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "picture", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "device", returnType: CAPPluginReturnPromise),
@@ -41,6 +43,12 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
     /// The sheet to open once the one going has gone.
     private var comingSheet: PanelCard?
     private var noticesHost: UIHostingController<NoticesView>?
+    private let creditModel = CreditModel()
+    private var creditHost: UIHostingController<CreditView>?
+    private let placeModel = PlaceModel()
+    private var placeHost: UIHostingController<PlaceView>?
+    private var placeTop: NSLayoutConstraint?
+    private var placeRight: NSLayoutConstraint?
     private var noticesTop: NSLayoutConstraint?
     private var noticesRight: NSLayoutConstraint?
     private var controlsHost: UIHostingController<ControlsView>?
@@ -142,6 +150,90 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
                 host.view.superview?.layoutIfNeeded()
             }
         }
+    }
+
+    @objc func place(_ call: CAPPluginCall) {
+        guard let data = try? JSONSerialization.data(withJSONObject: call.options ?? [:]),
+              let state = try? JSONDecoder().decode(PlaceState.self, from: data)
+        else { return call.reject("Not a place") }
+        DispatchQueue.main.async {
+            defer { call.resolve() }
+            if self.placeHost == nil {
+                guard !state.hidden else { return }
+                self.addPlace()
+            }
+            guard let host = self.placeHost else { return }
+            let coming = !state.hidden && self.placeModel.state.hidden
+            // Going, it keeps its words and its place while it fades.
+            if !state.hidden {
+                self.placeTop?.constant = CGFloat(state.top)
+                self.placeRight?.constant = -CGFloat(state.right)
+            }
+            let change = { self.placeModel.state = state.hidden ? self.placeModel.state.gone : state }
+            if coming { change() } else { withAnimation(.easeInOut(duration: 0.25)) { change() } }
+            host.view.isUserInteractionEnabled = !state.hidden
+            UIView.animate(withDuration: 0.25) { host.view.alpha = state.hidden ? 0 : 1 }
+        }
+    }
+
+    @objc func credit(_ call: CAPPluginCall) {
+        guard let data = try? JSONSerialization.data(withJSONObject: call.options ?? [:]),
+              let state = try? JSONDecoder().decode(CreditState.self, from: data)
+        else { return call.reject("Not a credit") }
+        DispatchQueue.main.async {
+            defer { call.resolve() }
+            if self.creditHost == nil { self.addCredit() }
+            if !state.hidden { self.creditModel.state = state } else { self.creditModel.state.hidden = true }
+            UIView.animate(withDuration: 0.2) { self.placeCredit() }
+        }
+    }
+
+    private func addCredit() {
+        guard let parent = bridge?.viewController else { return }
+        let host = UIHostingController(rootView: CreditView(model: creditModel))
+        host.view.backgroundColor = .clear
+        host.view.alpha = 0
+        // Only to be read: the map under it stays in use.
+        host.view.isUserInteractionEnabled = false
+        host.sizingOptions = .intrinsicContentSize
+        host.view.translatesAutoresizingMaskIntoConstraints = false
+        parent.addChild(host)
+        parent.view.addSubview(host.view)
+        host.didMove(toParent: parent)
+        NSLayoutConstraint.activate([
+            host.view.leadingAnchor.constraint(equalTo: parent.view.safeAreaLayoutGuide.leadingAnchor, constant: 14),
+            host.view.trailingAnchor.constraint(lessThanOrEqualTo: parent.view.trailingAnchor, constant: -14),
+            // Just above the top of the screen, and slid down from there to the panel: sliding needs no new layout.
+            host.view.bottomAnchor.constraint(equalTo: parent.view.topAnchor, constant: -8),
+        ])
+        creditHost = host
+    }
+
+    /// Just above the panel, wherever it is now. Gone once the panel is nearly at the top, with no map left to credit.
+    private func placeCredit() {
+        guard let view = creditHost?.view, lastTop > 0 else { return }
+        view.transform = CGAffineTransform(translationX: 0, y: lastTop)
+        view.alpha = creditModel.state.hidden ? 0 : max(0, min(1, (lastTop - 110) / 60))
+    }
+
+    private func addPlace() {
+        guard let parent = bridge?.viewController else { return }
+        let host = UIHostingController(rootView: PlaceView(model: placeModel, tap: { [weak self] id in self?.notifyListeners("tap", data: ["id": id]) }))
+        host.view.backgroundColor = .clear
+        host.view.alpha = 0
+        host.sizingOptions = .intrinsicContentSize
+        host.view.translatesAutoresizingMaskIntoConstraints = false
+        parent.addChild(host)
+        // Under the messages, which come down over it.
+        if let notices = noticesHost?.view { parent.view.insertSubview(host.view, belowSubview: notices) } else { parent.view.addSubview(host.view) }
+        host.didMove(toParent: parent)
+        let top = host.view.topAnchor.constraint(equalTo: parent.view.topAnchor, constant: 60)
+        // No wider than its words, so the map beside it stays in use.
+        let right = host.view.trailingAnchor.constraint(lessThanOrEqualTo: parent.view.trailingAnchor, constant: -68)
+        NSLayoutConstraint.activate([top, right, host.view.leadingAnchor.constraint(equalTo: parent.view.safeAreaLayoutGuide.leadingAnchor, constant: 12)])
+        placeTop = top
+        placeRight = right
+        placeHost = host
     }
 
     private func addNotices() {
@@ -676,6 +768,7 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
             lastTime = now
             // Buttons kept above the panel move with it, in the same frame.
             if controlsModel.state.abovePanel != nil { placeControls() }
+            placeCredit()
         }
         guard abs(top - lastTop) >= 0.5 else {
             // Come to rest: where it really is, in place of the last guess ahead.
@@ -925,7 +1018,8 @@ private struct BottomsKey: PreferenceKey {
 
 /// The least a sheet is tall, only so it never shrinks to nothing while it is measured: a short card is as tall
 /// as what it shows, never padded out with empty space at the bottom.
-private let MIN_SHEET: CGFloat = 80
+/// Any shorter, though, and the phone draws the sheet as a narrow pill with its words cut off.
+private let MIN_SHEET: CGFloat = 130
 
 /// Holds the panel's card, as a window onto it. The card with the search bar is laid out once, as tall as it ever
 /// gets: pulled up, more of it is uncovered, and nothing in it moves or is drawn anew. Any other card is as tall as the
@@ -1026,32 +1120,34 @@ struct PanelView: View {
     }
 
     private var scrolling: some View {
-        ScrollView {
-          // One card over the other while they change, rather than one under the other, which would slide.
-          ZStack(alignment: .topLeading) {
-            VStack(alignment: .leading, spacing: 14) {
-                ForEach(Array(model.card.blocks.enumerated()), id: \.offset) { index, block in
-                    BlockView(block: block, model: model)
-                        .background(GeometryReader { geometry in
-                            Color.clear.preference(key: BottomsKey.self, value: [index: geometry.frame(in: .named("card")).maxY])
-                        })
+        // One card over the other while they change, rather than one under the other, which would slide. Each scrolls
+        // by itself: a page opened from the foot of a long one starts at its own top.
+        ZStack(alignment: .topLeading) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    ForEach(Array(model.card.blocks.enumerated()), id: \.offset) { index, block in
+                        BlockView(block: block, model: model)
+                            .background(GeometryReader { geometry in
+                                Color.clear.preference(key: BottomsKey.self, value: [index: geometry.frame(in: .named("card")).maxY])
+                            })
+                    }
                 }
+                .padding(.horizontal, 16)
+                .padding(.top, TOP)
+                .padding(.bottom, BOTTOM)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .coordinateSpace(name: "card")
             }
-            .padding(.horizontal, 16)
-            .padding(.top, TOP)
-            .padding(.bottom, BOTTOM)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .coordinateSpace(name: "card")
+            .scrollDisabledWhenFits()
+            // Lines that slide start late and in jumps when the card could scroll too.
+            .scrollDisabled(model.card.slides)
             // Inside what a new card replaces: the next one starts in its place, not from where this one was swiped to.
             .offset(x: model.swiped)
-            // Another card fades in over the last, rather than its pieces sliding from where the last one's were.
-            .id(model.card.name)
+            // Another card fades in over the last, rather than its pieces sliding from where the last one's were. Another
+            // run's is another card, though it has the same name: it too starts at its top.
+            .id(model.card.about ?? model.card.name)
             .transition(.opacity)
-          }
         }
-        .scrollDisabledWhenFits()
-        // Lines that slide start late and in jumps when the card could scroll too.
-        .scrollDisabled(model.card.slides)
         .onPreferenceChange(BottomsKey.self) { bottoms in
             // On its way out, for the card with the search bar, which measures itself: this would be the last word.
             guard search == nil || model.card.pull == nil else { return }
@@ -2153,6 +2249,83 @@ struct NoticesState: Decodable {
 
 final class NoticesModel: ObservableObject {
     @Published var items: [NoticeItem] = []
+}
+
+struct CreditState: Decodable {
+    var text = ""
+    var label = ""
+    var hidden = true
+}
+
+final class CreditModel: ObservableObject {
+    @Published var state = CreditState()
+}
+
+/// Who made the map, in small print on a sliver of glass.
+struct CreditView: View {
+    @ObservedObject var model: CreditModel
+
+    var body: some View {
+        Text(model.state.text)
+            .font(.system(size: 10, weight: .medium))
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 4)
+            .background(.thinMaterial, in: Capsule())
+            .accessibilityLabel(Text(model.state.label))
+    }
+}
+
+struct PlaceState: Decodable {
+    var id = ""
+    var close: NoticeAction?
+    var words: [PanelPiece] = []
+    var top: Double = 0
+    var right: Double = 68
+    var big = false
+    var hidden = true
+    var gone: PlaceState { var same = self; same.hidden = true; return same }
+}
+
+final class PlaceModel: ObservableObject {
+    @Published var state = PlaceState()
+}
+
+/// Where they are, over the map: the location arrow, then the run or lift with its colour. A tap opens it.
+struct PlaceView: View {
+    @ObservedObject var model: PlaceModel
+    let tap: (String) -> Void
+
+    var body: some View {
+        let state = model.state
+        Button { tap(state.id) } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "location.fill").font(.system(size: state.big ? 17 : 14, weight: .semibold)).foregroundStyle(Color.accentColor)
+                marked(state.words).font(.system(size: state.big ? 18 : 15, weight: .semibold)).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .padding(.leading, 13)
+            .frame(minHeight: state.big ? 68 : 40)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.trailing, state.big ? 66 : 38)
+        .overlay(alignment: .trailing) {
+            if let close = state.close {
+                Button { tap(close.id) } label: {
+                    Image(systemName: "xmark").font(.system(size: state.big ? 15 : 11, weight: .bold)).foregroundStyle(.secondary)
+                        .frame(width: state.big ? 40 : 26, height: state.big ? 40 : 26)
+                        .background(Color(.tertiarySystemFill), in: Circle())
+                        // Easier to hit than it looks.
+                        .contentShape(Rectangle().inset(by: state.big ? -14 : -7))
+                }
+                .buttonStyle(.plain)
+                .padding(.trailing, state.big ? 14 : 7)
+                .accessibilityLabel(Text(close.label))
+            }
+        }
+        .glass(Capsule())
+    }
 }
 
 /// Short messages over the map, as the phone shows its own: frosted capsules that drop in from the top, each

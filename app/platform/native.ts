@@ -7,7 +7,7 @@ import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics'
 import { tileFileName } from '../../core/tiles'
 import type { Fix } from '../../core/types'
 import type { Card } from '../../core/card.ts'
-import type { Banner, Controls, Failure, Notices, Glance, Platform, SearchSheet, SheetListener, SheetRow } from './types'
+import type { Banner, Controls, Credit, Failure, Notices, Place, Glance, Platform, SearchSheet, SheetListener, SheetRow, Stop } from './types'
 import { createWebPlatform } from './web'
 
 /** Saved maps live in the app's own files: not backed up, and never cleared by the phone for space. */
@@ -49,6 +49,15 @@ interface AltimeterPlugin {
   addListener(event: 'change', onChange: (reading: { metres: number }) => void): Promise<{ remove(): Promise<void> }>
 }
 const Altimeter = registerPlugin<AltimeterPlugin>('Altimeter')
+
+/** The phone's own compass: the app's own small plugin, in ios/App/App/HeadingPlugin.swift. */
+interface HeadingPlugin {
+  available(): Promise<{ available: boolean }>
+  start(): Promise<void>
+  stop(): Promise<void>
+  addListener(event: 'change', listener: (data: { degrees: number }) => void): Promise<PluginListenerHandle>
+}
+const Heading = registerPlugin<HeadingPlugin>('Heading')
 
 /** Location that carries on with the app out of sight. */
 function outOfSight(options: { requestPermissions: boolean; distanceFilter?: number }, onFix: (fix: Fix) => void, onError: (reason: Failure) => void): () => void {
@@ -101,6 +110,8 @@ interface CardPanelPlugin {
   controls(state: Controls): Promise<void>
   banner(state: Banner): Promise<void>
   notices(state: Notices): Promise<void>
+  place(state: Place): Promise<void>
+  credit(state: Credit): Promise<void>
   addListener(event: 'input', listener: (data: { id: string; value: string }) => void): Promise<PluginListenerHandle>
   addListener(event: 'dismissed', listener: () => void): Promise<PluginListenerHandle>
   addListener(event: 'tap', listener: (data: { id: string }) => void): Promise<PluginListenerHandle>
@@ -227,6 +238,12 @@ export function createNativePlatform(win: Window = window): Platform {
       opening(ready) {
         void (ready ? Panel.opened() : Panel.opening()).catch(() => {})
       },
+      credit(state) {
+        void Panel.credit(state).catch(() => {})
+      },
+      place(state) {
+        void Panel.place(state).catch(() => {})
+      },
       notices(state) {
         void Panel.notices(state).catch(() => {})
       },
@@ -280,6 +297,27 @@ export function createNativePlatform(win: Window = window): Platform {
         void Haptics.impact({ style: ImpactStyle.Heavy }).catch(done)
         setTimeout(() => void Haptics.impact({ style: ImpactStyle.Heavy }).catch(done), TURN_GAP)
       }
+    },
+    // The page's own compass needs a tap each time the app opens; the phone's is there from the start.
+    compass: {
+      async requestPermission() {
+        const own = await Heading.available().catch(() => ({ available: false }))
+        return own.available ? { ok: true, value: undefined } : web.compass.requestPermission()
+      },
+      watch(onHeading, onError) {
+        let stopped = false
+        let stopWeb: Stop | null = null
+        const listening = Heading.addListener('change', ({ degrees }) => !stopped && onHeading(degrees))
+        Heading.start().catch(() => {
+          if (!stopped) stopWeb = web.compass.watch(onHeading, onError)
+        })
+        return () => {
+          stopped = true
+          stopWeb?.()
+          void listening.then((listener) => listener.remove())
+          void Heading.stop().catch(() => {})
+        }
+      },
     },
     altimeter: {
       async requestPermission() {

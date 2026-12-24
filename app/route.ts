@@ -34,6 +34,8 @@ const DEMO_STEP = 250
 const DEMO_STRIDE = 30
 /** How long the map has to move to a route before a glow runs along it. Milliseconds. */
 const GLOW_AFTER = 700
+/** While they look at a route, how long from one glow to the next. Milliseconds. */
+const GLOW_AGAIN = 5000
 /** After a pause, the demo carries on instead of catching up. Seconds. */
 const LONGEST_FRAME = 0.1
 const LIMITS: Difficulty[] = ['novice', 'easy', 'intermediate', 'advanced']
@@ -305,9 +307,13 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
   let glowing: ReturnType<typeof setTimeout> | undefined
   const glow = () => {
     clearTimeout(glowing)
-    glowing = setTimeout(() => {
-      if (trip && mode() === 'preview') views.glow(trip.route.path)
-    }, GLOW_AFTER)
+    const run = () => {
+      if (!trip || mode() !== 'preview') return
+      if (!document.hidden) views.glow(trip.route.path)
+      // Once is enough for anyone who has asked their phone for less movement.
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) glowing = setTimeout(run, GLOW_AGAIN)
+    }
+    glowing = setTimeout(run, GLOW_AFTER)
   }
 
   /** Where the map was before a preview began, to go back to when it ends. */

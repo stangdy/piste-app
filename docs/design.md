@@ -76,3 +76,15 @@ Decisions so far, gathered from feedback. Follow them in every change; ask befor
 - A page opened from the menu, or from another page, has a round back arrow at the top left, which goes to the page before and keeps anything half written. On iPhone, sliding it to the right does the same: it follows the finger, with the page before showing beneath. The cross, or pulling the card down, closes to the map. Opened from elsewhere, there is no arrow. SOS has none on purpose.
 - A report's page shows its state, the response and what was said, each with a coloured picture beside it; the state's is the one from the list. Below them, every step it has been through, with its date and time.
 - Directions is always offered. With no run near, or away from the resort, the way starts at the nearest or lowest lift and says so, and there is only a preview until they are there.
+- Where they are ("You're on" and the run, with the location arrow) is a small capsule at the top left of the map, not in the card, which is only for going places. A tap opens the run or lift. Its cross puts it away until they are somewhere else. Messages come in below it.
+- The beam showing which way they face is there from the start, and small: about twice as wide as the dot.
+- The 3D map stops at its edge under the finger. It never lets them past and then springs back.
+- A page always opens at its own top, never as far down as the one before it was scrolled. Each page has its own scroller (`.id` on the ScrollView in `CardPanelPlugin.swift`, `scrollTop` in `app/sheet.ts`): never share one between pages. Try it from the foot of the menu: Map credits.
+- An empty list says so with a picture and a sentence on what to do, in a card tall enough to read.
+- The credits on the map move with the card in the same frame: anything that sits just above the card is drawn by the phone, not the page, which hears where the card is a moment late.
+- Runs on the maps are drawn as Apple Maps draws a route: a lighter middle with a thin, darker edge of the same colour, slim, no white halo, and the name in white on the dark colour (`RUN_MIDDLE`, `RUN_EDGE` in `app/views/layers.ts`). The dots beside names keep the standard colours.
+- In 3D the runs are repainted together while zooming (`keepLinesFresh` in `app/views/map-view.ts`), or they would lag behind the trees and lifts.
+- A run or lift they picked, and a route, is the same line a little wider, with a soft glow of its own colour, while the rest of the map fades. Its name stays white, on the line.
+- Arrows on the runs are soft white chevrons down the middle, no wider than the lighter part of the line: never over its darker edge.
+- The mountains beyond the ski area are drawn in the same colours (`far.webp`, `npm run far`): snow, streaks of rock, forest in the valleys. The forest is a likeness, not a survey.
+- While they look at a route, a glow runs along it from start to finish, again every 5 seconds. Once only where the phone is set to reduce motion, and never on the way.

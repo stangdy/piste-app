@@ -2,7 +2,7 @@ import { createDrawnMap, type Pixel } from '../../core/drawn-map.ts'
 import { spaced } from '../../core/geo.ts'
 import type { OfficialMap, ResortPack } from '../../core/resort.ts'
 import type { LatLon } from '../../core/types.ts'
-import { ACCURACY_LAYER, byZoom, directions, routeLayers, stepBack } from './layers.ts'
+import { ACCURACY_LAYER, byZoom, directions, routeLayers, stepBack, type Width } from './layers.ts'
 import { createMapView, type MapView } from './map-view.ts'
 
 /** Further than this from any run or lift, the drawing can't show where someone is. Metres. */
@@ -15,6 +15,9 @@ const EARTH = 40_075_017
 /** At this zoom, one pixel of the image is one pixel on screen. */
 const FULL_SIZE = 14
 const WORLD = 512 * 2 ** FULL_SIZE
+
+/** How wide the route is over the drawing. */
+const PICKED: Width = [byZoom, 3.5, 11]
 
 /**
  * The resort's own drawing. It isn't to scale, so it is pinned to an empty part
@@ -89,8 +92,8 @@ export function createOfficialMap(container: HTMLElement, pack: ResortPack, offi
           id: 'path', type: 'line', source: 'path', layout: { 'line-cap': 'round', 'line-join': 'round' },
           paint: { 'line-color': '#2b9bff', 'line-width': byZoom(3, 7), 'line-gap-width': byZoom(5, 18) },
         },
-        ...routeLayers(3.5, 11),
-        directions(14, 30, 90, 2, true),
+        ...routeLayers(PICKED),
+        directions(PICKED, 90, true),
         ACCURACY_LAYER,
       ]),
     },

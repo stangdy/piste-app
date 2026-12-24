@@ -14,10 +14,10 @@ const AT_THE_LIFT = 40
 
 export type Here = ReturnType<typeof setUpHere>
 
-/** Says which run or lift the skier is on and where the next lift is, and highlights the run. */
 /** Closer than this to a run, with GPS this good, it is clear which run someone is on. Metres. */
 const TIED_WITHIN = 10
 
+/** Says which run or lift the skier is on, at the top of the map, and highlights it. */
 export function setUpHere(pack: ResortPack, views: Switcher, gauge: HeightGauge | null = null) {
   const { graph } = pack
   let spot: Spot | null = null
@@ -25,7 +25,12 @@ export function setUpHere(pack: ResortPack, views: Switcher, gauge: HeightGauge 
   let latest: Fix | null = null
   /** A route takes this card's place, and the highlight. */
   let yielding = false
+  /** Where they were when they put this away: it comes back once they are somewhere else. */
+  let cleared: string | null = null
 
+  const nearestLift = (fix: Fix) => mainLifts(graph).map((lift) => ({ lift, away: distance(fix, lift.path[0]!) })).reduce((a, b) => (b.away < a.away ? b : a))
+
+  /** Which lift is next, and how far. */
   const liftText = (fix: Fix): string => {
     const onLift = spot && graph.edges[spot.edge]!.kind === 'lift'
     const next = spot && nextLift(graph, spot)
@@ -33,28 +38,43 @@ export function setUpHere(pack: ResortPack, views: Switcher, gauge: HeightGauge 
       if (!onLift && next.metres < AT_THE_LIFT) return t('You’re at the {lift} lift', { lift: next.lift.name ?? '' })
       return t(onLift ? 'Next lift: {lift}, {distance} from the top' : 'Nearest lift: {lift}, {distance}', { lift: next.lift.name ?? '', distance: metres(next.metres) })
     }
-    const lifts = mainLifts(graph).map((lift) => ({ lift, away: distance(fix, lift.path[0]!) }))
-    const nearest = lifts.reduce((a, b) => (b.away < a.away ? b : a))
+    const nearest = nearestLift(fix)
     return t('Nearest lift: {lift}, {distance} in a straight line', { lift: nearest.lift.name ?? '', distance: metres(nearest.away) })
+  }
+
+  const placeOf = () => {
+    const edge = spot && graph.edges[spot.edge]!
+    return edge ? `${edge.kind}:${edge.name ?? edge.line}` : 'off'
   }
 
   const draw = () => {
     const fix = latest
-    byId('here').hidden = fix === null || yielding
-    if (yielding) return
     const edge = spot && graph.edges[spot.edge]!
+    const place = placeOf()
+    if (fix && place !== cleared) cleared = null
+    byId('here').hidden = fix === null || yielding || cleared !== null
+    if (yielding) return
     if (fix) {
-      byId('here-name').replaceChildren(...(edge ? [sign(edge), lineName(edge)] : [t('Not on a run or lift')]))
-      byId('here-lift').textContent = liftText(fix)
+      const [before = '', after = ''] = t('You’re on {place}', { place: '\u0000' }).split('\u0000')
+      byId('here-name').replaceChildren(...(edge ? [before, sign(edge), lineName(edge), after] : [t('You’re off the runs')]))
     }
-    const key = edge && `${edge.kind}:${edge.name ?? edge.line}`
+    const key = edge && place
     if (key !== highlighted) views.showPath(edge ? wholeLine(graph, edge).map((part) => part.path) : [])
     highlighted = key
   }
 
+  byId('here-close').addEventListener('click', () => {
+    cleared = placeOf()
+    draw()
+  })
+
   return {
     /** The run or lift they are on, if any. */
     spot: () => spot,
+    /** Which lift is next, and how far, in words. */
+    lift: () => (latest ? liftText(latest) : null),
+    /** What to open for where they are: the run or lift they are on, or the nearest lift. */
+    line: () => (spot ? graph.edges[spot.edge]! : latest ? nearestLift(latest).lift : null),
     /** Call with each position, or null when they are not at the resort. */
     onFix(fix: Fix | null) {
       latest = fix

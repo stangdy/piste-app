@@ -85,7 +85,7 @@ let noticeTimer: ReturnType<typeof setTimeout> | undefined
 const resort = await chooseResort(platform)
 byId('switch-resort').addEventListener('click', resort.change)
 setUpLanguages(chosenLanguage)
-const { pack, terrainUrl, heights, scenery, pictures } = await loadResort(resort.id)
+const { pack, terrainUrl, farUrl, heights, scenery, pictures } = await loadResort(resort.id)
 const detail = await setUpDetail(platform)
 // Blurring what is behind the controls is work too, so phones that can't keep up get nearly solid ones.
 detail.onScenery((rich) => document.body.classList.toggle('glass', rich))
@@ -93,7 +93,7 @@ setUpCredits(pack)
 
 // Every map has the same direction at the top as the resort's drawing, or switching would turn people round.
 const up = pack.official ? normalise(-createDrawnMap(pack.official.traces).north) : 0
-const pisteMap = createPisteMap(byId('piste-map'), pack, up, terrainUrl, heights, detail.rich())
+const pisteMap = createPisteMap(byId('piste-map'), pack, up, { terrainUrl, farUrl }, heights, detail.rich())
 const realMap = createRealMap(byId('real-map'), pack, up, heights)
 const views = createSwitcher(pisteMap, realMap, () => position.onUserMove())
 const heading = setUpHeading(platform, (degrees) => views.showHeading(degrees))

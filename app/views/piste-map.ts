@@ -1,7 +1,8 @@
 import type { ExpressionSpecification } from 'maplibre-gl'
+import { farBox } from '../../core/far.ts'
 import type { ResortPack } from '../../core/resort.ts'
 import type { Scenery } from '../../core/scenery.ts'
-import { ACCURACY_LAYER, directions, EDGE, pathLayers, byZoom, ROUTE_NAMES, routeLayers, stepBack, FONT, GLOW, LIFT_COLOUR, resortSources, RUN_COLOUR } from './layers.ts'
+import { ACCURACY_LAYER, directions, EDGE, pathLayers, byZoom, growing, ROUTE_NAMES, routeLayers, stepBack, FONT, GLOW, LIFT_COLOUR, resortSources, RUN_EDGE, RUN_MIDDLE, RUN_NAME, type Width } from './layers.ts'
 import type { Heights } from '../resorts.ts'
 import { heightSource, SKY, tiltable } from './heights.ts'
 import { createScaleView, type MapView } from './map-view.ts'
@@ -21,8 +22,9 @@ export interface PisteMap extends MapView {
   showScenery(scenery: Scenery | null): void
 }
 
-/** Grows like the ground itself when zooming in: the first value at zoom 13, the second at zoom 17. */
-const growing = (far: number, near: number): ExpressionSpecification => ['interpolate', ['exponential', 1.6], ['zoom'], 13, far, 17, near]
+/** How wide the lighter middle of a run is, and of one they picked. */
+const RUN: Width = [growing, 3, 9]
+const PICKED: Width = [growing, 4.8, 14]
 
 /**
  * A width in metres on the ground, so roads keep their true size against the land and the
@@ -45,11 +47,12 @@ const roadLines = ({ roads }: ResortPack): GeoJSON.FeatureCollection => ({
 })
 
 /** The app's own piste map: snowy mountain, runs, lifts and places. All of it works offline. */
-export function createPisteMap(container: HTMLElement, pack: ResortPack, up: number, terrainUrl: string, heights: Heights, smooth: boolean): PisteMap {
+export function createPisteMap(container: HTMLElement, pack: ResortPack, up: number, { terrainUrl, farUrl }: { terrainUrl: string; farUrl: string }, heights: Heights, smooth: boolean): PisteMap {
   const [south, west, north, east] = pack.terrain
   const latitude = (south + north) / 2
   const round = { 'line-cap': 'round', 'line-join': 'round' } as const
   const tiles = heightSource(heights)
+  const [farSouth, farWest, farNorth, farEast] = farBox(pack.terrain)
   const view = createScaleView(container, pack, up, {
     version: 8,
     sky: SKY,
@@ -62,6 +65,11 @@ export function createPisteMap(container: HTMLElement, pack: ResortPack, up: num
         url: terrainUrl,
         coordinates: [[west, north], [east, north], [east, south], [west, south]],
       },
+      far: {
+        type: 'image',
+        url: farUrl,
+        coordinates: [[farWest, farNorth], [farEast, farNorth], [farEast, farSouth], [farWest, farSouth]],
+      },
       ...resortSources(pack),
       roads: { type: 'geojson', data: roadLines(pack) },
     },
@@ -72,6 +80,8 @@ export function createPisteMap(container: HTMLElement, pack: ResortPack, up: num
         id: SHADE, type: 'hillshade', source: SHADE,
         paint: { 'hillshade-shadow-color': '#6d8fc0', 'hillshade-highlight-color': '#fff', 'hillshade-exaggeration': 0.5 },
       },
+      // The mountains around, drawn as the ski area is, only more roughly.
+      { id: 'far', type: 'raster', source: 'far', paint: { 'raster-fade-duration': 0 } },
       { id: 'terrain', type: 'raster', source: 'terrain', paint: { 'raster-fade-duration': 0 } },
       // Ploughed roads: grey, with a soft edge of banked snow.
       {
@@ -84,14 +94,14 @@ export function createPisteMap(container: HTMLElement, pack: ResortPack, up: num
       },
       { id: 'areas', type: 'fill', source: 'areas', paint: { 'fill-color': '#fff', 'fill-opacity': 0.55 } },
       ...pathLayers(8, 17),
-      { id: 'runs-casing', type: 'line', source: 'runs', layout: round, paint: { 'line-color': '#fff', 'line-opacity': 0.9, 'line-width': growing(6.5, 18), 'line-blur': growing(0.6, 1.5) } },
-      { id: 'runs', type: 'line', source: 'runs', layout: round, paint: { 'line-blur': EDGE, 'line-color': RUN_COLOUR, 'line-width': growing(4, 12) } },
+      { id: 'runs-casing', type: 'line', source: 'runs', layout: round, paint: { 'line-blur': EDGE / 2, 'line-color': RUN_EDGE, 'line-width': growing(4.6, 11.6) } },
+      { id: 'runs', type: 'line', source: 'runs', layout: round, paint: { 'line-blur': EDGE / 2, 'line-color': RUN_MIDDLE, 'line-width': growing(RUN[1], RUN[2]) } },
       { id: 'lifts-casing', type: 'line', source: 'lifts', paint: { 'line-color': '#fff', 'line-width': byZoom(3.5, 5) } },
       { id: 'lifts', type: 'line', source: 'lifts', paint: { 'line-blur': EDGE / 2, 'line-color': CABLE_COLOUR, 'line-width': byZoom(2, 2.5) } },
-      ...routeLayers(5, 14),
+      ...routeLayers(PICKED),
       ACCURACY_LAYER,
       // What stands on the mountain goes here: over the lines, and under everything there is to read.
-      directions(18, 36, 110, 0, true),
+      directions(PICKED, 110, true),
       {
         id: 'stations', type: 'circle', source: 'stations',
         paint: {
@@ -104,7 +114,7 @@ export function createPisteMap(container: HTMLElement, pack: ResortPack, up: num
         filter: ['in', ['get', 'kind'], ['literal', ['restaurant', 'toilets']]],
         paint: { 'circle-radius': 6, 'circle-color': ['match', ['get', 'kind'], 'toilets', TOILETS, FOOD], 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 },
       },
-      directions(15, 30, 110, 0.6),
+      directions(RUN, 110),
       {
         id: 'place-names', type: 'symbol', source: 'places', minzoom: 14,
         filter: ['in', ['get', 'kind'], ['literal', ['restaurant', 'toilets']]],
@@ -139,7 +149,7 @@ export function createPisteMap(container: HTMLElement, pack: ResortPack, up: num
           'symbol-placement': 'line', 'symbol-spacing': 350, 'text-max-angle': 35,
           'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': byZoom(11, 15),
         },
-        paint: { 'text-color': RUN_COLOUR, ...GLOW },
+        paint: { ...RUN_NAME },
       },
       {
         id: 'lift-names', type: 'symbol', source: 'lifts',

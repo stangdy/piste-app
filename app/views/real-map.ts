@@ -1,7 +1,7 @@
 import type { LayerSpecification, StyleSpecification } from 'maplibre-gl'
 import type { BaseMap, ResortPack } from '../../core/resort.ts'
 import planIgn from '../../styles/plan-ign.json'
-import { ACCURACY_LAYER, directions, EDGE, pathLayers, byZoom, ROUTE_NAMES, routeLayers, stepBack, FONT, GLOW, LIFT_COLOUR, resortSources, RUN_COLOUR } from './layers.ts'
+import { ACCURACY_LAYER, directions, EDGE, pathLayers, byZoom, ROUTE_NAMES, routeLayers, stepBack, FONT, GLOW, LIFT_COLOUR, resortSources, RUN_EDGE, RUN_MIDDLE, RUN_NAME, type Width, RUN_COLOUR } from './layers.ts'
 import type { Heights } from '../resorts.ts'
 import { heightSource, SKY, tiltable } from './heights.ts'
 import { createScaleView, type MapView, type Pose } from './map-view.ts'
@@ -39,6 +39,10 @@ function namesOver(base: BaseMap, all: BaseMap[]): LayerSpecification[] {
 
 const baseLayers = (base: BaseMap, all: BaseMap[]): string[] => [...layersOf(base), ...namesOver(base, all)].map((layer) => layer.id)
 
+/** How wide the lighter middle of a run is, and of one they picked. */
+const RUN: Width = [byZoom, 2.5, 7]
+const PICKED: Width = [byZoom, 4, 11]
+
 /** Satellite or topo, with runs and lifts drawn on top. */
 function realStyle(pack: ResortPack, heightTiles: Heights): StyleSpecification {
   const round = { 'line-cap': 'round', 'line-join': 'round' } as const
@@ -72,16 +76,16 @@ function realStyle(pack: ResortPack, heightTiles: Heights): StyleSpecification {
       },
       { id: 'areas', type: 'fill', source: 'areas', paint: { 'fill-color': RUN_COLOUR, 'fill-opacity': 0.22 } },
       ...pathLayers(11, 20),
-      { id: 'runs-casing', type: 'line', source: 'runs', layout: round, paint: { 'line-color': '#fff', 'line-width': byZoom(4, 11) } },
-      { id: 'runs', type: 'line', source: 'runs', layout: round, paint: { 'line-blur': EDGE, 'line-color': RUN_COLOUR, 'line-width': byZoom(2.5, 7) } },
+      { id: 'runs-casing', type: 'line', source: 'runs', layout: round, paint: { 'line-blur': EDGE / 2, 'line-color': RUN_EDGE, 'line-width': byZoom(3.9, 9.6) } },
+      { id: 'runs', type: 'line', source: 'runs', layout: round, paint: { 'line-blur': EDGE / 2, 'line-color': RUN_MIDDLE, 'line-width': byZoom(RUN[1], RUN[2]) } },
       { id: 'lifts-casing', type: 'line', source: 'lifts', paint: { 'line-color': '#fff', 'line-width': byZoom(5, 9) } },
       {
         id: 'lifts', type: 'line', source: 'lifts',
         paint: { 'line-blur': EDGE / 2, 'line-color': LIFT_COLOUR, 'line-width': byZoom(3, 5), 'line-dasharray': [2, 1] },
       },
-      directions(14, 25, 90, 2),
-      ...routeLayers(4, 9),
-      directions(14, 28, 90, 2, true),
+      directions(RUN, 90),
+      ...routeLayers(PICKED),
+      directions(PICKED, 90, true),
       // The background's names go over the runs, or the runs would hide them. The app's own names come first where they clash.
       ...background.filter((layer) => layer.type === 'symbol'),
       ACCURACY_LAYER,
@@ -91,7 +95,7 @@ function realStyle(pack: ResortPack, heightTiles: Heights): StyleSpecification {
           'symbol-placement': 'line', 'symbol-spacing': 400,
           'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': 14,
         },
-        paint: { 'text-color': RUN_COLOUR, ...GLOW },
+        paint: { ...RUN_NAME },
       },
       {
         id: 'lift-names', type: 'symbol', source: 'lifts',
