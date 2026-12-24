@@ -35,7 +35,17 @@ const STAGES: Record<State | 'waiting' | 'sent', [words: string, symbol: string,
   fixed: [en('Resolved'), 'checkmark', '#34c759'],
   closed: [en('Closed'), 'tray.full.fill', '#8e8e93'],
 }
-const stageOf = ({ sent, answer }: Mine) => STAGES[sent ? (answer?.state ?? 'sent') : 'waiting']
+/** What a report says of itself until someone has written a reply, so that it never looks unheard. */
+const RESPONSES: Record<State | 'waiting' | 'sent', string> = {
+  waiting: en('Your report is safe on this phone. It goes when you have signal.'),
+  sent: en('Thanks. Your report is on its way to us.'),
+  received: en('Thanks, we have your report. We haven’t looked at it yet.'),
+  looking: en('Thanks, we’re looking into this.'),
+  fixed: en('This is fixed in the newest version. Thanks for telling us.'),
+  closed: en('We’ve looked at this and there’s nothing to change. Thanks for telling us.'),
+}
+const reached = ({ sent, answer }: Mine) => (sent ? (answer?.state ?? 'sent') : 'waiting')
+const stageOf = (mine: Mine) => STAGES[reached(mine)]
 const remembered = ({ id, text, written }: Problem): Mine => ({ id, text, written, sent: false, answer: null, seen: 0 })
 const hex = (bytes: number) => Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (byte) => byte.toString(16).padStart(2, '0')).join('')
 
@@ -140,7 +150,7 @@ export async function setUpReport({ platform, pack, real, version, say }: Surrou
         const said = document.createElement('b')
         said.textContent = each.text.replace(/\s+/g, ' ').slice(0, 100)
         const stage = document.createElement('small')
-        stage.textContent = `${t(words)} · ${dayOf(each.written)}`
+        stage.textContent = `${t('Status: {status}', { status: t(words) })} · ${dayOf(each.written)}`
         button.append(said, stage)
         if (isNews(each)) {
           const mark = document.createElement('mark')
@@ -160,10 +170,9 @@ export async function setUpReport({ platform, pack, real, version, say }: Surrou
   const read = async (id: string) => {
     const each = mine.get().find((one) => one.id === id)
     if (!each) return
-    byId('report-state').textContent = t(stageOf(each)[0])
-    byId('report-when').textContent = each.sent ? t('Sent {date}', { date: dayOf(each.written) }) : t('Written {date}. It goes when you have signal.', { date: dayOf(each.written) })
-    byId('report-reply').textContent = each.answer?.reply ?? ''
-    byId('report-reply').hidden = byId('report-reply-title').hidden = !each.answer?.reply
+    byId('report-state').textContent = t('Status: {status}', { status: t(stageOf(each)[0]) })
+    byId('report-when').textContent = each.sent ? t('Sent {date}', { date: dayOf(each.written) }) : t('Written {date}', { date: dayOf(each.written) })
+    byId('report-reply').textContent = each.answer?.reply ?? t(RESPONSES[reached(each)])
     byId('report-said').textContent = each.text
     list.close()
     about.showModal()

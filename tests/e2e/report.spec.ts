@@ -71,7 +71,11 @@ test('shows how each report is getting on, and says when there is an answer', as
   await page.screenshot({ path: testInfo.outputPath('menu-waiting.png') })
   await page.locator('#open-report').click()
   const line = page.locator('#report-list button')
-  await expect(line).toContainText(/The map went blank by the lift.*Waiting to send/)
+  await expect(line).toContainText(/The map went blank by the lift.*Status: Waiting to send/)
+  // Never without a response, though nobody has written one.
+  await line.click()
+  await expect(page.locator('#report-about h1')).toHaveText('Status: Waiting to send')
+  await expect(page.locator('#report-reply')).toHaveText('Your report is safe on this phone. It goes when you have signal.')
 
   // Signal again: it goes, and the reminder with it.
   app.reports.down = false
@@ -88,11 +92,12 @@ test('shows how each report is getting on, and says when there is an answer', as
   await menu.click()
   await expect(page.locator('#open-report mark')).toHaveText('1 new')
   await page.locator('#open-report').click()
-  await expect(line).toContainText('Resolved')
+  await expect(line).toContainText('Status: Resolved')
   await expect(line.locator('mark')).toHaveText('New')
   await page.screenshot({ path: testInfo.outputPath('list.png') })
   await line.click()
-  await expect(page.locator('#report-about')).toContainText('Thank you. It is mended in the next version.')
+  await expect(page.locator('#report-about h1')).toHaveText('Status: Resolved')
+  await expect(page.locator('#report-reply')).toHaveText('Thank you. It is mended in the next version.')
   await expect(page.locator('#report-said')).toHaveText('The map went blank by the lift')
   await page.screenshot({ path: testInfo.outputPath('answer.png') })
   await expect(badge).not.toHaveAttribute('data-badge-text')

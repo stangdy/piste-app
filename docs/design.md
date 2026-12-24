@@ -72,3 +72,4 @@ Decisions so far, gathered from feedback. Follow them in every change; ask befor
 - Your own marker and your friends' fade to a quarter, gently, while a mountain stands in front of them in 3D, as on Apple Maps. Pins and the end of a route stay in full view: they are what you are looking for.
 - The map names OpenStreetMap and IGN on screen at all times. Map credits, at the foot of the menu, says what comes from whom and from when, with a link to each licence.
 - Compass: if they turned the map by hand, a tap straightens it and the next tap turns it back, until they move the map. Otherwise a tap turns it the way they face, and the next one straightens it.
+- A report's state is always named as one ("Status: Resolved"), in the list and as the title of its page, and its page always has a response: a plain sentence for that state until someone has written a reply.
