@@ -9,6 +9,8 @@
   // One small store per group of friends, wiped a day after anyone last sent a position.
   "durable_objects": { "bindings": [{ "name": "GROUPS", "class_name": "Group" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Group"] }],
+  // The app's own address. The workers.dev one stays on, for links already shared and apps installed from it.
+  "routes": [{ "pattern": "mapiste.ski", "custom_domain": true }],
   "workers_dev": true,
   "preview_urls": false
 }
