@@ -406,6 +406,11 @@ dialog .heading { flex-wrap: wrap; padding-top: 0; }
 .grab { display: grid; place-items: center; flex: 0 0 100%; height: 30px; min-height: 30px; margin: 0 0 -2px; padding: 0; background: none; box-shadow: none; touch-action: none; }
 .grab::before { content: ''; width: 40px; height: 5px; border-radius: 3px; background: rgb(60 60 67 / 30%); }
 .gloves .grab { height: 68px; min-height: 68px; }
+/* To the page before, beside its title. */
+dialog .back { display: grid; place-items: center; flex: none; width: 44px; height: 44px; min-height: 44px; margin-left: -6px; padding: 0; border-radius: 50%; background: var(--fill); color: var(--soft-ink); box-shadow: none; }
+.gloves dialog .back { width: 60px; height: 60px; min-height: 60px; }
+.back svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+dialog .back + h1 { flex: 1; min-width: 0; }
 dialog button { width: 100%; }
 dialog textarea { width: 100%; margin: 10px 0; padding: 12px 14px; border: 0; border-radius: 18px; background: var(--fill); color: var(--ink); font: inherit; font-size: 17px; line-height: 1.4; resize: none; }
 dialog input:is([type='text'], [type='search']) {
@@ -567,7 +572,13 @@ dialog .choice { min-height: 50px; margin-bottom: 8px; padding: 8px 14px; border
 #report-list b { grid-column: 2; overflow: hidden; font-size: 17px; text-overflow: ellipsis; white-space: nowrap; }
 #report-list small { grid-column: 2; color: #6b7280; font-size: 15px; font-weight: 400; }
 #report-list mark { grid-area: 1 / 3 / span 2; }
-#report-about h2 { margin: 18px 0 4px; font-size: 20px; }
+/* Things to read, each with its colour, as the lines they were opened from. */
+.facts { margin: 0 0 14px; border-radius: 16px; background: var(--card, #fff); }
+.facts > div { display: grid; grid-template-columns: 14px minmax(0, 1fr); column-gap: 12px; align-items: center; padding: 12px 14px; }
+.facts > div + div { border-top: 1px solid rgb(60 60 67 / 12%); }
+.facts > div::before { content: ''; width: 14px; height: 14px; border-radius: 50%; background: var(--badge); }
+.facts h2 { margin: 0; font-size: 17px; }
+.facts p { grid-column: 2; margin: 2px 0 0; }
 #report-reply, #report-said { white-space: pre-line; overflow-wrap: anywhere; }
 #webcam-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 #webcam-list li { display: grid; gap: 6px; }

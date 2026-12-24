@@ -78,6 +78,14 @@ export interface Shortcut extends Action {
 
 export type ButtonStyle = 'primary' | 'secondary' | 'tinted' | 'danger'
 
+/** Something to read: what it is, and what it says. */
+export interface Fact {
+  label: string
+  text: string
+  symbol?: string
+  colour?: string
+}
+
 /** One line of a list that can be tapped, as in the phone's settings: a resort, a language, a friend. */
 export interface Row extends Action {
   detail?: string
@@ -108,8 +116,8 @@ export interface Option {
 }
 
 export type Block =
-  /** `mark`: the run's dot or the lift's square, drawn before the title, as the page shows it beside it. */
-  | { type: 'title'; text: string; detail?: string; close?: string; mark?: Piece }
+  /** `back`: the button to the page before, if there is one. `mark`: the run's dot or the lift's square, drawn before the title, as the page shows it beside it. */
+  | { type: 'title'; text: string; detail?: string; close?: string; back?: string; mark?: Piece }
   | { type: 'text'; text: string; tone: 'body' | 'secondary' | 'warning' | 'small'; pieces?: Piece[] }
   | { type: 'search'; go: Action; menu?: Action }
   | { type: 'shortcuts'; items: Shortcut[] }
@@ -120,6 +128,8 @@ export type Block =
   | { type: 'slider'; id: string; label: string; min: number; max: number; step: number; value: number; track?: Stop[] }
   | ({ type: 'chart'; id: string } & Chart)
   | { type: 'section'; text: string }
+  /** Things to read, each with a picture beside it, in a group of their own. */
+  | { type: 'facts'; items: Fact[] }
   | { type: 'rows'; items: Row[]; tiles?: boolean }
   | { type: 'field'; id: string; label: string; value: string; code?: boolean; long?: boolean; go?: Action & { style: ButtonStyle } }
   | { type: 'choice'; label: string; options: Option[]; note?: string }
@@ -249,6 +259,15 @@ function row(part: Part): Row {
 export function toBlocks(part: Part): Block[] {
   const kind = part.attrs['data-card']
   if (kind === 'skip') return []
+  if (kind === 'facts') {
+    const items = part.children.map((child) => ({
+      label: find(child, (each) => each.tag === 'h2')?.text ?? '',
+      text: find(child, (each) => each.tag === 'p')?.text ?? '',
+      ...(child.attrs['data-symbol'] && { symbol: child.attrs['data-symbol'] }),
+      ...(child.colour && { colour: child.colour }),
+    }))
+    return items.length > 0 ? [{ type: 'facts', items }] : []
+  }
   if (kind === 'row') return [{ type: 'rows', items: [row(part)] }]
   if (kind === 'rows' || kind === 'tiles') {
     const lines = part.children.filter((child) => child.text !== '' || child.image !== undefined || child.attrs['aria-label'])
@@ -301,9 +320,10 @@ export function toBlocks(part: Part): Block[] {
     const title = find(part, (child) => has(child, 'card-title') || child.tag === 'h1')
     const detail = find(part, (child) => child.tag === 'p' && !has(child, 'card-title') && child.text !== '')
     const close = find(part, (child) => child.tag === 'button' && (has(child, 'x') || has(child, 'grab')))
+    const back = find(part, (child) => child.tag === 'button' && has(child, 'back'))
     const mark = markOf(title) ?? markOf(detail)
     return title || detail
-      ? [{ type: 'title', text: title?.text ?? '', ...(detail && { detail: detail.text }), ...(close && { close: close.id }), ...(mark && { mark }) }]
+      ? [{ type: 'title', text: title?.text ?? '', ...(detail && { detail: detail.text }), ...(close && { close: close.id }), ...(back && { back: back.id }), ...(mark && { mark }) }]
       : []
   }
   if (has(part, 'card-title')) {

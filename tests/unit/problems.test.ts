@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { isMine, isNews, KEEP_PROBLEM, readProblem, withAnswers, type Mine } from '../../core/problem'
+import { isMine, isNews, KEEP_PROBLEM, readProblem, stepsSoFar, withAnswers, type Mine } from '../../core/problem'
 import { answerProblems, answerStatus, type Kept, type Problems } from '../../server/problems'
 
 const memory = () => {
@@ -64,14 +64,19 @@ it('tells whoever knows its id how a report is getting on, and nothing it says',
   const { store } = memory()
   await answerProblems(ask('POST', one), store, 1000, 'key', null)
   const status = async (ids: unknown) => (await answerStatus(ask('POST', { ids }), store)).json()
-  expect(await status([one.id, 'f'.repeat(16)])).toEqual({ answers: { [one.id]: { state: 'received', at: 1000 } } })
+  expect(await status([one.id, 'f'.repeat(16)])).toEqual({ answers: { [one.id]: { state: 'received', at: 1000, steps: [{ state: 'received', at: 1000 }] } } })
   expect(await status([])).toEqual({ answers: {} })
   for (const [given, key] of [[undefined, 'key'], ['wrong', 'key'], ['key', undefined]] as const) {
     expect((await answerProblems(ask('PUT', { state: 'fixed' }, given), store, 2000, key, one.id)).status).toBe(404)
   }
   expect((await answerProblems(ask('PUT', { state: 'nonsense' }, 'key'), store, 2000, 'key', one.id)).status).toBe(400)
   expect((await answerProblems(ask('PUT', { state: 'fixed', reply: ' Thank you ' }, 'key'), store, 2000, 'key', one.id)).status).toBe(200)
-  expect(await status([one.id])).toEqual({ answers: { [one.id]: { state: 'fixed', reply: 'Thank you', at: 2000 } } })
+  expect(await status([one.id])).toEqual({ answers: { [one.id]: { state: 'fixed', reply: 'Thank you', at: 2000, steps: [{ state: 'received', at: 1000 }, { state: 'fixed', at: 2000 }] } } })
+  // Other words, the same state: no new step. Another state: one more.
+  await answerProblems(ask('PUT', { state: 'fixed', reply: 'Thanks' }, 'key'), store, 2500, 'key', one.id)
+  await answerProblems(ask('PUT', { state: 'closed', reply: 'Bye' }, 'key'), store, 2700, 'key', one.id)
+  expect((await status([one.id])).answers[one.id].steps).toEqual([{ state: 'received', at: 1000 }, { state: 'fixed', at: 2000 }, { state: 'closed', at: 2700 }])
+  await answerProblems(ask('PUT', { state: 'fixed', reply: 'Thank you' }, 'key'), store, 2900, 'key', one.id)
   // Sent again, as its answer was lost, it keeps what was said about it.
   await answerProblems(ask('POST', one), store, 3000, 'key', null)
   expect(await status([one.id])).toMatchObject({ answers: { [one.id]: { state: 'fixed' } } })
@@ -85,6 +90,10 @@ it('knows what is news to whoever reported it', () => {
   const [got] = withAnswers([mine], { [one.id]: { state: 'received', at: 5 } })
   expect(got).toMatchObject({ sent: true, answer: { state: 'received' } })
   expect(isNews(got!)).toBe(false)
+  // An answer from before steps were kept has only its last.
+  expect(stepsSoFar({ state: 'fixed', at: 9 }, 5)).toEqual([{ state: 'received', at: 5 }, { state: 'fixed', at: 9 }])
+  const steps = [{ state: 'received', at: 5 }, { state: 'odd', at: 6 }, { state: 'looking' }, { state: 'fixed', at: 9 }]
+  expect(withAnswers([mine], { [one.id]: { state: 'fixed', at: 9, steps } })[0]!.answer!.steps).toEqual([steps[0], steps[3]])
   const [fixed] = withAnswers([got!], { [one.id]: { state: 'fixed', reply: 'Done', at: 9 } })
   expect(isNews(fixed!)).toBe(true)
   expect(isNews({ ...fixed!, seen: 9 })).toBe(false)

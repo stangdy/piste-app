@@ -5,7 +5,7 @@ import type { Edge } from '../../core/graph'
 import { locate, nearestRuns, type Spot } from '../../core/locate'
 import { destinations, quickest, whereIs } from '../../core/places'
 import type { ResortPack } from '../../core/resort'
-import { findRoute, nextLift, startsFrom, upTo } from '../../core/route'
+import { findRoute, nearestLift, nextLift, startsFrom, upTo } from '../../core/route'
 import type { Fix, LatLon } from '../../core/types'
 
 const pack: ResortPack = JSON.parse(readFileSync('resorts/sainte-foy/pack.json', 'utf8'))
@@ -119,6 +119,15 @@ describe('routes', () => {
     const route = findRoute(graph, { edge, along: 100, away: 0 }, [{ edge, along: 400, away: 0 }], upTo('easy'))!
     expect(route.metres).toBeCloseTo(300, 0)
     expect(names(route)).toEqual(['Plan Bois'])
+  })
+
+  it('finds the nearest lift to a place with no run near', () => {
+    const [south, west] = pack.bbox
+    const corner = { lat: south, lon: west }
+    const { edge, along, away } = nearestLift(graph, corner)!
+    expect([graph.edges[edge]!.kind, along]).toEqual(['lift', 0])
+    expect(away).toBeCloseTo(distance(corner, graph.edges[edge]!.path[0]!), 0)
+    expect(nearestLift(graph, graph.edges[index('lift', 'Arpettaz')]!.path[0]!)).toMatchObject({ edge: index('lift', 'Arpettaz'), away: 0 })
   })
 
   it('finds the next lift down the hill', () => {

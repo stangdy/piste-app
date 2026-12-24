@@ -227,3 +227,13 @@ it('sets a step’s length to the right once, and leaves a run named in a senten
   const fact = part('li', { text: 'Runs from the top: L’Aiguille.' }, text('span', 'L’Aiguille'))
   expect(toBlocks(part('ul', {}, fact))).toEqual([{ type: 'list', items: ['Runs from the top: L’Aiguille.'] }])
 })
+
+it('puts a way back beside the title, if the page has one', () => {
+  const heading = part('form', { classes: ['heading'] }, part('button', { id: 'shut', classes: ['grab'] }), part('button', { id: 'reports-back', classes: ['back'] }), text('h1', 'Your reports'))
+  expect(toCard('reports', part('dialog', {}, heading)).blocks).toEqual([{ type: 'title', text: 'Your reports', close: 'shut', back: 'reports-back' }])
+})
+
+it('keeps things to read together, each with its picture', () => {
+  const stage = part('div', { attrs: { 'data-symbol': 'checkmark' }, colour: '#34c759' }, text('h2', 'Status: Resolved'), text('p', 'Sent 24 Dec'))
+  expect(toBlocks(part('div', { attrs: { 'data-card': 'facts' } }, stage))).toEqual([{ type: 'facts', items: [{ label: 'Status: Resolved', text: 'Sent 24 Dec', symbol: 'checkmark', colour: '#34c759' }] }])
+})

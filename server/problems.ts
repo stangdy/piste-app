@@ -1,4 +1,4 @@
-import { KEEP_PROBLEM, MOST_ASKED, readAnswer, readProblem, type Answer, type Problem } from '../core/problem.ts'
+import { answered, KEEP_PROBLEM, MOST_ASKED, readAnswer, readProblem, stepsSoFar, type Answer, type Problem } from '../core/problem.ts'
 
 /** A report as kept: with when it came, by the relay's clock. */
 export type Kept = Problem & { time: number; answer?: Answer }
@@ -47,7 +47,7 @@ export async function answerStatus(request: Request, store: Problems): Promise<R
   const ids = typeof body === 'object' && body !== null ? (body as { ids?: unknown }).ids : undefined
   if (!Array.isArray(ids) || ids.length > MOST_ASKED) return reply(400, { error: 'bad ids' })
   const answers: Record<string, Answer> = {}
-  for (const { id, time, answer } of await store.all()) if (ids.includes(id)) answers[id] = answer ?? { state: 'received', at: time }
+  for (const { id, time, answer } of await store.all()) if (ids.includes(id)) answers[id] = { ...(answer ?? { state: 'received', at: time }), steps: stepsSoFar(answer, time) }
   return reply(200, { answers })
 }
 
@@ -78,7 +78,8 @@ export async function answerProblems(request: Request, store: Problems, now: num
     return reply(200, { ok: true })
   }
   if (request.method === 'PUT') {
-    const answer = readAnswer(await read(request), now)
+    const given = readAnswer(await read(request), now)
+    const answer = given && answered(found.answer, found.time, given)
     if (!answer) return reply(400, { error: 'bad answer' })
     await store.put({ ...found, answer })
     return reply(200, { answer })

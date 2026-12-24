@@ -2,6 +2,7 @@ import { createDrawnMap } from '../core/drawn-map.ts'
 import { whereIs } from '../core/places.ts'
 import { liftsBeyond } from '../core/reach.ts'
 import { normalise } from '../core/heading.ts'
+import { setUpBack } from './back.ts'
 import { chooseResort } from './choose-resort.ts'
 import { setUpOtherResort } from './other-resort.ts'
 import { setUpCompass } from './compass.ts'
@@ -66,6 +67,7 @@ for (const id of ['open-about', 'trip-menu']) byId(id).addEventListener('click',
 setUpOffline(platform.device.installed())
 void setUpGlove(platform)
 setUpSheet()
+setUpBack()
 useNativeCards(platform)
 // The phone's own panel settles after a new card, later than the page's would: what the card is about is fitted again.
 addEventListener('panelsettled', () => {

@@ -2177,3 +2177,48 @@ test.describe('harder ways', () => {
     await expect(page.locator('#preview')).toBeVisible()
   })
 })
+
+test('pages opened from the menu go back to it', async ({ page, app }) => {
+  await page.goto(app.url)
+  await mapReady(page)
+  await page.getByRole('button', { name: 'Menu and SOS' }).click()
+  for (const [open, name] of [['open-friends', 'friends'], ['switch-resort', 'resorts'], ['open-difficulty', 'difficulty'], ['switch-language', 'languages'], ['open-saved', 'saved'], ['open-credits', 'credits']]) {
+    await page.locator(`#${open}`).click()
+    await expect(page.locator('#about')).toBeHidden()
+    await page.locator(`#${name}-back`).click()
+    await expect(page.locator('#about')).toBeVisible()
+    await expect(page.locator(`#${name}-back`)).toBeHidden()
+  }
+})
+
+test.describe('in the resort, far from every run', () => {
+  // On its edge, two kilometres from the nearest lift.
+  test.use({ permissions: ['geolocation'], geolocation: { latitude: 45.56, longitude: 6.8825, accuracy: 10 } })
+
+  test('there are still directions, from the nearest lift, to look at', async ({ page, app }, testInfo) => {
+    await page.goto(app.url)
+    await mapReady(page)
+    await page.getByRole('button', { name: 'Where to?' }).click()
+    await page.locator('summary', { hasText: 'Lifts' }).click()
+    await page.locator('#picker').getByRole('button', { name: 'Arpettaz', exact: true }).click()
+    await expect(page.locator('#preview-title')).toContainText('To Arpettaz')
+    await expect(page.locator('#preview-note')).toContainText('From the Grand Plan lift, the nearest to you')
+    // Nowhere to start from yet, so only a preview.
+    await expect(page.locator('#preview-start')).toBeHidden()
+    await expect(page.locator('#preview-play')).toBeVisible()
+    await page.screenshot({ path: testInfo.outputPath('far.png') })
+    await page.locator('#preview-favourite').click()
+    await page.locator('#preview-close').click()
+    await page.getByRole('button', { name: 'Menu and SOS' }).click()
+    await page.locator('#open-saved').click()
+    await page.locator('#saved-favourites .line').click()
+    await expect(page.locator('#line-go')).toBeVisible()
+    await expect(page.locator('#line-way')).toContainText('from the Grand Plan lift')
+    await page.screenshot({ path: testInfo.outputPath('card.png') })
+    // Once they are by a run, they can start.
+    await page.context().setGeolocation({ latitude: 45.57915, longitude: 6.9102, accuracy: 10 })
+    await expect(page.locator('#line-way')).not.toContainText('from the Grand Plan lift', { timeout: 15_000 })
+    await page.locator('#line-go').click()
+    await expect(page.locator('#preview-start')).toBeVisible()
+  })
+})

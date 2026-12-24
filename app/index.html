@@ -168,7 +168,7 @@
     </dialog>
 
     <dialog id="difficulty-card" aria-labelledby="difficulty-title">
-      <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><h1 id="difficulty-title">Hardest run you’ll ski</h1></form>
+      <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><button id="difficulty-back" class="back" type="button" aria-label="Back" data-back="menu" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button><h1 id="difficulty-title">Hardest run you’ll ski</h1></form>
       <div id="difficulty-list" data-card="rows">
       <button type="button" data-hardest="advanced" aria-label="Black"><span class="dot"></span>Everything</button>
       <button type="button" data-hardest="intermediate" aria-label="Red"><span class="dot"></span>Most runs</button>
@@ -178,7 +178,7 @@
     </dialog>
 
     <dialog id="saved-card" aria-labelledby="saved-title">
-      <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><h1 id="saved-title">Saved</h1></form>
+      <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><button id="saved-back" class="back" type="button" aria-label="Back" data-back="menu" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button><h1 id="saved-title">Saved</h1></form>
       <h2 id="saved-favourites-title">Favourites</h2>
       <div id="saved-favourites" data-card="rows"></div>
       <p id="saved-none">Tap the star on a run, lift or place to keep it here.</p>
@@ -274,24 +274,24 @@
     </dialog>
 
     <dialog id="webcams" aria-labelledby="webcams-title">
-      <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><h1 id="webcams-title">Webcams</h1></form>
+      <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><button id="webcams-back" class="back" type="button" aria-label="Back" data-back="menu" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button><h1 id="webcams-title">Webcams</h1></form>
       <ul id="webcam-list" data-card="rows"></ul>
       <p id="webcam-note" class="status"></p>
     </dialog>
 
     <dialog id="languages" aria-labelledby="languages-title">
-      <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><h1 id="languages-title">Language</h1></form>
+      <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><button id="languages-back" class="back" type="button" aria-label="Back" data-back="menu" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button><h1 id="languages-title">Language</h1></form>
       <div id="language-list" data-card="rows"></div>
     </dialog>
 
     <dialog id="resorts" aria-labelledby="resorts-title">
-      <form class="heading" method="dialog"><button id="resorts-close" class="grab" type="submit" aria-label="Close"></button><h1 id="resorts-title">Choose your resort</h1></form>
+      <form class="heading" method="dialog"><button id="resorts-close" class="grab" type="submit" aria-label="Close"></button><button id="resorts-back" class="back" type="button" aria-label="Back" data-back="menu" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button><h1 id="resorts-title">Choose your resort</h1></form>
       <div id="resort-list" data-card="rows"></div>
       <p class="status">More resorts are on the way.</p>
     </dialog>
 
     <dialog id="friends" aria-labelledby="friends-title">
-      <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><h1 id="friends-title">Friends</h1></form>
+      <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><button id="friends-back" class="back" type="button" aria-label="Back" data-back="menu" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button><h1 id="friends-title">Friends</h1></form>
       <div id="friends-out">
         <p class="status" id="friends-intro">See each other on the map. Where you are is sent only while this app is open, and wiped after a day. No account needed.</p>
         <input id="friends-name" type="text" maxlength="30" autocomplete="nickname" aria-label="Your name" placeholder="Your name" />
@@ -335,7 +335,7 @@
     </dialog>
 
     <dialog id="credits" aria-labelledby="credits-title">
-      <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><h1 id="credits-title">Map credits</h1></form>
+      <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><button id="credits-back" class="back" type="button" aria-label="Back" data-back="menu" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button><h1 id="credits-title">Map credits</h1></form>
       <h2>OpenStreetMap</h2>
       <p>Runs, lifts, places and their names. © OpenStreetMap contributors, available under the Open Database Licence (ODbL).</p>
       <p id="credits-osm" class="status"></p>
@@ -348,24 +348,26 @@
     </dialog>
 
     <dialog id="reports" aria-labelledby="reports-title">
-      <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><h1 id="reports-title">Your reports</h1></form>
+      <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><button id="reports-back" class="back" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button><h1 id="reports-title">Your reports</h1></form>
       <ul id="report-list" data-card="rows"></ul>
       <button id="report-new" type="button">Report a problem</button>
       <p data-tone="small">Kept on this phone for 90 days.</p>
     </dialog>
 
-    <dialog id="report-about" aria-labelledby="report-state">
-      <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><h1 id="report-state"></h1></form>
-      <p id="report-when" class="status"></p>
-      <h2>Response</h2>
-      <p id="report-reply"></p>
-      <h2>What you said</h2>
-      <p id="report-said"></p>
-      <button id="report-all" class="plain" type="button">All your reports</button>
+    <dialog id="report-about" aria-labelledby="report-about-title">
+      <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><button id="report-about-back" class="back" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button><h1 id="report-about-title">Your report</h1></form>
+      <div class="facts" data-card="facts">
+        <div id="report-stage"><h2 id="report-state"></h2><p id="report-when" class="status"></p></div>
+      </div>
+      <div class="facts" data-card="facts">
+        <div data-symbol="bubble.left.fill" data-colour="#0a84ff"><h2>Response</h2><p id="report-reply"></p></div>
+        <div data-symbol="person.fill" data-colour="#8e8e93"><h2>What you said</h2><p id="report-said"></p></div>
+      </div>
+      <div id="report-steps" class="facts" data-card="facts" aria-label="Every step"></div>
     </dialog>
 
     <dialog id="report" aria-labelledby="report-title">
-      <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><h1 id="report-title">Report a problem</h1></form>
+      <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><button id="report-back" class="back" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button><h1 id="report-title">Report a problem</h1></form>
       <p class="status">For something wrong with the app. In an emergency, use SOS instead.</p>
       <textarea id="report-text" rows="4" aria-label="What went wrong" placeholder="What happened, and what did you expect?"></textarea>
       <label id="report-picture-line" class="toggle" hidden>Add a picture of the map<input id="report-picture" class="switch" type="checkbox" role="switch" /></label>

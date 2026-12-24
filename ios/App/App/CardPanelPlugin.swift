@@ -52,6 +52,8 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
     private var sheetHost: UIHostingController<PanelView>?
     private var sheetWatching: AnyCancellable?
     private var sheetName = ""
+    /// The pages gone through to reach the one the sheet shows, the last first back to.
+    private var pages: [PanelCard] = []
     static let fitted = UISheetPresentationController.Detent.Identifier("fitted")
 
     private let model = PanelModel()
@@ -382,6 +384,7 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
             // Apple Maps does, rather than going and coming back, which would show the map's panel between.
             if let host = self.sheetHost, host.presentingViewController != nil, !host.isBeingDismissed, card.full != true, self.sheetModel.card.full != true {
                 self.sheetName = card.name
+                self.turnPage(to: card)
                 withAnimation(.easeInOut(duration: 0.2)) {
                     self.sheetModel.card = card
                 }
@@ -404,6 +407,7 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
                 guard let next = self.comingSheet else { return }
                 self.comingSheet = nil
                 self.sheetModel.sizes = PanelSizes()
+                self.forgetPages()
                 self.sheetModel.card = next
                 self.presentSheet()
             }
@@ -430,6 +434,7 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
         DispatchQueue.main.async {
             self.sheetName = ""
             self.comingSheet = nil
+            self.pages = []
             // Fading: a picture of the screen as it is covers the change, then dissolves to show the panel's
             // new card where the sheet was, so nothing slides.
             if fade, let host = self.sheetHost, let window = host.view.window,
@@ -471,9 +476,61 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
             sheet.prefersScrollingExpandsWhenScrolledToEdge = true
             sheet.detents = [.large()]
         }
+        let swipe = UIPanGestureRecognizer(target: self, action: #selector(swipedBack))
+        swipe.delegate = self
+        swipe.maximumNumberOfTouches = 1
+        host.view.addGestureRecognizer(swipe)
         sheetHost = host
         fitSheet()
         parent.present(host, animated: true)
+    }
+
+    /// Another page in the same sheet: one with a way back goes on top of the last, and going back takes it off.
+    private func turnPage(to card: PanelCard) {
+        if pages.last?.name == card.name { pages.removeLast() } else if card.back != nil { pages.append(sheetModel.card) } else { pages = [] }
+        sheetModel.swiped = 0
+        sheetModel.under = card.back == nil ? nil : pages.last
+    }
+
+    private func forgetPages() {
+        pages = []
+        sheetModel.under = nil
+        sheetModel.swiped = 0
+    }
+
+    /// Swiped to the right: the page goes with the finger, and off to the page before if they meant it.
+    @objc private func swipedBack(_ swipe: UIPanGestureRecognizer) {
+        guard let view = swipe.view, let before = sheetModel.under, let back = sheetModel.card.back else { return }
+        let width = view.bounds.width
+        switch swipe.state {
+        case .began, .changed:
+            sheetModel.swiped = max(0, min(width, swipe.translation(in: view).x))
+        case .ended, .cancelled, .failed:
+            let speed = swipe.velocity(in: view).x
+            let going = swipe.state == .ended && sheetModel.swiped + speed * 0.2 > width / 2
+            // As fast as the finger left it, within reason.
+            let left = going ? width - sheetModel.swiped : sheetModel.swiped
+            let time = min(0.3, max(0.12, Double(left / max(abs(speed), 600))))
+            withAnimation(.easeOut(duration: time)) { sheetModel.swiped = going ? width : 0 }
+            guard going else { return }
+            let from = sheetModel.card.name
+            DispatchQueue.main.asyncAfter(deadline: .now() + time) {
+                // Closed, or changed, meanwhile.
+                guard self.sheetName == from, self.sheetModel.card.name == from else { return }
+                // It is there already, so it takes over without a fade; the page then catches up.
+                self.sheetName = before.name
+                var still = Transaction(animation: nil)
+                still.disablesAnimations = true
+                withTransaction(still) {
+                    self.turnPage(to: before)
+                    self.sheetModel.card = before
+                }
+                // Drawn before the sheet changes height, which would carry it along.
+                UIView.performWithoutAnimation { view.setNeedsLayout(); view.layoutIfNeeded() }
+                self.notifyListeners("tap", data: ["id": back])
+            }
+        default: break
+        }
     }
 
     /// As tall as what it shows, up to the full screen; pulled up, it goes full.
@@ -750,8 +807,16 @@ struct PanelFigure: Decodable, Hashable {
     let label: String
 }
 
+/// Something to read: what it is, and what it says.
+struct PanelFact: Decodable, Hashable {
+    let label: String
+    let text: String
+    let symbol: String?
+    let colour: String?
+}
+
 enum PanelBlock: Decodable, Hashable {
-    case title(text: String, detail: String?, close: String?, mark: PanelPiece?)
+    case title(text: String, detail: String?, close: String?, back: String?, mark: PanelPiece?)
     case text(text: String, tone: String, pieces: [PanelPiece]?)
     case search(go: PanelAction, menu: PanelAction?)
     case shortcuts([PanelShortcut])
@@ -762,17 +827,18 @@ enum PanelBlock: Decodable, Hashable {
     case slider(id: String, label: String, min: Double, max: Double, step: Double, value: Double, track: [PanelStop]?)
     case chart(PanelChart)
     case section(String)
+    case facts([PanelFact])
     case rows([PanelRow], tiles: Bool)
     case field(id: String, label: String, value: String, code: Bool, long: Bool, go: PanelButton?)
     case choice(label: String, options: [PanelOption], note: String?)
     case unknown
 
-    private enum Keys: String, CodingKey { case type, text, detail, close, mark, tone, go, menu, items, id, label, on, min, max, step, value, pieces, tiles, code, long, options, note, details, track }
+    private enum Keys: String, CodingKey { case type, text, detail, close, back, mark, tone, go, menu, items, id, label, on, min, max, step, value, pieces, tiles, code, long, options, note, details, track }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
         switch try c.decode(String.self, forKey: .type) {
-        case "title": self = .title(text: try c.decode(String.self, forKey: .text), detail: try c.decodeIfPresent(String.self, forKey: .detail), close: try c.decodeIfPresent(String.self, forKey: .close), mark: try c.decodeIfPresent(PanelPiece.self, forKey: .mark))
+        case "title": self = .title(text: try c.decode(String.self, forKey: .text), detail: try c.decodeIfPresent(String.self, forKey: .detail), close: try c.decodeIfPresent(String.self, forKey: .close), back: try c.decodeIfPresent(String.self, forKey: .back), mark: try c.decodeIfPresent(PanelPiece.self, forKey: .mark))
         case "text": self = .text(text: try c.decode(String.self, forKey: .text), tone: try c.decode(String.self, forKey: .tone), pieces: try c.decodeIfPresent([PanelPiece].self, forKey: .pieces))
         case "search": self = .search(go: try c.decode(PanelAction.self, forKey: .go), menu: try c.decodeIfPresent(PanelAction.self, forKey: .menu))
         case "shortcuts": self = .shortcuts(try c.decode([PanelShortcut].self, forKey: .items))
@@ -784,6 +850,7 @@ enum PanelBlock: Decodable, Hashable {
             self = .slider(id: try c.decode(String.self, forKey: .id), label: try c.decode(String.self, forKey: .label), min: try c.decode(Double.self, forKey: .min), max: try c.decode(Double.self, forKey: .max), step: try c.decode(Double.self, forKey: .step), value: try c.decode(Double.self, forKey: .value), track: try c.decodeIfPresent([PanelStop].self, forKey: .track))
         case "chart": self = .chart(try PanelChart(from: decoder))
         case "section": self = .section(try c.decode(String.self, forKey: .text))
+        case "facts": self = .facts(try c.decode([PanelFact].self, forKey: .items))
         case "rows": self = .rows(try c.decode([PanelRow].self, forKey: .items), tiles: try c.decodeIfPresent(Bool.self, forKey: .tiles) ?? false)
         case "field":
             self = .field(id: try c.decode(String.self, forKey: .id), label: try c.decode(String.self, forKey: .label), value: try c.decode(String.self, forKey: .value), code: try c.decodeIfPresent(Bool.self, forKey: .code) ?? false, long: try c.decodeIfPresent(Bool.self, forKey: .long) ?? false, go: try c.decodeIfPresent(PanelButton.self, forKey: .go))
@@ -821,6 +888,8 @@ struct PanelCard: Decodable {
     var pull: String?
     /// What it is about, such as one run: a change of it is a new card.
     var about: String?
+    /// The button to the page before, if there is one.
+    var back: String? { blocks.lazy.compactMap { if case let .title(_, _, _, back, _) = $0 { return back } else { return nil } }.first }
     /// Whether any of its lines slide aside, to share or remove.
     var slides: Bool {
         blocks.contains { if case let .rows(items, _) = $0 { return items.contains { $0.share != nil || $0.remove != nil } } else { return false } }
@@ -840,6 +909,9 @@ final class PanelModel: ObservableObject {
     var tap: (String) -> Void = { _ in }
     var change: (String, Double) -> Void = { _, _ in }
     var input: (String, String) -> Void = { _, _ in }
+    /// The page before this one, if a swipe can go back to it, and how far this one has been swiped away from it.
+    @Published var under: PanelCard?
+    @Published var swiped: CGFloat = 0
     /// The card is about to be this much shorter: its sheet shrinks now, rather than once that has been measured.
     var shrink: (CGFloat) -> Void = { _ in }
 }
@@ -943,8 +1015,9 @@ struct PanelView: View {
                 HomeCard(model: model, search: search).transition(.opacity)
             } else {
                 // Kept, out of sight, behind a long list: it is what measures the card.
+                if let under = model.under, model.swiped > 0 { PageBefore(card: under, swiped: model.swiped, model: model) }
                 scrolling.opacity(long ? 0 : 1).allowsHitTesting(!long).accessibilityHidden(long).transition(.opacity)
-                if long { LongList(model: model) { stays = model.card.name } }
+                if long { LongList(model: model) { stays = model.card.name }.offset(x: model.swiped).id(model.card.name) }
             }
         }
         .onChange(of: model.card.name) { _ in stays = "" }
@@ -969,6 +1042,8 @@ struct PanelView: View {
             .padding(.bottom, BOTTOM)
             .frame(maxWidth: .infinity, alignment: .leading)
             .coordinateSpace(name: "card")
+            // Inside what a new card replaces: the next one starts in its place, not from where this one was swiped to.
+            .offset(x: model.swiped)
             // Another card fades in over the last, rather than its pieces sliding from where the last one's were.
             .id(model.card.name)
             .transition(.opacity)
@@ -988,6 +1063,31 @@ struct PanelView: View {
             let sizes = PanelSizes(compact: top > 0 ? top + BOTTOM : 0, full: last + BOTTOM)
             if sizes != model.sizes { model.sizes = sizes }
         }
+    }
+}
+
+/// The page before, uncovered from the left as the one over it is swiped away, and drifting into place, as when
+/// going back anywhere on the phone. Only what is uncovered shows, as both are see-through.
+private struct PageBefore: View {
+    let card: PanelCard
+    let swiped: CGFloat
+    @ObservedObject var model: PanelModel
+
+    var body: some View {
+        GeometryReader { geometry in
+            VStack(alignment: .leading, spacing: 14) {
+                ForEach(Array(card.blocks.enumerated()), id: \.offset) { _, block in BlockView(block: block, model: model) }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, TOP)
+            .frame(width: geometry.size.width, alignment: .topLeading)
+            .offset(x: -0.3 * max(0, geometry.size.width - swiped))
+            .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
+            .mask(alignment: .leading) { Rectangle().frame(width: min(swiped, geometry.size.width)) }
+        }
+        .ignoresSafeArea(edges: .bottom)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
@@ -1160,7 +1260,7 @@ struct FullScreenView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     ForEach(Array(middle.enumerated()), id: \.offset) { index, block in
-                        if index == 0, case let .title(text, _, _, mark) = block {
+                        if index == 0, case let .title(text, _, _, _, mark) = block {
                             ((mark.map { marked([$0]) } ?? Text("")) + Text(text)).font(.largeTitle.bold()).fixedSize(horizontal: false, vertical: true).padding(.top, 8)
                         } else {
                             BlockView(block: block, model: model)
@@ -1231,8 +1331,17 @@ struct BlockView: View {
 
     var body: some View {
         switch block {
-        case let .title(text, detail, close, mark):
-            HStack(alignment: .top, spacing: 12) {
+        case let .title(text, detail, close, back, mark):
+            HStack(alignment: back == nil ? .top : .center, spacing: 12) {
+                if let back {
+                    Button { model.tap(back) } label: {
+                        Image(systemName: "chevron.left.circle.fill").font(.system(size: 30)).symbolRenderingMode(.hierarchical).foregroundStyle(.secondary)
+                            // Easier to hit than it looks.
+                            .contentShape(Rectangle().inset(by: -10))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Back"))
+                }
                 VStack(alignment: .leading, spacing: 2) {
                     // The run's dot, or the lift's square, before its name: its colour is never in words.
                     ((mark.map { marked([$0]) } ?? Text("")) + Text(text)).font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
@@ -1258,6 +1367,30 @@ struct BlockView: View {
                 Text(text).font(tone == "small" ? .footnote : tone == "secondary" ? .subheadline : .body).foregroundStyle(tone == "body" ? .primary : .secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+        case let .facts(items):
+            VStack(spacing: 0) {
+                ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+                    if index > 0 { Divider().padding(.leading, item.symbol == nil ? 16 : 60) }
+                    HStack(alignment: .top, spacing: 12) {
+                        // As the lines of the list it was opened from.
+                        if let symbol = item.symbol {
+                            Image(systemName: symbol).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                                .frame(width: 32, height: 32)
+                                .background(item.colour.map(Color.init(hex:)) ?? Color(.systemGray), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        }
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(item.label).font(.headline)
+                            Text(item.text).font(.body).foregroundStyle(Color(.label).opacity(0.75))
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .background(Color(.secondarySystemBackground).opacity(0.85), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         case let .search(go, menu):
             HStack(spacing: 10) {
                 Button { model.tap(go.id) } label: {
@@ -2487,5 +2620,26 @@ private struct DarkGlass: ViewModifier {
         } else {
             content.background(Color(red: 0.11, green: 0.18, blue: 0.26).opacity(0.95), in: shape).shadow(color: .black.opacity(0.3), radius: 13, y: 8)
         }
+    }
+}
+
+// MARK: Swiping back
+
+extension CardPanelPlugin: UIGestureRecognizerDelegate {
+    /// Only sideways, to the right, and only where there is a page to go back to: anything else is for the card.
+    public func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+        guard let swipe = gesture as? UIPanGestureRecognizer, sheetModel.under != nil, sheetModel.card.back != nil else { return false }
+        // Where lines slide aside themselves, only from the edge of the screen.
+        if sheetModel.card.slides, swipe.location(in: swipe.view).x - swipe.translation(in: swipe.view).x > 30 { return false }
+        let speed = swipe.velocity(in: swipe.view)
+        return speed.x > 0 && speed.x > abs(speed.y) * 1.5
+    }
+
+    /// Not from a switch, which is slid itself.
+    public func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool { !(touch.view is UIControl) }
+
+    /// Scrolling and pulling the sheet wait to see that it isn't a swipe, so the two never compete for a finger.
+    public func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+        sheetModel.under != nil && other is UIPanGestureRecognizer
     }
 }
