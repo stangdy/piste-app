@@ -7,7 +7,7 @@ import { nearestRuns, type Spot } from '../core/locate.ts'
 import { destinations, quickest, type Destination } from '../core/places.ts'
 import type { Place, ResortPack } from '../core/resort.ts'
 import { createRide } from '../core/ride.ts'
-import { findRoute, harderThan, mainLifts, startsFrom, upTo, type Route, type Step } from '../core/route.ts'
+import { findRoute, harderThan, mainLifts, nearestLift, startsFrom, upTo, type Route, type Step } from '../core/route.ts'
 import type { Fix } from '../core/types.ts'
 import { byId, freeSpace } from './dom.ts'
 import { popOut } from './popout.ts'
@@ -131,14 +131,22 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     if (!previewing) platform.feel(kind)
   }
 
-  /** Where to start from: their run or lift, the nearest run, or the bottom of the resort if they are away. */
+  /** No run or lift near enough to set off from, or not at the resort at all: a way can be looked at, not started. */
+  let stranded = true
+  const isStranded = () => !fix || (here.spot() === null && nearestRuns(graph, fix, REACH).length === 0)
+
+  /**
+   * Where to start from: their run or lift, the nearest run, the nearest lift if no run is near, or the bottom of
+   * the resort if they are away. There is always somewhere, so a way can always be looked at.
+   */
   const origin = (): Spot | null => {
     if (!fix) {
       const lowest = mainLifts(graph).reduce((a, b) => (b.path[0]!.ele < a.path[0]!.ele ? b : a))
       return { edge: graph.edges.indexOf(lowest), along: 0, away: 0 }
     }
-    return here.spot() ?? nearestRuns(graph, fix, REACH).sort((a, b) => a.away - b.away)[0] ?? null
+    return here.spot() ?? nearestRuns(graph, fix, REACH).sort((a, b) => a.away - b.away)[0] ?? nearestLift(graph, fix)
   }
+  const originLift = () => graph.edges[origin()!.edge]!.name ?? ''
   const hardest = () => (document.querySelector('input[name="hardest"]:checked') as HTMLInputElement).value as Difficulty
 
   /** The way there, or why there isn't one. */
@@ -194,15 +202,16 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
       byId('preview-warning').replaceChildren(before, ...names, after)
     } else byId('preview-warning').textContent = t('Has a short stretch that’s harder than you chose')
     const notes = []
-    if (!fix) notes.push(t('From the {lift} lift, as you’re not at the resort. Preview it to see how navigation works.', { lift: graph.edges[origin()!.edge]!.name ?? '' }))
+    if (!fix) notes.push(t('From the {lift} lift, as you’re not at the resort. Preview it to see how navigation works.', { lift: originLift() }))
+    else if (stranded) notes.push(t('From the {lift} lift, the nearest to you, as there’s no run close by. You can start once you’re there.', { lift: originLift() }))
     if (route.end.away > OFF_PISTE) {
       notes.push(t('The route stops on the run, {distance} from {place}. This app can’t guide you off the pistes.', { distance: metres(route.end.away), place: to.name }))
     }
     byId('preview-note').textContent = notes.join(' ')
     byId('preview-note').hidden = notes.length === 0
-    // Away from the resort there is only the preview. There, it is the lesser choice.
-    byId('preview-start').hidden = !fix
-    byId('preview-play').classList.toggle('plain', fix !== null)
+    // Away from the resort, or from every run, there is only the preview. There, it is the lesser choice.
+    byId('preview-start').hidden = stranded
+    byId('preview-play').classList.toggle('plain', !stranded)
     drawSteps(route.steps)
   }
 
@@ -458,7 +467,7 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     estimate(to: Destination): Trouble {
       const route = find(to)
       if ('text' in route) return route
-      const text = fix ? t('About {time} away', { time: minutes(route.seconds) }) : t('About {time} away, from the {lift} lift', { time: minutes(route.seconds), lift: graph.edges[origin()!.edge]!.name ?? '' })
+      const text = !stranded ? t('About {time} away', { time: minutes(route.seconds) }) : t('About {time} away, from the {lift} lift', { time: minutes(route.seconds), lift: originLift() })
       const hard = [...new Set(harderThan(hardest(), route).map((step) => lineName(step)))]
       if (hard.length) return { text, harder: null, warns: true, why: t('The way there takes {names}, harder than you chose.', { names: hard.join(', ') }) }
       return { text, harder: null }
@@ -497,8 +506,10 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     onFollow: (on: boolean) => void (byId('recentre').hidden = on),
     /** Call with each position, or null when they are not at the resort. */
     onFix(next: Fix | null) {
-      const changed = (next === null) !== (fix === null)
+      const before = [stranded, fix === null]
       fix = next
+      stranded = isStranded()
+      const changed = before[0] !== stranded || before[1] !== (fix === null)
       if (!trip || trip.arrived) return
       if (mode() === 'preview') {
         if (changed && plan(trip.to, trip.preferred, trip.hardest, trip.onClose)) return close('back')
@@ -512,7 +523,8 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
         trip.arrived = true
         feel('arrived')
       }
-      else if (progress.state === 'off') {
+      // Nowhere near a run is a poor reading, or a walk through the trees: the route they have is still the best there is.
+      else if (progress.state === 'off' && !stranded) {
         // With no way found, keep the old route on screen: it may be a short detour.
         const { told } = trip
         const trouble = plan(trip.to, trip.preferred, trip.hardest, trip.onClose)

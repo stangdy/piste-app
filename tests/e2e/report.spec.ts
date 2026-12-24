@@ -74,8 +74,24 @@ test('shows how each report is getting on, and says when there is an answer', as
   await expect(line).toContainText(/The map went blank by the lift.*Status: Waiting to send/)
   // Never without a response, though nobody has written one.
   await line.click()
-  await expect(page.locator('#report-about h1')).toHaveText('Status: Waiting to send')
+  await expect(page.locator('#report-state')).toHaveText('Status: Waiting to send')
   await expect(page.locator('#report-reply')).toHaveText('Your report is safe on this phone. It goes when you have signal.')
+  await page.screenshot({ path: testInfo.outputPath('one.png') })
+
+  // Back a page at a time, right up to the menu, with nothing half written lost.
+  await page.locator('#report-about-back').click()
+  await expect(page.locator('#reports')).toBeVisible()
+  await page.locator('#report-new').click()
+  await page.locator('#report-text').fill('Half a thought')
+  await page.screenshot({ path: testInfo.outputPath('form.png') })
+  await page.locator('#report-back').click()
+  await expect(page.locator('#reports')).toBeVisible()
+  await page.locator('#report-new').click()
+  await expect(page.locator('#report-text')).toHaveValue('Half a thought')
+  await page.locator('#report-back').click()
+  await page.locator('#reports-back').click()
+  await expect(page.locator('#about')).toBeVisible()
+  await expect(page.locator('dialog[open]')).toHaveCount(1)
 
   // Signal again: it goes, and the reminder with it.
   app.reports.down = false
@@ -85,7 +101,7 @@ test('shows how each report is getting on, and says when there is an answer', as
 
   // Answered: a number on the button, until it has been read.
   const id = String(app.reports.got[0]!['id'])
-  app.reports.answers = { [id]: { state: 'fixed', reply: 'Thank you. It is mended in the next version.', at: Date.now() } }
+  app.reports.answers = { [id]: { state: 'fixed', reply: 'Thank you. It is mended in the next version.', at: Date.now(), steps: [{ state: 'received', at: Date.now() - 7_200_000 }, { state: 'looking', at: Date.now() - 3_600_000 }, { state: 'fixed', at: Date.now() }] } }
   await page.reload()
   await expect(badge).toHaveAttribute('data-badge-text', '1', { timeout: 30_000 })
   await page.screenshot({ path: testInfo.outputPath('badge.png') })
@@ -96,9 +112,11 @@ test('shows how each report is getting on, and says when there is an answer', as
   await expect(line.locator('mark')).toHaveText('New')
   await page.screenshot({ path: testInfo.outputPath('list.png') })
   await line.click()
-  await expect(page.locator('#report-about h1')).toHaveText('Status: Resolved')
+  await expect(page.locator('#report-state')).toHaveText('Status: Resolved')
   await expect(page.locator('#report-reply')).toHaveText('Thank you. It is mended in the next version.')
   await expect(page.locator('#report-said')).toHaveText('The map went blank by the lift')
+  await expect(page.locator('#report-steps h2')).toHaveText(['Sent', 'Received', 'In review', 'Resolved'])
+  await expect(page.locator('#report-steps p')).toHaveText(Array(4).fill(/\d{1,2}:\d{2}/))
   await page.screenshot({ path: testInfo.outputPath('answer.png') })
   await expect(badge).not.toHaveAttribute('data-badge-text')
   await page.reload()

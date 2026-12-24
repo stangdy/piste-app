@@ -27,6 +27,14 @@ export interface Answer {
   reply?: string
   /** When it last changed, by the relay's clock. Milliseconds. */
   at: number
+  /** Every state it has been in, the first first. */
+  steps?: Step[]
+}
+
+/** A state, and when a report came to it. */
+export interface Step {
+  state: State
+  at: number
 }
 
 /** Reports are wiped after this long. Milliseconds. */
@@ -73,6 +81,27 @@ export function readAnswer(value: unknown, at: number): Answer | null {
   return { state: known, ...(words && { reply: words }), at }
 }
 
+/** As many steps as a report could sensibly go through. */
+const MOST_STEPS = 12
+const readSteps = (value: unknown): Step[] =>
+  (Array.isArray(value) ? value : []).slice(0, MOST_STEPS).flatMap((each: { state?: unknown; at?: unknown } | null) => {
+    const state = STATES.find((known) => known === each?.state)
+    return state && typeof each!.at === 'number' && Number.isFinite(each!.at) ? [{ state, at: each!.at }] : []
+  })
+
+/** Every state so far: as kept, or worked out from the last one for a report from before they were. `received` is when it came. */
+export const stepsSoFar = (answer: Answer | null | undefined, received: number): Step[] => {
+  const kept = readSteps(answer?.steps)
+  if (kept.length > 0) return kept
+  return [{ state: 'received', at: received }, ...(answer && answer.state !== 'received' ? [{ state: answer.state, at: answer.at }] : [])]
+}
+
+/** An answer given to a report, with its state added to those before it, unless only the words have changed. */
+export function answered(before: Answer | undefined, received: number, next: Answer): Answer {
+  const steps = stepsSoFar(before, received)
+  return { ...next, steps: steps.at(-1)!.state === next.state ? steps : [...steps, { state: next.state, at: next.at }].slice(-MOST_STEPS) }
+}
+
 /** A report as the phone that wrote it remembers it. */
 export interface Mine {
   id: string
@@ -103,6 +132,7 @@ export function withAnswers(mine: readonly Mine[], answers: unknown): Mine[] {
     const given = Object.hasOwn(told, each.id) ? told[each.id] : undefined
     const at = (given as Answer | undefined)?.at
     const answer = typeof at === 'number' && Number.isFinite(at) ? readAnswer(given, at) : null
-    return answer ? { ...each, sent: true, answer } : each
+    const steps = readSteps((given as Answer | undefined)?.steps)
+    return answer ? { ...each, sent: true, answer: { ...answer, ...(steps.length > 0 && { steps }) } } : each
   })
 }

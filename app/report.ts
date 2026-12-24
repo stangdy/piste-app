@@ -164,14 +164,39 @@ export async function setUpReport({ platform, pack, real, version, say }: Surrou
       }),
     )
   }
+  const momentOf = (time: number) => new Date(time).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
   const dayOf = (time: number) => new Date(time).toLocaleDateString(locale(), { day: 'numeric', month: 'short' })
 
   /** One report, with any reply. Looking at it is what makes it no longer new. */
   const read = async (id: string) => {
     const each = mine.get().find((one) => one.id === id)
     if (!each) return
-    byId('report-state').textContent = t('Status: {status}', { status: t(stageOf(each)[0]) })
-    byId('report-when').textContent = each.sent ? t('Sent {date}', { date: dayOf(each.written) }) : t('Written {date}', { date: dayOf(each.written) })
+    const [words, symbol, colour] = stageOf(each)
+    byId('report-state').textContent = t('Status: {status}', { status: t(words) })
+    // The same picture as beside it in the list.
+    Object.assign(byId('report-stage').dataset, { symbol, colour })
+    // Every step it has been through, and when. By the phone's clock until it left, then by the service's.
+    const steps: [keyof typeof STAGES, number][] = each.sent
+      ? [['sent', each.written], ...(each.answer?.steps ?? (each.answer ? [each.answer] : [])).map(({ state, at }): [State, number] => [state, at])]
+      : []
+    const last = steps.at(-1)
+    byId('report-when').textContent = last ? momentOf(last[1]) : t('Written {date}', { date: dayOf(each.written) })
+    byId('report-steps').hidden = steps.length === 0
+    byId('report-steps').replaceChildren(
+      ...steps.map(([stage, at]) => {
+        const [name, picture, tint] = STAGES[stage]
+        const step = document.createElement('div')
+        Object.assign(step.dataset, { symbol: picture, colour: tint })
+        const title = document.createElement('h2')
+        title.textContent = t(name)
+        const when = document.createElement('p')
+        when.className = 'status'
+        when.textContent = momentOf(at)
+        step.append(title, when)
+        return step
+      }),
+    )
+    for (const fact of about.querySelectorAll<HTMLElement>('[data-colour]')) fact.style.setProperty('--badge', fact.dataset['colour']!)
     byId('report-reply').textContent = each.answer?.reply ?? t(RESPONSES[reached(each)])
     byId('report-said').textContent = each.text
     list.close()
@@ -199,9 +224,19 @@ export async function setUpReport({ platform, pack, real, version, say }: Surrou
     if (mine.get().length > 0) openList()
     else void write()
   })
-  byId('report-all').addEventListener('click', () => {
+  // Back is to the page before, with anything half written kept; closing is to the map.
+  byId('reports-back').addEventListener('click', () => {
+    list.close()
+    menu.showModal()
+  })
+  byId('report-about-back').addEventListener('click', () => {
     about.close()
     openList()
+  })
+  byId('report-back').addEventListener('click', () => {
+    dialog.close()
+    if (mine.get().length > 0) openList()
+    else menu.showModal()
   })
   byId('report-new').addEventListener('click', () => {
     list.close()

@@ -288,6 +288,12 @@ function simplify(pieces: Step[]): Counted[] {
   return steps
 }
 
+/** The bottom of the main lift nearest to a place, and how far off it is, for planning from somewhere with no run near. */
+export function nearestLift(graph: Graph, at: LatLon): Spot | null {
+  const spots = mainLifts(graph).map((lift): Spot => ({ edge: graph.edges.indexOf(lift), along: 0, away: distance(at, lift.path[0]!) }))
+  return spots.sort((a, b) => a.away - b.away)[0] ?? null
+}
+
 /**
  * The first main lift someone comes to by skiing on from here, avoiding black runs if
  * that is possible. On a lift, the distance is from where they get off.
