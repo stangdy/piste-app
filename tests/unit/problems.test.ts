@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
-import { KEEP_PROBLEM, readProblem } from '../../core/problem'
-import { answerProblems, type Kept, type Problems } from '../../server/problems'
+import { isMine, isNews, KEEP_PROBLEM, readProblem, withAnswers, type Mine } from '../../core/problem'
+import { answerProblems, answerStatus, type Kept, type Problems } from '../../server/problems'
 
 const memory = () => {
   const kept = new Map<string, Kept>()
@@ -58,4 +58,38 @@ it('keeps a place or a picture only if they are what they say, and cuts the rest
   expect(read).not.toHaveProperty('picture')
   expect(read).not.toHaveProperty('secret')
   expect(readProblem({ ...one, at: { lat: 45, lon: 6 }, picture: 'data:image/jpeg;base64,AAAA' })).toMatchObject({ at: { lat: 45, lon: 6 }, picture: 'data:image/jpeg;base64,AAAA' })
+})
+
+it('tells whoever knows its id how a report is getting on, and nothing it says', async () => {
+  const { store } = memory()
+  await answerProblems(ask('POST', one), store, 1000, 'key', null)
+  const status = async (ids: unknown) => (await answerStatus(ask('POST', { ids }), store)).json()
+  expect(await status([one.id, 'f'.repeat(16)])).toEqual({ answers: { [one.id]: { state: 'received', at: 1000 } } })
+  expect(await status([])).toEqual({ answers: {} })
+  for (const [given, key] of [[undefined, 'key'], ['wrong', 'key'], ['key', undefined]] as const) {
+    expect((await answerProblems(ask('PUT', { state: 'fixed' }, given), store, 2000, key, one.id)).status).toBe(404)
+  }
+  expect((await answerProblems(ask('PUT', { state: 'nonsense' }, 'key'), store, 2000, 'key', one.id)).status).toBe(400)
+  expect((await answerProblems(ask('PUT', { state: 'fixed', reply: ' Thank you ' }, 'key'), store, 2000, 'key', one.id)).status).toBe(200)
+  expect(await status([one.id])).toEqual({ answers: { [one.id]: { state: 'fixed', reply: 'Thank you', at: 2000 } } })
+  // Sent again, as its answer was lost, it keeps what was said about it.
+  await answerProblems(ask('POST', one), store, 3000, 'key', null)
+  expect(await status([one.id])).toMatchObject({ answers: { [one.id]: { state: 'fixed' } } })
+  for (const ids of ['all', undefined, Array(31).fill(one.id)]) expect((await answerStatus(ask('POST', { ids }), store)).status).toBe(400)
+  expect((await answerStatus(ask('GET'), store)).status).toBe(405)
+})
+
+it('knows what is news to whoever reported it', () => {
+  const mine: Mine = { id: one.id, text: 'a', written: 1, sent: false, answer: null, seen: 0 }
+  expect(isNews(mine)).toBe(false)
+  const [got] = withAnswers([mine], { [one.id]: { state: 'received', at: 5 } })
+  expect(got).toMatchObject({ sent: true, answer: { state: 'received' } })
+  expect(isNews(got!)).toBe(false)
+  const [fixed] = withAnswers([got!], { [one.id]: { state: 'fixed', reply: 'Done', at: 9 } })
+  expect(isNews(fixed!)).toBe(true)
+  expect(isNews({ ...fixed!, seen: 9 })).toBe(false)
+  // Wiped by then, or nonsense: as it was.
+  for (const said of [{}, null, 'x', { [one.id]: { state: 'odd', at: 10 } }, { [one.id]: { state: 'fixed' } }]) expect(withAnswers([fixed!], said)).toEqual([fixed])
+  expect(isMine([mine, fixed])).toBe(true)
+  for (const bad of [null, [{}], [{ ...mine, seen: 'x' }], [{ ...mine, answer: { state: 'fixed' } }]]) expect(isMine(bad)).toBe(false)
 })

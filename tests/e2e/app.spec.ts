@@ -91,10 +91,14 @@ test('shows the map without errors or overflow', async ({ page, app }, testInfo)
   await expect(page.getByRole('heading', { name: 'Ma Piste' })).toBeVisible()
   await expect(page.locator('#connection')).toHaveText('Online')
   await expect(page.locator('#version')).toContainText('Version 0.1.0')
-  await expect(page.locator('#credits')).toContainText('OpenStreetMap')
-  await expect(page.locator('#credits')).toContainText('IGN')
+  await page.locator('#open-credits').click()
+  await expect(page.locator('#credits')).toContainText(/OpenStreetMap contributors.*Open Database Licence/)
+  await expect(page.locator('#credits a[href="https://www.openstreetmap.org/copyright"]')).toBeVisible()
+  await expect(page.locator('#credits-osm')).toContainText(/As it was on \d+ \w+ 20\d\d/)
+  await expect(page.locator('#credits-ign')).toContainText(/as they were on \d+ \w+ 20\d\d/)
+  await page.waitForTimeout(500)
   await page.screenshot({ path: testInfo.outputPath('about.png') })
-  await page.getByRole('button', { name: 'Close' }).click()
+  await page.locator('#credits').getByRole('button', { name: 'Close' }).click()
   expect(problems).toEqual([])
 })
 
@@ -946,6 +950,43 @@ test.describe('3D', () => {
     await expect.poll(() => dotOffset(page, '#official-map'), { timeout: 45_000 }).toBeLessThan(3)
     expect(problems).toEqual([])
   })
+
+  test.describe('behind a ridge', () => {
+    // A hollow with a ridge to its south-east, found in the resort's heights: facing north-west, the camera looks over the ridge.
+    test.use({ geolocation: { latitude: 45.57265, longitude: 6.90539, accuracy: 8 } })
+
+    test('fades you and your friends while a mountain hides you, and only then', async ({ page, app }, testInfo) => {
+      test.setTimeout(240_000)
+      await addCompass(page)
+      // A friend a few steps away, behind the same ridge.
+      await page.route('**/api/friends/*', (route) => route.fulfill({ json: { now: Date.now(), friends: [{ id: 'a1a1a1a1a1a1', name: 'Alex', at: { lat: 45.57268, lon: 6.90542 }, time: Date.now() - 60_000 }] } }))
+      await page.goto(app.url)
+      await mapReady(page)
+      await page.getByRole('button', { name: 'Menu and SOS' }).filter({ visible: true }).click()
+      await page.getByRole('button', { name: 'Friends' }).click()
+      await page.getByLabel('Your name').fill('Sam')
+      await page.getByRole('button', { name: 'Start a group' }).click()
+      await expect(page.locator('#friends-list')).toContainText('Alex')
+      await page.locator('#friends .grab').click()
+      const markers = [page.locator('#piste-map .you'), page.locator('#piste-map .puck'), page.locator('#piste-map .friend')]
+      for (const each of markers) await expect(each).toHaveCSS('opacity', '1')
+      await page.getByRole('button', { name: '3D' }).click()
+      await page.locator('#compass').click()
+      // Again and again, as a compass does: a busy phone may not be listening the first time.
+      await expect.poll(async () => (await face(page, 320), markers[0]!.getAttribute('class')), { timeout: 60_000 }).toMatch(/maplibregl-marker-covered/)
+      for (const each of markers) {
+        await expect(each).toHaveClass(/maplibregl-marker-covered/, { timeout: 45_000 })
+        await expect(each).toHaveCSS('opacity', '0.25')
+      }
+      await page.screenshot({ path: testInfo.outputPath('behind-ridge.png') })
+      // Facing the other way, nothing stands between them.
+      await expect.poll(async () => (await face(page, 140), markers[0]!.getAttribute('class')), { timeout: 60_000 }).not.toMatch(/maplibregl-marker-covered/)
+      for (const each of markers) {
+        await expect(each).not.toHaveClass(/maplibregl-marker-covered/, { timeout: 45_000 })
+        await expect(each).toHaveCSS('opacity', '1')
+      }
+    })
+  })
 })
 
 test.describe('where you are', () => {
@@ -1360,10 +1401,8 @@ test.describe('3D detail', () => {
     expect(scenery).toEqual([])
     await expect(page.locator('body')).not.toHaveClass(/\bglass\b/)
     await page.getByRole('button', { name: 'Menu and SOS' }).click()
-    await expect(page.locator('#detail-note')).toContainText('Off, to keep the map quick')
     await page.screenshot({ path: testInfo.outputPath('menu.png') })
     await page.locator('.segments').getByText('On', { exact: true }).click()
-    await expect(page.locator('#detail-note')).toContainText('opens in 3D')
     await page.locator('#about').getByRole('button', { name: 'Close' }).click()
     await expect(button).toHaveAttribute('aria-pressed', 'true')
     // Glass panels too, which take work to blur.

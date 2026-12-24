@@ -1,10 +1,13 @@
 name: CI
 
-# Pull requests only: main gets exactly what a pull request tested, so testing it again would only use up minutes.
+# Pull requests, and once a week: main gets exactly what a pull request tested, so testing it again would only use up minutes.
 # Can also be started by hand from the Actions tab.
 on:
   pull_request:
   workflow_dispatch:
+  # Once a week, on what is live: small fixes go out on the tests run before every push, without waiting for these.
+  schedule:
+    - cron: '17 5 * * 1'
 
 permissions:
   contents: read

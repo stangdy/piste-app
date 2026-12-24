@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import { current, KEEP, readCode, type Member } from '../core/friends.ts'
 import { KEEP_PROBLEM } from '../core/problem.ts'
-import { answerProblems, type Kept, type Problems } from './problems.ts'
+import { answerProblems, answerStatus, type Kept, type Problems } from './problems.ts'
 import { answer, forApp, preflight, type Store } from './relay.ts'
 
 interface Env {
@@ -65,7 +65,9 @@ export class Reports extends DurableObject<Env> {
   }
 
   override fetch(request: Request): Promise<Response> {
-    const id = /\/api\/reports\/([0-9a-f]{16})$/.exec(new URL(request.url).pathname)?.[1] ?? null
+    const { pathname } = new URL(request.url)
+    if (pathname.endsWith('/status')) return answerStatus(request, this.store)
+    const id = /\/api\/reports\/([0-9a-f]{16})$/.exec(pathname)?.[1] ?? null
     return answerProblems(request, this.store, Date.now(), this.env.REPORTS_KEY, id)
   }
 
@@ -82,7 +84,7 @@ export default {
   /** Only addresses under /api/ come here; Cloudflare serves the app's own files itself. */
   async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url)
-    if (/\/api\/reports(\/[0-9a-f]{16})?$/.test(pathname)) {
+    if (/\/api\/reports(\/([0-9a-f]{16}|status))?$/.test(pathname)) {
       return preflight(request) ?? forApp(request, await env.REPORTS.get(env.REPORTS.idFromName('all')).fetch(request))
     }
     const asked = /\/api\/friends\/([^/]+)$/.exec(pathname)?.[1]

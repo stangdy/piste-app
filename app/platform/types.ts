@@ -232,7 +232,7 @@ export interface Platform {
     /** Whether the app's own files came installed, as from an app store, so need no service worker. */
     installed(): boolean
     /** What kind of device and system it says it is, for a report of a problem. */
-    describe(): string
+    describe(): Promise<string>
     /** Only in the iPhone app: a picture of the map on screen, without any sheet over it, as a `data:` address. */
     picture?(): Promise<string | null>
   }

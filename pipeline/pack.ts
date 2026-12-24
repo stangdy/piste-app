@@ -143,6 +143,7 @@ export function buildPack(config: ResortConfig, source: Source, terrain: Box, of
       bbox: config.bbox,
       terrain,
       mapDate: source.mapDate,
+      ignDate: config.ignDate,
       attribution: ['© OpenStreetMap contributors (ODbL)', roads.length ? 'Heights and roads © IGN' : 'Heights © IGN'],
       baseMaps: config.baseMaps,
       liftAliases: config.lifts,

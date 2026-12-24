@@ -36,7 +36,7 @@ test('nothing to press runs off the side, on any screen, with gloves or without'
       await page.keyboard.press('Escape')
     }
     await look('browse')
-    for (const [row, card] of [['open-friends', 'friends'], ['open-difficulty', 'difficulty-card'], ['switch-language', 'languages'], ['open-saved', 'saved-card'], ['open-webcams', 'webcams'], ['open-report', 'report'], ['open-sos', 'sos'], ['switch-resort', 'resorts']] as const) {
+    for (const [row, card] of [['open-friends', 'friends'], ['open-difficulty', 'difficulty-card'], ['switch-language', 'languages'], ['open-saved', 'saved-card'], ['open-webcams', 'webcams'], ['open-report', 'report'], ['open-sos', 'sos'], ['open-credits', 'credits'], ['switch-resort', 'resorts']] as const) {
       await menu.click()
       await page.locator(`#${row}`).click()
       await expect(page.locator(`#${card}`)).toBeVisible()

@@ -24,6 +24,7 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
         CAPPluginMethod(name: "notices", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "copy", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "picture", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "device", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "opening", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "opened", returnType: CAPPluginReturnPromise),
     ]
@@ -202,6 +203,15 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
         }
     }
 
+    /// The exact model, as iPhone18,1, and version of iOS: the page only hears "iPhone", and an old version.
+    @objc func device(_ call: CAPPluginCall) {
+        var system = utsname()
+        uname(&system)
+        let machine = withUnsafeBytes(of: &system.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+        let model = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"].map { "\($0) simulator" } ?? machine
+        DispatchQueue.main.async { call.resolve(["model": model, "system": UIDevice.current.systemVersion]) }
+    }
+
     /// A picture of the map as it is, with the buttons over it but no sheet, small enough to send with a report.
     @objc func picture(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
@@ -284,7 +294,6 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
             let showing = !self.bannerModel.state.hidden
             withAnimation(.easeInOut(duration: 0.25)) { self.bannerModel.state = state }
             if state.hidden || state.steps.isEmpty { self.bannerModel.open = false }
-            self.fitBanner(animated: false)
             if state.hidden == showing {
                 UIView.animate(withDuration: 0.3, delay: 0, usingSpringWithDamping: 0.85, initialSpringVelocity: 0) {
                     host.view.alpha = state.hidden ? 0 : 1
@@ -295,20 +304,18 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
     }
 
     /// As tall as what it shows, at the width it has.
-    private func fitBanner(animated: Bool) {
-        guard let host = bannerHost else { return }
-        let width = host.view.bounds.width > 0 ? host.view.bounds.width : (host.view.superview?.bounds.width ?? 390) - 24
-        let height = host.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude)).height
-        guard height != bannerHeight?.constant else { return }
-        bannerHeight?.constant = height
-        if animated {
-            UIView.animate(withDuration: 0.4, delay: 0, usingSpringWithDamping: 0.86, initialSpringVelocity: 0) { host.view.superview?.layoutIfNeeded() }
-        }
+    private func fitBanner(_ height: CGFloat) {
+        guard let constraint = bannerHeight, abs(constraint.constant - height) >= 0.5 else { return }
+        constraint.constant = height
     }
 
     private func addBanner() {
         guard let parent = bridge?.viewController else { return }
-        bannerModel.resize = { [weak self] in DispatchQueue.main.async { self?.fitBanner(animated: true) } }
+        bannerModel.fit = { [weak self] height in self?.fitBanner(height) }
+        bannerModel.room = { [weak self] in
+            guard let banner = self?.bannerHost?.view, let panel = self?.host?.view, panel.window != nil else { return .infinity }
+            return panel.convert(CGPoint.zero, to: nil).y - banner.convert(CGPoint.zero, to: nil).y - 8
+        }
         let host = UIHostingController(rootView: BannerView(model: bannerModel, tap: { [weak self] id in self?.notifyListeners("tap", data: ["id": id]) }))
         host.view.backgroundColor = .clear
         host.view.translatesAutoresizingMaskIntoConstraints = false
@@ -471,7 +478,7 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
         let full = sheetModel.sizes.full - less
         let gap = sheetHost?.view.window?.safeAreaInsets.bottom ?? bridge?.viewController?.view.window?.safeAreaInsets.bottom ?? 0
         sheet.animateChanges {
-            sheet.detents = [.custom(identifier: CardPanelPlugin.fitted) { context in min(max(MIN_SHEET, full - gap + 8), context.maximumDetentValue) }, .large()]
+            sheet.detents = [.custom(identifier: CardPanelPlugin.fitted) { context in min(max(MIN_SHEET, full - gap + FOOT), context.maximumDetentValue) }, .large()]
             if sheet.selectedDetentIdentifier == nil { sheet.selectedDetentIdentifier = CardPanelPlugin.fitted }
             sheet.invalidateDetents()
         }
@@ -519,8 +526,10 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
     private func fit(selecting: UISheetPresentationController.Detent.Identifier?) {
         guard let sheet = host?.sheetPresentationController else { return }
         let sizes = model.sizes
+        // The phone adds the home bar's gap below a sheet's own height; the card's measure already runs to its foot.
+        let gap = host?.view.window?.safeAreaInsets.bottom ?? bridge?.viewController?.view.window?.safeAreaInsets.bottom ?? 0
         let full = UISheetPresentationController.Detent.custom(identifier: CardPanelPlugin.full) { context in
-            min(sizes.full, context.maximumDetentValue)
+            min(max(min(sizes.full, SHORTEST), sizes.full - gap + FOOT), context.maximumDetentValue)
         }
         var detents = [full]
         // Pulled up past its height, as Apple Maps' card: the search opens in its place.
@@ -532,8 +541,6 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
             detents.insert(.custom(identifier: CardPanelPlugin.half) { context in min(screen * 0.45, context.maximumDetentValue) }, at: 0)
         }
         if sizes.compact > 0, sizes.compact < sizes.full - 24 {
-            // The phone adds the home bar's gap below a sheet's own height; the card's measure already runs to the screen's foot.
-            let gap = host?.view.window?.safeAreaInsets.bottom ?? 0
             detents.insert(.custom(identifier: CardPanelPlugin.compact) { _ in max(60, sizes.compact - gap) }, at: 0)
         }
         // Asked for a size it doesn't have: the nearest bigger one.
@@ -638,6 +645,7 @@ struct PanelAction: Decodable, Hashable {
     let symbol: String?
     let colour: String?
     let badge: String?
+    let badgeText: String?
 }
 
 struct PanelMenuItem: Decodable, Hashable, Identifiable {
@@ -716,6 +724,7 @@ struct PanelRow: Decodable, Hashable, Identifiable {
     let button: String?
     let done: Bool?
     let tag: String?
+    let tagTone: String?
     let share: PanelAction?
     let remove: PanelAction?
 }
@@ -875,7 +884,9 @@ final class PanelHost: UIViewController {
     private func place() {
         let home = model.card.pull != nil
         // It hangs past the foot of the screen, which isn't room it has lost. It makes room for the keyboard itself.
-        if #available(iOS 16.4, *) { hosting.safeAreaRegions = home ? [] : .all }
+        // Another, showing all it has, needs no room kept for the home bar either, or it would scroll by that much.
+        let whole = model.card.full != true && view.bounds.height >= model.sizes.full
+        if #available(iOS 16.4, *) { hosting.safeAreaRegions = home ? [] : whole ? .keyboard : .all }
         var frame = view.bounds
         if home, let window = view.window { frame.size.height = max(frame.height, window.bounds.height - window.safeAreaInsets.top) }
         if hosting.view.frame != frame {
@@ -885,7 +896,8 @@ final class PanelHost: UIViewController {
                 hosting.view.layoutIfNeeded()
             }
         }
-        let height = view.bounds.height - view.safeAreaInsets.bottom
+        // As its contents are measured: at rest, the card with the search bar is just as high as they are.
+        let height = view.bounds.height - FOOT
         if abs(model.height - height) >= 1 { DispatchQueue.main.async { self.model.height = height } }
     }
 }
@@ -893,6 +905,10 @@ final class PanelHost: UIViewController {
 /// Space above the first block, for the grabber, and below the last.
 private let TOP: CGFloat = 22
 private let BOTTOM: CGFloat = 12
+/// A card floats this far off the screen's foot.
+private let FOOT: CGFloat = 8
+/// Any shorter than this, and the phone draws the card narrower too, and cuts off its foot.
+private let SHORTEST: CGFloat = 110
 
 struct PanelView: View {
     @ObservedObject var model: PanelModel
@@ -986,6 +1002,9 @@ private struct HomeCard: View {
 
     /// Its height, as last measured at rest.
     @State private var mine: PanelSizes?
+    /// It has come down to its own height since it took another card's place. Until then the sheet is taller than it
+    /// because the last card was, not because anyone is pulling it up, so the list stays out of sight.
+    @State private var settled = false
     /// How tall the keyboard is, for the last of the list to be scrolled clear of it.
     @State private var keyboard: CGFloat = 0
     /// How much of the card stays above the list.
@@ -996,13 +1015,14 @@ private struct HomeCard: View {
     var body: some View {
         GeometryReader { outer in
             // How much of the list has come into view, 0 to 1 over the first bit of the way.
-            let shown = search.open ? 1 : min(1, max(0, (model.height - model.sizes.full) / 60))
-            let grown = search.open || model.height > model.sizes.full + 60
+            // Against its own height, never the card's that is taking its place.
+            let rest = (mine ?? model.sizes).full
+            let shown = search.open ? 1 : settled ? min(1, max(0, (model.height - rest) / 60)) : 0
             VStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 14) {
                     ForEach(Array(model.card.blocks.enumerated()), id: \.offset) { index, block in
                         if case let .search(go, menu) = block {
-                            SearchBar(go: go, menu: menu, grown: grown || looking, model: model, search: search, typing: $typing)
+                            SearchBar(go: go, menu: menu, looking: looking, model: model, search: search, typing: $typing)
                                 .background(measure(index))
                         } else if !looking {
                             BlockView(block: block, model: model).background(measure(index))
@@ -1039,6 +1059,8 @@ private struct HomeCard: View {
                 mine = sizes
                 if sizes != model.sizes { model.sizes = sizes }
             }
+            .onChange(of: model.height) { height in if !settled, let mine, height <= mine.full + 4 { settled = true } }
+            .onChange(of: mine) { mine in if !settled, let mine, model.height <= mine.full + 4 { settled = true } }
             // Its height is its own to say, whatever another card measured on the way.
             .onChange(of: model.sizes) { sizes in if model.card.pull != nil, let mine, sizes != mine { model.sizes = mine } }
         }
@@ -1059,7 +1081,8 @@ private struct HomeCard: View {
 private struct SearchBar: View {
     let go: PanelAction
     let menu: PanelAction?
-    let grown: Bool
+    /// Typing, or something typed: only then does a cross take the menu's place. Pulled up, the menu stays.
+    let looking: Bool
     @ObservedObject var model: PanelModel
     @ObservedObject var search: SheetModel
     @FocusState.Binding var typing: Bool
@@ -1088,20 +1111,17 @@ private struct SearchBar: View {
             ZStack {
                 circle("xmark", height) { search.cancel() }
                     .accessibilityLabel(Text(search.content.cancel))
-                    .opacity(grown ? 1 : 0).allowsHitTesting(grown).accessibilityHidden(!grown)
+                    .opacity(looking ? 1 : 0).allowsHitTesting(looking).accessibilityHidden(!looking)
                 if let menu {
                     circle(menu.symbol ?? "ellipsis", height) { model.tap(menu.id) }
+                        .accessibilityLabel(Text(menu.label)).accessibilityValue(Text(menu.badgeText ?? ""))
                         // A reminder in the menu, as maps not yet saved.
                         .overlay(alignment: .topTrailing) {
                             if let badge = menu.badge {
-                                Circle().fill(Color(hex: badge)).frame(width: 12, height: 12)
-                                    .overlay(Circle().strokeBorder(.white, lineWidth: 2))
-                                    .offset(x: 1, y: -1)
-                                    .transition(.scale.combined(with: .opacity))
+                                Reminder(colour: badge, text: menu.badgeText).accessibilityHidden(true)
                             }
                         }
-                        .accessibilityLabel(Text(menu.label))
-                        .opacity(grown ? 0 : 1).allowsHitTesting(!grown).accessibilityHidden(grown)
+                        .opacity(looking ? 0 : 1).allowsHitTesting(!looking).accessibilityHidden(looking)
                 }
             }
         }
@@ -1163,6 +1183,28 @@ struct FullScreenView: View {
 private extension View {
     @ViewBuilder func scrollDisabledWhenFits() -> some View {
         if #available(iOS 16.4, *) { self.scrollBounceBehavior(.basedOnSize) } else { self }
+    }
+}
+
+/// On the corner of the menu button, for something in the menu that wants looking at: a dot, or how many are new.
+struct Reminder: View {
+    let colour: String
+    let text: String?
+    var body: some View {
+        Group {
+            if let text {
+                Text(text).font(.caption.weight(.bold)).foregroundStyle(.white).padding(.horizontal, 5)
+                    .frame(minWidth: 20, minHeight: 20)
+                    .background(Color(hex: colour), in: Capsule())
+                    .overlay(Capsule().strokeBorder(.white, lineWidth: 1.5))
+                    .offset(x: 5, y: -5)
+            } else {
+                Circle().fill(Color(hex: colour)).frame(width: 12, height: 12)
+                    .overlay(Circle().strokeBorder(.white, lineWidth: 2))
+                    .offset(x: 1, y: -1)
+            }
+        }
+        .transition(.scale.combined(with: .opacity))
     }
 }
 
@@ -1234,15 +1276,12 @@ struct BlockView: View {
                             // A reminder in the menu, as maps not yet saved.
                             .overlay(alignment: .topTrailing) {
                                 if let badge = menu.badge {
-                                    Circle().fill(Color(hex: badge)).frame(width: 12, height: 12)
-                                        .overlay(Circle().strokeBorder(.white, lineWidth: 2))
-                                        .offset(x: 1, y: -1)
-                                        .transition(.scale.combined(with: .opacity))
+                                    Reminder(colour: badge, text: menu.badgeText).accessibilityHidden(true)
                                 }
                             }
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(Text(menu.label))
+                    .accessibilityLabel(Text(menu.label)).accessibilityValue(Text(menu.badgeText ?? ""))
                 }
             }
         case let .shortcuts(items):
@@ -1718,12 +1757,13 @@ struct RowsBlock: View {
             }
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 8) {
-                    Text(item.label).font(.body).foregroundStyle(.primary)
+                    // With more under it, one line is enough: a report's words can be long, and are read in full on its own card.
+                    Text(item.label).font(.body).foregroundStyle(.primary).lineLimit(item.detail == nil ? nil : 1)
                     if let tag = item.tag {
                         Text(tag).font(.caption.weight(.semibold)).lineLimit(1).fixedSize()
-                            .foregroundStyle(Color(red: 0.14, green: 0.54, blue: 0.24))
+                            .foregroundStyle(item.tagTone == "news" ? .white : item.tagTone == "waiting" ? Color(red: 0.54, green: 0.32, blue: 0) : Color(red: 0.14, green: 0.54, blue: 0.24))
                             .padding(.horizontal, 8).padding(.vertical, 3)
-                            .background(Color(.systemGreen).opacity(0.16), in: Capsule())
+                            .background(item.tagTone == "news" ? Color(.systemRed) : item.tagTone == "waiting" ? Color(.systemOrange).opacity(0.2) : Color(.systemGreen).opacity(0.16), in: Capsule())
                     }
                 }
                 if let detail = item.detail { Text(detail).font(.subheadline).foregroundStyle(.secondary) }
@@ -1876,6 +1916,9 @@ struct FieldBlock: View {
     var long = false
     @ObservedObject var model: PanelModel
     @State private var text = ""
+    /// What the page was last told, or last said. Not `value`, which lags behind quick typing: autocorrect changing a
+    /// word and back would match the older one, and the page would keep the word in between.
+    @State private var told = ""
     @FocusState private var typing: Bool
 
     var body: some View {
@@ -1889,9 +1932,13 @@ struct FieldBlock: View {
             .padding(.vertical, long ? 12 : 0)
             .frame(minHeight: model.card.big ? 60 : 48)
             .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: long ? 20 : 30, style: .continuous))
-            .onAppear { text = value }
-            .onChange(of: value) { new in if !typing { text = new } }
-            .onChange(of: text) { new in if new != value { model.input(id, new) } }
+            .onAppear { (told, text) = (value, value) }
+            .onChange(of: value) { new in if !typing { (told, text) = (new, new) } }
+            .onChange(of: text) { new in
+                guard new != told else { return }
+                told = new
+                model.input(id, new)
+            }
     }
 }
 
@@ -2161,7 +2208,10 @@ final class BannerModel: ObservableObject {
     @Published var state = BannerState()
     /// Pulled down, it lists the steps after this one.
     @Published var open = false
-    var resize: () -> Void = {}
+    /// How tall the view needs to be: only as tall as what shows, so that the map beneath can be touched.
+    var fit: (CGFloat) -> Void = { _ in }
+    /// How far down it may reach before the card at the foot. Asked for as a finger takes hold.
+    var room: () -> CGFloat = { .infinity }
 }
 
 private func turnSymbol(_ way: String) -> String {
@@ -2174,56 +2224,172 @@ private func turnSymbol(_ way: String) -> String {
     }
 }
 
-/// As Apple Maps' turn banner: a big arrow, how far, what to do, and what's after. Tapped, it shows every step.
+/// How tall the pieces of the banner are, each by its name.
+private struct HeightsKey: PreferenceKey {
+    static var defaultValue: [String: CGFloat] = [:]
+    static func reduce(value: inout [String: CGFloat], nextValue: () -> [String: CGFloat]) { value.merge(nextValue()) { $1 } }
+}
+
+private extension View {
+    func measured(_ name: String) -> some View {
+        background(GeometryReader { geometry in Color.clear.preference(key: HeightsKey.self, value: [name: geometry.size.height]) })
+    }
+}
+
+/// The first piece stays put; the others come out from under it as `progress` goes from 0 to 1, each to its place below the last.
+private struct Fan: Layout {
+    var progress: CGFloat
+    static let gap: CGFloat = 10
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    private func heights(_ width: CGFloat?, _ subviews: Subviews) -> [CGFloat] { subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height } }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let tall = heights(proposal.width, subviews)
+        let rest = tall.dropFirst().reduce(0) { $0 + $1 + Fan.gap }
+        return CGSize(width: proposal.width ?? 0, height: (tall.first ?? 0) + rest * max(0, progress))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let tall = heights(bounds.width, subviews)
+        var down: CGFloat = 0
+        for (index, view) in subviews.enumerated() {
+            // Tucked away, its foot is level with the first one's.
+            let tucked = index == 0 ? 0 : (tall.first ?? 0) - tall[index]
+            let y = tucked + (down - tucked) * progress
+            view.place(at: CGPoint(x: bounds.midX, y: bounds.minY + y), anchor: .top, proposal: ProposedViewSize(width: bounds.width, height: tall[index]))
+            down += tall[index] + Fan.gap
+        }
+    }
+}
+
+/// Takes up less and less of its height as `progress` goes from 0 to 1.
+private struct Folding: Layout {
+    var progress: CGFloat
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let size = subviews.first?.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) ?? .zero
+        return CGSize(width: proposal.width ?? size.width, height: size.height * (1 - min(1, max(0, progress))))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: CGPoint(x: bounds.midX, y: bounds.minY), anchor: .top, proposal: ProposedViewSize(width: bounds.width, height: nil))
+    }
+}
+
+/// As Apple Maps' turn banner: a big arrow, how far, what to do, and what's after. Pulled down, the steps after it
+/// come out from under it with the finger, each a card of its own. Tapped, it shows every step.
 struct BannerView: View {
     @ObservedObject var model: BannerModel
     let tap: (String) -> Void
 
-    private var symbol: String { turnSymbol(model.state.way) }
+    /// How far out the steps are while a finger has hold of them, 0 to 1; nil once it lets go.
+    @State private var held: CGFloat?
+    /// How far out they were when it took hold.
+    @State private var from: CGFloat = 0
+    @State private var heights: [String: CGFloat] = [:]
+    /// The steps there is room for above the card at the foot.
+    @State private var most = 5
+    private var steps: [BannerStep] { Array(model.state.steps.prefix(most)) }
 
-    /// Pulled down, or the arrow up pressed: open or shut, smoothly.
-    private func setOpen(_ open: Bool) {
-        guard open != model.open, !open || !model.state.steps.isEmpty else { return }
-        withAnimation(.spring(response: 0.4, dampingFraction: 0.86)) { model.open = open }
-        model.resize()
+    private var progress: CGFloat { held ?? (model.open ? 1 : 0) }
+    private var canOpen: Bool { !model.state.steps.isEmpty }
+    /// How far its foot travels from shut to open: the steps' height, less what folds away.
+    private var travel: CGFloat {
+        let steps = heights.filter { $0.key.hasPrefix("step") || $0.key == "up" }.values.reduce(0) { $0 + $1 + Fan.gap }
+        return max(1, steps - (heights["fold"] ?? 0))
+    }
+
+    /// Counted by the tallest of them, which is most often all of them. Never none.
+    private var fitting: Int {
+        let each = (heights.filter { $0.key.hasPrefix("step") }.values.max() ?? 90) + Fan.gap
+        let room = model.room() - (heights["top"] ?? 100) - (heights["up"] ?? 54) - Fan.gap
+        return room.isFinite ? max(1, min(5, Int(room / each))) : 5
+    }
+
+    /// Past either end it gives a little, and less the further it is pulled, as the phone's own cards do.
+    private func eased(_ value: CGFloat) -> CGFloat {
+        let slack: CGFloat = 60 / travel
+        if value > 1 { return 1 + slack * (1 - exp(-(value - 1) / slack * 0.5)) }
+        if value < 0 { return 0 }
+        return value
+    }
+
+    /// `speed` is the finger's as it let go, in points a second, so that the card carries on at it.
+    private func settle(open: Bool, speed: CGFloat = 0) {
+        let left = (open ? 1 : 0) - progress
+        let start = abs(left) > 0.01 ? Double(speed / travel / left) : 0
+        withAnimation(.interpolatingSpring(mass: 1, stiffness: 240, damping: 27, initialVelocity: min(20, max(-20, start)))) {
+            held = nil
+            model.open = open && canOpen
+        }
+        fit()
+    }
+
+    /// Room for all of it while it is open or on the move; once shut, no more than the banner.
+    private func fit() {
+        let shut = heights["top"].map { $0 + (heights["fold"] ?? 0) } ?? 100
+        if held != nil || model.open { return model.fit(shut + travel + 60) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { if held == nil, !model.open { model.fit(shut) } }
+    }
+
+    private var pull: some Gesture {
+        DragGesture(minimumDistance: 8, coordinateSpace: .global)
+            .onChanged { drag in
+                guard canOpen else { return }
+                if held == nil {
+                    if !model.open { most = fitting }
+                    from = model.open ? 1 : 0
+                    held = from
+                    fit()
+                }
+                held = eased(from + drag.translation.height / travel)
+            }
+            .onEnded { drag in
+                guard held != nil else { return }
+                let speed = drag.predictedEndTranslation.height - drag.translation.height
+                // Where it would come to rest by itself decides, as with the phone's own cards.
+                settle(open: from + drag.predictedEndTranslation.height / travel > 0.5, speed: speed * 4)
+            }
     }
 
     var body: some View {
-        VStack(spacing: 10) {
-            if model.open { list } else { banner }
-        }
-        .gesture(DragGesture(minimumDistance: 12).onEnded { drag in
-            if drag.translation.height > 30 { setOpen(true) } else if drag.translation.height < -30 { setOpen(false) }
-        })
-    }
-
-    /// As Apple Maps, pulled down: this step and the next few, each a card of its own, and an arrow up to put them away.
-    private var list: some View {
-        let state = model.state
-        return VStack(spacing: 10) {
-            stepCard(symbol: symbol, far: state.far, now: state.now, first: true)
-            ForEach(Array(state.steps.enumerated()), id: \.offset) { _, step in
-                stepCard(symbol: turnSymbol(step.way), far: step.far, now: step.now, first: false)
+        let progress = progress
+        Fan(progress: progress) {
+            top.zIndex(10)
+            ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
+                stepCard(step).measured("step \(index)")
+                    .scaleEffect(0.94 + 0.06 * min(1, progress), anchor: .bottom)
+                    .opacity(min(1, progress * 4))
+                    .zIndex(Double(-index))
             }
-            Button { setOpen(false) } label: {
-                Image(systemName: "chevron.up").font(.system(size: 22, weight: .bold)).foregroundStyle(.white.opacity(0.7))
-                    .frame(width: 84, height: 54)
-                    .modifier(DarkGlass(radius: 27))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("Hide steps"))
+            up.measured("up").opacity(min(1, max(0, progress * 2 - 1))).zIndex(-20)
         }
         .environment(\.colorScheme, .dark)
-        .transition(.move(edge: .top).combined(with: .opacity))
+        .highPriorityGesture(pull)
+        .onPreferenceChange(HeightsKey.self) { found in
+            guard found != heights else { return }
+            heights = found
+            fit()
+        }
+        .onChange(of: model.open) { _ in fit() }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
-    private func stepCard(symbol: String, far: String, now: [PanelPiece], first: Bool) -> some View {
+    private func stepCard(_ step: BannerStep) -> some View {
         let big = model.state.big
         return HStack(spacing: 18) {
-            Image(systemName: symbol).font(.system(size: big ? 44 : 38, weight: .semibold)).frame(width: 60)
+            Image(systemName: turnSymbol(step.way)).font(.system(size: big ? 44 : 38, weight: .semibold)).frame(width: 60)
             VStack(alignment: .leading, spacing: 0) {
-                if !far.isEmpty { Text(far).font(.system(size: big ? 34 : 28, weight: .bold)).monospacedDigit() }
-                marked(now).font(.system(size: big ? 26 : 22, weight: first ? .bold : .medium)).foregroundStyle(first ? .white : .white.opacity(0.7)).lineLimit(2).minimumScaleFactor(0.75)
+                if !step.far.isEmpty { Text(step.far).font(.system(size: big ? 34 : 28, weight: .bold)).monospacedDigit() }
+                marked(step.now).font(.system(size: big ? 26 : 22, weight: .medium)).foregroundStyle(.white.opacity(0.7)).lineLimit(2).minimumScaleFactor(0.75)
             }
             Spacer(minLength: 0)
         }
@@ -2233,16 +2399,30 @@ struct BannerView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .modifier(DarkGlass())
         .contentShape(Rectangle())
-        .onTapGesture { setOpen(false) }
+        .onTapGesture { settle(open: false) }
+        .allowsHitTesting(model.open)
+        .accessibilityHidden(!model.open)
     }
 
-    private var banner: some View {
+    private var up: some View {
+        Button { settle(open: false) } label: {
+            Image(systemName: "chevron.up").font(.system(size: 22, weight: .bold)).foregroundStyle(.white.opacity(0.7))
+                .frame(width: 84, height: 54)
+                .modifier(DarkGlass(radius: 27))
+        }
+        .buttonStyle(.plain)
+        .allowsHitTesting(model.open)
+        .accessibilityLabel(Text("Hide steps"))
+        .accessibilityHidden(!model.open)
+    }
+
+    private var top: some View {
         let state = model.state
-        return Button { tap(state.id) } label: {
+        return Button { if model.open { settle(open: false) } else { tap(state.id) } } label: {
             // As Apple Maps: what to do now, big, then a lighter band with what's after, and a grabber.
             VStack(spacing: 0) {
                 HStack(spacing: 18) {
-                    Image(systemName: symbol)
+                    Image(systemName: turnSymbol(state.way))
                         .font(.system(size: state.big ? 50 : 44, weight: .semibold))
                         .frame(width: 60)
                         .replacingSymbol()
@@ -2254,29 +2434,36 @@ struct BannerView: View {
                 }
                 .padding(.horizontal, 22)
                 .padding(.vertical, 18)
-                if !state.next.isEmpty {
-                    HStack(spacing: 18) {
-                        Image(systemName: "arrow.turn.down.right").font(.system(size: 20, weight: .medium)).frame(width: 60)
-                        marked(state.next).font(.system(size: state.big ? 24 : 21, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
-                        Spacer(minLength: 0)
-                    }
-                    .opacity(0.75)
-                    .padding(.horizontal, 22)
-                    .padding(.top, 14)
-                    .padding(.bottom, 8)
-                    .background(Color.white.opacity(0.07))
-                }
-                Capsule().fill(Color.white.opacity(0.3)).frame(width: 36, height: 5).padding(.vertical, 7)
-                    .frame(maxWidth: .infinity)
-                    .background(state.next.isEmpty ? Color.clear : Color.white.opacity(0.07))
+                .measured("top")
+                // The steps say what's after, once they are out.
+                Folding(progress: progress) { after.measured("fold") }
+                    .opacity(1 - min(1, max(0, progress * 1.6)))
+                    .clipped()
             }
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity, alignment: .leading)
             .modifier(DarkGlass())
         }
         .buttonStyle(.plain)
-        .environment(\.colorScheme, .dark)
-        .transition(.opacity)
+    }
+
+    private var after: some View {
+        let state = model.state
+        return VStack(spacing: 0) {
+            if !state.next.isEmpty {
+                HStack(spacing: 18) {
+                    Image(systemName: "arrow.turn.down.right").font(.system(size: 20, weight: .medium)).frame(width: 60)
+                    marked(state.next).font(.system(size: state.big ? 24 : 21, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
+                    Spacer(minLength: 0)
+                }
+                .opacity(0.75)
+                .padding(.horizontal, 22)
+                .padding(.top, 14)
+                .padding(.bottom, 8)
+            }
+            Capsule().fill(Color.white.opacity(0.3)).frame(width: 36, height: 5).padding(.vertical, 7).frame(maxWidth: .infinity)
+        }
+        .background(state.next.isEmpty ? Color.clear : Color.white.opacity(0.07))
     }
 }
 

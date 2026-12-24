@@ -235,6 +235,9 @@ export function createScaleView(container: HTMLElement, pack: ResortPack, up: nu
   })
 }
 
+/** How much of someone's marker still shows while a mountain stands in front of them, as on Apple Maps. */
+const COVERED = '0.25'
+
 export function createMapView(container: HTMLElement, options: ViewOptions): MapView {
   const { style, bounds, maxBounds, maxZoom, padding, projection, heights, address, upright, smooth = false, inside } = options
   const map = new Map({
@@ -370,10 +373,10 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
   dot.className = 'position-dot'
   puck.append(dot)
   // The beam lies on the map, so that it keeps pointing the right way when the map turns and tilts.
-  // Always in full view: a ridge in front is no reason to lose sight of them.
-  const marker = new Marker({ element: you, rotationAlignment: 'map', opacityWhenCovered: '1', subpixelPositioning: true })
+  // Faint when a ridge stands between them and the camera, as on Apple Maps, but never quite gone.
+  const marker = new Marker({ element: you, rotationAlignment: 'map', opacityWhenCovered: COVERED, subpixelPositioning: true })
   // The puck stands up to face them, as on Apple Maps, leaning back a little as the map tilts.
-  const standing = new Marker({ element: puck, rotationAlignment: 'viewport', pitchAlignment: 'viewport', opacityWhenCovered: '1', subpixelPositioning: true })
+  const standing = new Marker({ element: puck, rotationAlignment: 'viewport', pitchAlignment: 'viewport', opacityWhenCovered: COVERED, subpixelPositioning: true })
   let placed = false
   let latest: Fix | null = null
   let heading: number | null = null
@@ -778,13 +781,14 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
           element.className = 'friend'
           element.dataset['friend'] = id
           element.append(document.createElement('span'), document.createElement('b'))
-          marker = new Marker({ element, anchor: 'left', offset: [-14, 0], opacityWhenCovered: '1', subpixelPositioning: true }).setLngLat(position(projection.pin(at))).addTo(map)
+          marker = new Marker({ element, anchor: 'left', offset: [-14, 0], subpixelPositioning: true }).setLngLat(position(projection.pin(at))).addTo(map)
           friendMarkers.set(id, marker)
         }
         const element = marker.getElement()
         element.firstElementChild!.textContent = [...name][0]!.toUpperCase()
         element.lastElementChild!.textContent = name
         element.classList.toggle('old', old)
+        marker.setOpacity(old ? '0.6' : '1', COVERED)
         element.setAttribute('aria-label', t('{name}: show the way there', { name }))
         moveFriend(id, marker, position(projection.pin(at)), glide)
       }

@@ -1,10 +1,11 @@
-import { MOST_WORDS, readProblem, type Problem } from '../core/problem.ts'
+import { isMine, isNews, KEEP_PROBLEM, MOST_ASKED, MOST_WORDS, readProblem, withAnswers, type Mine, type Problem, type State } from '../core/problem.ts'
 import type { ResortPack } from '../core/resort.ts'
 import type { Fix } from '../core/types.ts'
 import { byId } from './dom.ts'
-import { locale, t } from './i18n.ts'
+import { en, locale, t } from './i18n.ts'
 import { mode } from './mode.ts'
 import type { Platform } from './platform/types.ts'
+import { remind } from './reminders.ts'
 import { load } from './saved.ts'
 
 /** The last few things that went wrong, as the browser noticed them. */
@@ -20,6 +21,22 @@ addEventListener('unhandledrejection', (event) => noted(event.reason))
 const isWaiting = (value: unknown): value is Problem[] => Array.isArray(value) && value.every((each) => readProblem(each) !== null)
 /** No more than this many wait for signal. */
 const MOST_WAITING = 10
+/** No more often than this, unless they open the list. Milliseconds. */
+const ASK_AGAIN = 5 * 60_000
+const AMBER = '#ff9f0a'
+const RED = '#ff3b30'
+/** How far a report has got, in words, with its symbol and colour. */
+const STAGES: Record<State | 'waiting' | 'sent', [words: string, symbol: string, colour: string]> = {
+  waiting: [en('Waiting to send'), 'clock.fill', AMBER],
+  // Gone from the phone; the other end hasn't yet said that it has it.
+  sent: [en('Sent'), 'paperplane.fill', '#0a84ff'],
+  received: [en('Received'), 'tray.and.arrow.down.fill', '#0a84ff'],
+  looking: [en('In review'), 'eye.fill', '#5e5ce6'],
+  fixed: [en('Resolved'), 'checkmark', '#34c759'],
+  closed: [en('Closed'), 'tray.full.fill', '#8e8e93'],
+}
+const stageOf = ({ sent, answer }: Mine) => STAGES[sent ? (answer?.state ?? 'sent') : 'waiting']
+const remembered = ({ id, text, written }: Problem): Mine => ({ id, text, written, sent: false, answer: null, seen: 0 })
 const hex = (bytes: number) => Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (byte) => byte.toString(16).padStart(2, '0')).join('')
 
 interface Surroundings {
@@ -34,9 +51,18 @@ interface Surroundings {
 /**
  * Tells whoever makes the app what went wrong. Written without signal, it waits on the phone and goes later.
  * Where they are, and a picture of the screen, go only if they choose to add them.
+ * The phone remembers what it sent, and asks after those alone: how far each has got, and any reply.
  */
 export async function setUpReport({ platform, pack, real, version, say }: Surroundings) {
   const waiting = await load<Problem[]>(platform, 'reports', [], isWaiting)
+  const mine = await load<Mine[]>(platform, 'my-reports', [], isMine)
+  // As long as they are kept at the other end. One already waiting from before there was a list joins it.
+  const known = mine.get().filter(({ written }) => Date.now() - written < KEEP_PROBLEM)
+  const missing = waiting.get().filter(({ id }) => !known.some((each) => each.id === id))
+  if (missing.length > 0 || known.length < mine.get().length) await mine.set([...known, ...missing.map(remembered)])
+  const list = byId('reports') as HTMLDialogElement
+  const about = byId('report-about') as HTMLDialogElement
+  const menu = byId('about') as HTMLDialogElement
   const dialog = byId('report') as HTMLDialogElement
   const text = byId('report-text') as HTMLTextAreaElement
   const withPlace = byId('report-place') as HTMLInputElement
@@ -45,6 +71,7 @@ export async function setUpReport({ platform, pack, real, version, say }: Surrou
   text.maxLength = MOST_WORDS
   let online = false
   let picture: string | null = null
+  let writing = false
 
   const address = `${import.meta.env.VITE_RELAY ?? import.meta.env.BASE_URL}api/reports`
   let sending = false
@@ -58,20 +85,121 @@ export async function setUpReport({ platform, pack, real, version, say }: Surrou
         // Never wanted, however often it is sent.
         if (!response.ok && response.status !== 400) break
         await waiting.set(waiting.get().filter(({ id }) => id !== problem.id))
+        await mine.set(mine.get().flatMap((each) => (each.id !== problem.id ? [each] : response.ok ? [{ ...each, sent: true }] : [])))
       }
     } catch {
       // No signal after all: it waits.
     }
     sending = false
+    show()
     return waiting.get().length === 0
   }
+
+  let asked = -Infinity
+  /** Asks how the ones that were sent are getting on. Nothing is asked by a phone that has sent none. */
+  const ask = async (now = false) => {
+    const sent = mine.get().filter((each) => each.sent).slice(-MOST_ASKED)
+    if (!online || sent.length === 0 || (!now && Date.now() - asked < ASK_AGAIN)) return
+    asked = Date.now()
+    try {
+      const response = await fetch(`${address}/status`, { method: 'POST', body: JSON.stringify({ ids: sent.map(({ id }) => id) }), headers: { 'content-type': 'application/json' }, cache: 'no-store' })
+      if (!response.ok) return
+      const { answers } = (await response.json()) as { answers?: unknown }
+      const next = withAnswers(mine.get(), answers)
+      if (JSON.stringify(next) !== JSON.stringify(mine.get())) await mine.set(next)
+      show()
+    } catch {
+      // No signal: what is known already stays.
+    }
+  }
+
+  /** The list, the line in the menu, and the reminder on the menu button. */
+  const show = () => {
+    const news = mine.get().filter(isNews).length
+    const unsent = mine.get().some(({ sent }) => !sent)
+    remind('report', news > 0 ? { colour: RED, count: news } : unsent ? { colour: AMBER } : null)
+    const open = byId('open-report')
+    open.replaceChildren(t('Report a problem'))
+    if (news > 0 || unsent) {
+      const mark = document.createElement('mark')
+      mark.dataset['tone'] = news > 0 ? 'news' : 'waiting'
+      mark.textContent = news > 0 ? t('{count} new', { count: news }) : t('Waiting to send')
+      open.append(mark)
+    }
+    byId('report-list').replaceChildren(
+      ...[...mine.get()].reverse().map((each) => {
+        const [words, symbol, colour] = stageOf(each)
+        const item = document.createElement('li')
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.className = 'plain'
+        button.id = `report-${each.id}`
+        button.dataset['symbol'] = symbol
+        button.style.setProperty('--badge', colour)
+        button.dataset['colour'] = colour
+        const said = document.createElement('b')
+        said.textContent = each.text.replace(/\s+/g, ' ').slice(0, 100)
+        const stage = document.createElement('small')
+        stage.textContent = `${t(words)} · ${dayOf(each.written)}`
+        button.append(said, stage)
+        if (isNews(each)) {
+          const mark = document.createElement('mark')
+          mark.dataset['tone'] = 'news'
+          mark.textContent = t('New')
+          button.append(mark)
+        }
+        button.addEventListener('click', () => void read(each.id))
+        item.append(button)
+        return item
+      }),
+    )
+  }
+  const dayOf = (time: number) => new Date(time).toLocaleDateString(locale(), { day: 'numeric', month: 'short' })
+
+  /** One report, with any reply. Looking at it is what makes it no longer new. */
+  const read = async (id: string) => {
+    const each = mine.get().find((one) => one.id === id)
+    if (!each) return
+    byId('report-state').textContent = t(stageOf(each)[0])
+    byId('report-when').textContent = each.sent ? t('Sent {date}', { date: dayOf(each.written) }) : t('Written {date}. It goes when you have signal.', { date: dayOf(each.written) })
+    byId('report-reply').textContent = each.answer?.reply ?? ''
+    byId('report-reply').hidden = byId('report-reply-title').hidden = !each.answer?.reply
+    byId('report-said').textContent = each.text
+    list.close()
+    about.showModal()
+    if (!isNews(each)) return
+    await mine.set(mine.get().map((one) => (one.id === id ? { ...one, seen: one.answer?.at ?? 0 } : one)))
+    show()
+  }
+
+  show()
   platform.connectivity.watch((now) => {
     online = now
-    void send()
+    void send().then(() => ask())
+  })
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void send().then(() => ask())
   })
 
-  byId('open-report').addEventListener('click', async () => {
-    ;(byId('about') as HTMLDialogElement).close()
+  const openList = () => {
+    list.showModal()
+    void send().then(() => ask(true))
+  }
+  byId('open-report').addEventListener('click', () => {
+    menu.close()
+    if (mine.get().length > 0) openList()
+    else void write()
+  })
+  byId('report-all').addEventListener('click', () => {
+    about.close()
+    openList()
+  })
+  byId('report-new').addEventListener('click', () => {
+    list.close()
+    void write()
+  })
+
+  const write = async () => {
     note.textContent = ''
     withPlace.checked = withPicture.checked = false
     byId('report-place-line').hidden = real() === null
@@ -80,7 +208,7 @@ export async function setUpReport({ platform, pack, real, version, say }: Surrou
     picture = (await platform.device.picture?.()) ?? null
     byId('report-picture-line').hidden = byId('report-picture-note').hidden = picture === null
     dialog.showModal()
-  })
+  }
   dialog.addEventListener('close', () => (picture = null))
 
   byId('report-send').addEventListener('click', async () => {
@@ -88,6 +216,9 @@ export async function setUpReport({ platform, pack, real, version, say }: Surrou
       note.textContent = t('Say what went wrong first.')
       return text.focus()
     }
+    // Two quick taps are one report.
+    if (writing) return
+    writing = true
     const fix = withPlace.checked ? real() : null
     const problem: Problem = {
       id: hex(8),
@@ -95,7 +226,7 @@ export async function setUpReport({ platform, pack, real, version, say }: Surrou
       written: Date.now(),
       about: {
         version,
-        device: platform.device.describe(),
+        device: await platform.device.describe(),
         resort: pack.id,
         language: locale(),
         showing: mode(),
@@ -108,7 +239,11 @@ export async function setUpReport({ platform, pack, real, version, say }: Surrou
       ...(withPicture.checked && picture && { picture }),
     }
     const kept = await waiting.set([...waiting.get(), problem].slice(-MOST_WAITING))
+    // One pushed out by newer ones will never go, so it isn't shown as waiting.
+    await mine.set([...mine.get(), remembered(problem)].filter((each) => each.sent || waiting.get().some(({ id }) => id === each.id)))
     const gone = await send()
+    writing = false
+    show()
     if (!gone && !kept) return void (note.textContent = t('This phone couldn’t keep your report. Try again with signal.'))
     text.value = ''
     dialog.close()
