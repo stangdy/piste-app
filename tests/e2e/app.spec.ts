@@ -259,6 +259,22 @@ test.describe('turning the map', () => {
 
     await page.getByRole('button', { name: 'Turn the map back to normal' }).click()
     await expect.poll(() => pointing(page, '#needle')).toBe(normal)
+
+    // And back again, as often as they like.
+    const back = page.getByRole('button', { name: 'Turn the map back to how I had it' })
+    for (let i = 0; i < 2; i++) {
+      await back.click()
+      await expect.poll(async () => near(await pointing(page, '#needle'), turned)).toBeLessThan(1)
+      await page.getByRole('button', { name: 'Turn the map back to normal' }).click()
+      await expect.poll(async () => near(await pointing(page, '#needle'), normal)).toBeLessThan(1)
+    }
+    // Moved since: the button is for facing the way they look again.
+    await expect(back).toBeVisible()
+    await page.mouse.move(width / 2, height / 2)
+    await page.mouse.down()
+    await page.mouse.move(width / 2 + 60, height / 2 + 40, { steps: 6 })
+    await page.mouse.up()
+    await expect(page.locator('#compass')).toHaveAccessibleName('Turn the map the way I face')
   })
 })
 

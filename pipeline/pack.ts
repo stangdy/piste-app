@@ -1,6 +1,7 @@
 import { distance, insidePolygon } from '../core/geo.ts'
 import { buildGraph, reachable, type Difficulty, type Line, type Point } from '../core/graph.ts'
 import type { Area, Box, LiftStyle, Place, ResortConfig, ResortPack, Road } from '../core/resort.ts'
+import { roadsOffRuns } from '../core/roads.ts'
 import { placeSign } from '../core/signs.ts'
 import type { LatLon } from '../core/types.ts'
 import { matchOfficialMap, type OfficialMatch } from './official.ts'
@@ -158,7 +159,8 @@ export function buildPack(config: ResortConfig, source: Source, terrain: Box, of
       liftStyles: liftStyles(source.elements, graph),
       official: official && matchOfficialMap(official, graph),
       graph,
-      roads,
+      // Many roads open to cars in summer are pistes in winter: no traffic down those.
+      roads: roadsOffRuns(roads, graph.edges.filter((edge) => edge.kind === 'run').map((edge) => edge.path)),
       signs,
     },
     warnings,

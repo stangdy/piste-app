@@ -299,6 +299,7 @@ export default {
   "Toilets": "Toilettes",
   "Top of {line}": "Sommet de {line}",
   "Topo": "Topo",
+  "Turn the map back to how I had it": "Remettre la carte comme je l’avais tournée",
   "Turn the map back to normal": "Remettre la carte dans le sens normal",
   "Turn the map the way I face": "Orienter la carte dans ma direction",
   "Allow motion": "Autoriser les mouvements",

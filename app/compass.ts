@@ -8,7 +8,8 @@ const PATIENCE = 3500
 
 /**
  * The compass button. It shows where north is, and flips between the way the
- * user faces and the map's normal way up.
+ * user faces and the map's normal way up. If they had turned the map by hand, it
+ * flips between that and the normal way up instead, until they move the map again.
  */
 export function setUpCompass(views: Switcher, heading: Heading, follow: () => void, say: (text: string) => void) {
   const button = byId('compass')
@@ -17,12 +18,16 @@ export function setUpCompass(views: Switcher, heading: Heading, follow: () => vo
 
   const label = () => {
     button.setAttribute('aria-pressed', String(views.turned === 'facing'))
-    button.setAttribute('aria-label', t(views.turned === 'upright' ? 'Turn the map the way I face' : 'Turn the map back to normal'))
+    button.setAttribute('aria-label', t(views.turned !== 'upright' ? 'Turn the map back to normal' : views.canTurnBack ? 'Turn the map back to how I had it' : 'Turn the map the way I face'))
   }
 
   button.addEventListener('click', async () => {
     if (views.turned !== 'upright') {
       views.straighten()
+      return label()
+    }
+    if (views.canTurnBack) {
+      views.turnBack()
       return label()
     }
     const asked = await heading.ask()

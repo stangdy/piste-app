@@ -34,7 +34,11 @@ export interface Switcher {
   readonly turned: 'upright' | 'facing' | 'turned'
   /** Keeps the way the user faces at the top, until they move the map. */
   face(): void
+  /** The map's normal way up. If they had turned it themselves, how it was is kept, for `turnBack`. */
   straighten(): void
+  /** Whether there is a way they had turned the map to go back to: straightened since, and not moved. */
+  readonly canTurnBack: boolean
+  turnBack(): void
   /** A direction to use when nobody knows which way the user faces. */
   expect(degrees: number | null): void
   /** Leans the map back to show the mountain's shape, on maps that can. */
@@ -86,6 +90,8 @@ export function createSwitcher(main: MapView, inset: MapView, onUserMove: () => 
   let byHand = 0
   /** Where the map is turned, or turning, to. */
   let bearing: number | null = null
+  /** How they had turned the map before it was straightened, until they move it again. */
+  let left: number | null = null
   let tell = (_north: number) => {}
   let heading: number | null = null
   let expected: number | null = null
@@ -141,6 +147,7 @@ export function createSwitcher(main: MapView, inset: MapView, onUserMove: () => 
       if (view !== main) return
       if (byUser) {
         byHand++
+        left = null
         bearing = main.camera().bearing
         if (following || facing) {
           following = facing = false
@@ -248,12 +255,22 @@ export function createSwitcher(main: MapView, inset: MapView, onUserMove: () => 
     },
     face() {
       facing = true
+      left = null
       const towards = heading ?? expected
       if (towards !== null) turnTo(towards, GLIDE)
     },
     straighten() {
+      left = facing ? null : bearing
       facing = false
       turnTo(null, GLIDE)
+    },
+    get canTurnBack() {
+      return left !== null
+    },
+    turnBack() {
+      const back = left
+      left = null
+      if (back !== null) turnTo(back, GLIDE)
     },
     expect(degrees) {
       expected = degrees
@@ -271,7 +288,7 @@ export function createSwitcher(main: MapView, inset: MapView, onUserMove: () => 
     },
     frame(lines, space) {
       following = facing = false
-      bearing = null
+      bearing = left = null
       onUserMove()
       main.frame(lines, space, GLIDE)
     },
@@ -280,6 +297,7 @@ export function createSwitcher(main: MapView, inset: MapView, onUserMove: () => 
       return (anyway = false) => {
         if (byHand !== before && !anyway) return false
         bearing = camera.bearing
+        left = null
         facing = faced
         main.look(camera, GLIDE)
         return followed
