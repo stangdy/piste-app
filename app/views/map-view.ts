@@ -11,6 +11,7 @@ import type { Box, ResortPack } from '../../core/resort.ts'
 import type { Piece } from '../../core/route.ts'
 import type { Fix, LatLon } from '../../core/types.ts'
 import type { Drawing } from './scenery.ts'
+import { BADGE_SCALE, drawBadge } from './badges.ts'
 import { ARROW, drawArrow, fadeOf, feature, glowAt, position, REACH_STATE, routeFeatures } from './layers.ts'
 import { RANK } from '../../core/reach.ts'
 import type { Difficulty } from '../../core/graph.ts'
@@ -267,9 +268,12 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
     attributionControl: false,
   })
   map.touchPitch.disable()
-  // Asked for once, when the first arrow is wanted.
+  // Each is asked for once, when it is first wanted.
   map.setMissingStyleImageResolver((id) => {
-    if (id === ARROW && !map.hasImage(ARROW)) map.addImage(ARROW, drawArrow(), { pixelRatio: 2 })
+    if (map.hasImage(id)) return
+    if (id === ARROW) return void map.addImage(ARROW, drawArrow(), { pixelRatio: 2 })
+    const badge = drawBadge(id)
+    if (badge) map.addImage(id, badge, { pixelRatio: BADGE_SCALE })
   })
   if (inside) {
     // Asking the map how it is turned from in here would ask this again, so the last view is noted as it moves.

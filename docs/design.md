@@ -88,3 +88,5 @@ Decisions so far, gathered from feedback. Follow them in every change; ask befor
 - Arrows on the runs are soft white chevrons down the middle, no wider than the lighter part of the line: never over its darker edge.
 - The mountains beyond the ski area are drawn in the same colours (`far.webp`, `npm run far`): snow, streaks of rock, forest in the valleys. The forest is a likeness, not a survey.
 - While they look at a route, a glow runs along it from start to finish, again every 5 seconds. Once only where the phone is set to reduce motion, and never on the way.
+- Lifts are marked as Apple Maps marks its stations: where you get on, a round purple badge with a picture of the kind of lift (chair, gondola, cable car, drag, carpet, train); at the top, only a small dot with a thin purple ring. Far out, both ends are dots. No heavy rings.
+- Food and toilets have badges of the same make, orange and green. Badges never pile up: lifts always show, names step aside for them, and places wait until there is room. All are drawn in `app/views/badges.ts`, with nothing to download.

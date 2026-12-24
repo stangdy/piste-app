@@ -97,6 +97,8 @@ button:not(.plain, .chip, .soft, .tinted, .x, .grab, .tile, .choice, .setup-card
   left: var(--gap);
   right: calc(var(--button) + 2 * var(--gap));
   display: grid;
+  /* Never wider than the room there is, however long the words in it. */
+  grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   gap: 8px;
   pointer-events: none;

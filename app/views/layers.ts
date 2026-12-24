@@ -62,7 +62,10 @@ export function resortSources(pack: ResortPack): Record<string, GeoJSONSourceSpe
   // within reach shares an end, its circle still shows in full.
   const stations = pack.graph.edges
     .filter((edge) => edge.kind === 'lift')
-    .flatMap((lift) => [lift.path[0]!, lift.path.at(-1)!].map((at) => ({ at, line: lift.line })))
+    .flatMap((lift) => {
+      const type = (lift.name && pack.liftStyles[lift.name]?.type) || 'chair'
+      return [{ at: lift.path[0]!, foot: true, type, line: lift.line }, { at: lift.path.at(-1)!, foot: false, type, line: lift.line }]
+    })
   return {
     areas: geojson(
       pack.areas.map(({ ring, difficulty }) =>
@@ -71,7 +74,7 @@ export function resortSources(pack: ResortPack): Record<string, GeoJSONSourceSpe
     ),
     runs: geojson(linesOf(pack, 'run')),
     lifts: geojson(linesOf(pack, 'lift')),
-    stations: geojson(stations.map(({ at, line }) => feature({ type: 'Point', coordinates: position(at) }, { line }))),
+    stations: geojson(stations.map(({ at, ...about }) => feature({ type: 'Point', coordinates: position(at) }, about))),
     places: geojson(
       pack.places.map(({ kind, name, at }) => feature({ type: 'Point', coordinates: position(at) }, { kind, name })),
     ),
@@ -145,8 +148,8 @@ export const EDGE = 1
 
 /** How much of each of these stays while a route is shown, so that the route stands out. */
 const SHARES: Record<string, number> = {
-  drawing: 0.45, terrain: 0.7, far: 0.7, areas: 0.4, 'runs-casing': 0.3, runs: 0.35, 'lifts-casing': 0.3, lifts: 0.35, stations: 0.45,
-  restaurants: 0.5, 'run-directions': 0.4, 'place-names': 0.6, 'peak-marks': 0.6, 'peak-names': 0.6, 'run-names': 0.5, 'lift-names': 0.5,
+  drawing: 0.45, terrain: 0.7, far: 0.7, areas: 0.4, 'runs-casing': 0.3, runs: 0.35, 'lifts-casing': 0.3, lifts: 0.35, stations: 0.45, 'stations-far': 0.45, 'lift-badges': 0.45,
+  restaurants: 0.5, 'run-directions': 0.4, 'peak-marks': 0.6, 'peak-names': 0.6, 'run-names': 0.5, 'lift-names': 0.5,
 }
 export const stepBack = (layers: LayerSpecification[]): LayerSpecification[] =>
   layers.map((layer) => withinReach(layer.id in SHARES ? { ...layer, metadata: { share: SHARES[layer.id] } } : layer))

@@ -1,9 +1,10 @@
-import type { ExpressionSpecification } from 'maplibre-gl'
+import type { CircleLayerSpecification, ExpressionSpecification } from 'maplibre-gl'
 import { farBox } from '../../core/far.ts'
 import type { ResortPack } from '../../core/resort.ts'
 import type { Scenery } from '../../core/scenery.ts'
 import { ACCURACY_LAYER, directions, EDGE, pathLayers, byZoom, growing, ROUTE_NAMES, routeLayers, stepBack, FONT, GLOW, LIFT_COLOUR, resortSources, RUN_EDGE, RUN_MIDDLE, RUN_NAME, type Width } from './layers.ts'
 import type { Heights } from '../resorts.ts'
+import { badgeName, TOILETS, type Badge } from './badges.ts'
 import { heightSource, SKY, tiltable } from './heights.ts'
 import { createScaleView, type MapView } from './map-view.ts'
 import { createScenery } from './scenery.ts'
@@ -11,11 +12,17 @@ import { createScenery } from './scenery.ts'
 /** The plainer mountains all around, which show only when leaning back. */
 const SHADE = 'shade'
 const CABLE_COLOUR = '#23262f'
-const TOILETS = '#0f766e'
-const FOOD = '#c2410c'
+/** Nearer than this, a lift's foot has a badge; further out, there would be too many. */
+const BADGES_FROM = 13.3
+const STOP_RING = '#7a35b5'
 
 /** The layers that show where to eat, and the toilets. */
-export const PLACE_LAYERS = ['restaurants', 'place-names']
+export const PLACE_LAYERS = ['restaurants']
+
+const stops = (id: string, foot: boolean): CircleLayerSpecification => ({
+  id, type: 'circle', source: 'stations', filter: ['==', ['get', 'foot'], foot],
+  paint: { 'circle-radius': byZoom(1.8, 3.4), 'circle-color': '#fff', 'circle-stroke-color': STOP_RING, 'circle-stroke-width': byZoom(1.1, 1.9) },
+})
 
 export interface PisteMap extends MapView {
   /** Stands trees, buildings and working lifts on the map, or clears them away. */
@@ -102,25 +109,19 @@ export function createPisteMap(container: HTMLElement, pack: ResortPack, up: num
       ACCURACY_LAYER,
       // What stands on the mountain goes here: over the lines, and under everything there is to read.
       directions(PICKED, 110, true),
-      {
-        id: 'stations', type: 'circle', source: 'stations',
-        paint: {
-          'circle-radius': byZoom(3.5, 6), 'circle-color': '#fff',
-          'circle-stroke-color': CABLE_COLOUR, 'circle-stroke-width': byZoom(2, 3),
-        },
-      },
-      {
-        id: 'restaurants', type: 'circle', source: 'places', minzoom: 13.5,
-        filter: ['in', ['get', 'kind'], ['literal', ['restaurant', 'toilets']]],
-        paint: { 'circle-radius': 6, 'circle-color': ['match', ['get', 'kind'], 'toilets', TOILETS, FOOD], 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 },
-      },
+      // Where a lift lets them off: a small dot, as a stop on Apple Maps. Far out, where it starts is one too.
+      stops('stations', false),
+      { ...stops('stations-far', true), maxzoom: BADGES_FROM },
       directions(RUN, 110),
       {
-        id: 'place-names', type: 'symbol', source: 'places', minzoom: 14,
+        id: 'restaurants', type: 'symbol', source: 'places', minzoom: 13.5,
         filter: ['in', ['get', 'kind'], ['literal', ['restaurant', 'toilets']]],
         layout: {
-          'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': 13,
-          'text-variable-anchor': ['top', 'bottom', 'left', 'right'], 'text-radial-offset': 0.8,
+          // Where there is no room for all of them, some wait until the map is closer: they never pile up. Toilets first.
+          'icon-image': ['match', ['get', 'kind'], 'toilets', badgeName('toilets'), badgeName('restaurant')],
+          'icon-size': byZoom(0.6, 0.85), 'icon-padding': 0, 'symbol-sort-key': ['match', ['get', 'kind'], 'toilets', 0, 1],
+          'text-field': ['step', ['zoom'], '', 14, ['get', 'name']], 'text-font': FONT, 'text-size': 13, 'text-optional': true,
+          'text-variable-anchor': ['top', 'bottom', 'left', 'right'], 'text-radial-offset': 1,
         },
         paint: { 'text-color': ['match', ['get', 'kind'], 'toilets', TOILETS, '#9a3412'], ...GLOW },
       },
@@ -169,8 +170,14 @@ export function createPisteMap(container: HTMLElement, pack: ResortPack, up: num
         layout: {
           'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': byZoom(14, 18), 'text-letter-spacing': 0.02,
           'text-max-width': 8, 'text-pitch-alignment': 'viewport', 'symbol-sort-key': 0,
+          'text-variable-anchor': ['center', 'bottom', 'top', 'left', 'right'], 'text-radial-offset': 0.9,
         },
         paint: { 'text-color': '#3a3a3c', ...GLOW, 'text-halo-width': 2 },
+      },
+      // Where they get on, with a picture of the kind of lift. Always there, and other names and places make room for it.
+      {
+        id: 'lift-badges', type: 'symbol', source: 'stations', minzoom: BADGES_FROM, filter: ['get', 'foot'],
+        layout: { 'icon-image': ['concat', badgeName('' as Badge), ['get', 'type']], 'icon-size': byZoom(0.6, 0.95), 'icon-allow-overlap': true, 'icon-padding': 0 },
       },
       ROUTE_NAMES(13, 19),
     ]),
