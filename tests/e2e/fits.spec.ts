@@ -18,6 +18,8 @@ test('nothing to press runs off the side, on any screen, with gloves or without'
   await page.goto(app.url)
   await ready(page)
   await expect(page.locator('#here')).toBeVisible()
+  // Other phones' lettering is a little wider than this computer's.
+  await page.addStyleTag({ content: 'body * { letter-spacing: 0.3px }' })
   const menu = page.locator('#open-about')
   for (const gloves of [false, true]) {
     const look = async (name: string) => {
