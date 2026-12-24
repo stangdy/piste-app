@@ -57,6 +57,8 @@ export interface Action {
   colour?: string
   /** A small dot of this colour on its corner, as a reminder, such as maps not yet saved. */
   badge?: string
+  /** A number in it, as how many are new. */
+  badgeText?: string
   /** Shows only its symbol, as on the page, where it has no words of its own; `label` is for screen readers. */
   icon?: boolean
   /** A few words of its own in a circle, as a preview's speed: `face` is what shows, `label` is for screen readers. */
@@ -81,6 +83,8 @@ export interface Row extends Action {
   detail?: string
   /** A word or two in green beside its name, as "Recommended". */
   tag?: string
+  /** Amber for something still to go, red for something new; green if not said. */
+  tagTone?: 'waiting' | 'news'
   /** A letter in a circle, as a friend's initial. */
   letter?: string
   image?: string
@@ -175,6 +179,7 @@ const action = (part: Part, label = labelOf(part)): Action => ({
   ...(symbolOf(part) && { symbol: symbolOf(part) }),
   ...(part.colour && { colour: part.colour }),
   ...(part.attrs['data-badge'] && { badge: part.attrs['data-badge'] }),
+  ...(part.attrs['data-badge-text'] && { badgeText: part.attrs['data-badge-text'] }),
 })
 
 /** The buttons in a pop-out menu, in order, however deep. */
@@ -231,6 +236,7 @@ function row(part: Part): Row {
     ...(detail && detail.text !== label && { detail: detail.text }),
     ...(letter && { letter: letter.text }),
     ...(tag && { tag: tag.text }),
+    ...((tag?.attrs['data-tone'] === 'waiting' || tag?.attrs['data-tone'] === 'news') && { tagTone: tag.attrs['data-tone'] }),
     ...(image && { image }),
     ...(on && { on }),
     ...(styleOf(part) === 'danger' && { danger: true }),

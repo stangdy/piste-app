@@ -17,6 +17,18 @@ export interface Problem {
   picture?: string
 }
 
+/** What has become of a report. `received` until someone has looked. */
+export const STATES = ['received', 'looking', 'fixed', 'closed'] as const
+export type State = (typeof STATES)[number]
+
+/** What whoever sent a report is told about it: never the report itself. */
+export interface Answer {
+  state: State
+  reply?: string
+  /** When it last changed, by the relay's clock. Milliseconds. */
+  at: number
+}
+
 /** Reports are wiped after this long. Milliseconds. */
 export const KEEP_PROBLEM = 90 * 24 * 60 * 60 * 1000
 export const MOST_WORDS = 2000
@@ -45,4 +57,52 @@ export function readProblem(value: unknown): Problem | null {
     ...(placed && { at: { lat, lon } }),
     ...(typeof picture === 'string' && picture.length <= MOST_PICTURE && JPEG.test(picture) && { picture }),
   }
+}
+
+export const MOST_REPLY = 1000
+/** As many as a phone may ask about at once. */
+export const MOST_ASKED = 30
+
+/** A state and perhaps some words in reply, cut to size; null if it isn't one. */
+export function readAnswer(value: unknown, at: number): Answer | null {
+  if (typeof value !== 'object' || value === null) return null
+  const { state, reply } = value as Record<string, unknown>
+  const known = STATES.find((each) => each === state)
+  if (!known) return null
+  const words = typeof reply === 'string' ? reply.trim().slice(0, MOST_REPLY) : ''
+  return { state: known, ...(words && { reply: words }), at }
+}
+
+/** A report as the phone that wrote it remembers it. */
+export interface Mine {
+  id: string
+  text: string
+  written: number
+  sent: boolean
+  answer: Answer | null
+  /** The time of the last answer they have looked at; 0 for none. */
+  seen: number
+}
+
+export function isMine(value: unknown): value is Mine[] {
+  return Array.isArray(value) && value.every((each) => {
+    if (typeof each !== 'object' || each === null) return false
+    const { id, text, written, sent, answer, seen } = each as Record<string, unknown>
+    const told = answer === null || (typeof answer === 'object' && readAnswer(answer, 0) !== null && typeof (answer as Answer).at === 'number')
+    return typeof id === 'string' && typeof text === 'string' && typeof written === 'number' && typeof sent === 'boolean' && typeof seen === 'number' && told
+  })
+}
+
+/** Something about it has changed since they last looked. */
+export const isNews = ({ answer, seen }: Mine) => answer !== null && answer.state !== 'received' && answer.at > seen
+
+/** What the relay said about each, added to what the phone remembers. One it says nothing of stays as it was. */
+export function withAnswers(mine: readonly Mine[], answers: unknown): Mine[] {
+  const told = (typeof answers === 'object' && answers !== null ? answers : {}) as Record<string, unknown>
+  return mine.map((each) => {
+    const given = Object.hasOwn(told, each.id) ? told[each.id] : undefined
+    const at = (given as Answer | undefined)?.at
+    const answer = typeof at === 'number' && Number.isFinite(at) ? readAnswer(given, at) : null
+    return answer ? { ...each, sent: true, answer } : each
+  })
 }

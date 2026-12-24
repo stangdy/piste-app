@@ -33,7 +33,7 @@ const source: Source = {
   heights: Object.fromEntries(Object.values(points).map((p) => [coordinateKey(p), p.ele])),
 }
 const config = (more: Partial<ResortConfig>): ResortConfig => ({
-  id: 'test', name: 'Test', bbox: [44.99, 6.99, 45.02, 7.03], boundaryWay: 100, elevation: 'ign', joinDistance: 40,
+  id: 'test', name: 'Test', bbox: [44.99, 6.99, 45.02, 7.03], boundaryWay: 100, elevation: 'ign', ignDate: '2026-12-21', joinDistance: 40,
   lifts: { Alpha: [], Beta: [], Carpet: [] }, toiletsAtLifts: [], emergency: [], timeZone: 'Europe/Paris',
   liftHours: null, liftFeed: null, webcams: [], baseMaps: [], ...more,
 })

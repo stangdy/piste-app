@@ -170,7 +170,7 @@ export function createWebPlatform(win: Window = window): Platform {
       // iPhones keep this to themselves.
       modest: () => ((nav as Navigator & { deviceMemory?: number }).deviceMemory ?? Infinity) < ENOUGH_MEMORY,
       installed: () => false,
-      describe: () => nav.userAgent,
+      describe: () => Promise.resolve(`Website${win.matchMedia('(display-mode: standalone)').matches ? ', from the home screen' : ''}, ${nav.userAgent}`),
     },
 
     ask: async ({ title, message }) => window.confirm(`${title}\n\n${message}`),

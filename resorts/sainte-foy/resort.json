@@ -4,6 +4,7 @@
   "bbox": [45.54, 6.85, 45.62, 6.98],
   "boundaryWay": 601128808,
   "elevation": "ign",
+  "ignDate": "2026-12-23",
   "joinDistance": 40,
   "lifts": {
     "Grand Plan": ["TSD Grand Plan"],

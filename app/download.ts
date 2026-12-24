@@ -1,6 +1,7 @@
 import type { Box, ResortPack } from '../core/resort.ts'
 import { t } from './i18n.ts'
 import { tilesCovering, tileUrl } from '../core/tiles.ts'
+import { remind } from './reminders.ts'
 import { byId } from './dom.ts'
 import type { Heights } from './resorts.ts'
 import type { Platform, Stop } from './platform/types.ts'
@@ -86,8 +87,7 @@ export async function setUpDownload(platform: Platform, sizes: Map<string, numbe
       button.replaceChildren(t('Save maps offline'), recommended)
     }
     // A dot on the menu button, until they're saved.
-    if (button.hidden || running) delete byId('open-about').dataset['badge']
-    else byId('open-about').dataset['badge'] = '#34c759'
+    remind('maps', button.hidden || running ? null : { colour: '#34c759' })
     status.textContent = done
       ? t('Satellite and topo maps saved')
       : problem || (percent > 0 ? t('Maps {percent}% saved', { percent }) : t('Satellite and topo maps not saved yet'))

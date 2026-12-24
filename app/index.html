@@ -334,6 +334,36 @@
       <a id="sos-w3w" class="soft-link" target="_blank" rel="noopener" hidden>Show my what3words address ›</a>
     </dialog>
 
+    <dialog id="credits" aria-labelledby="credits-title">
+      <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><h1 id="credits-title">Map credits</h1></form>
+      <h2>OpenStreetMap</h2>
+      <p>Runs, lifts, places and their names. © OpenStreetMap contributors, available under the Open Database Licence (ODbL).</p>
+      <p id="credits-osm" class="status"></p>
+      <a class="soft-link" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap’s licence ›</a>
+      <h2>IGN</h2>
+      <p>Satellite and topo maps, heights, roads, buildings and trees. © IGN, under its open licence (Licence Ouverte 2.0).</p>
+      <p id="credits-ign" class="status"></p>
+      <a class="soft-link" href="https://cartes.gouv.fr/decouvrir/rechercher-une-donnee/" target="_blank" rel="noopener">IGN’s data and its dates ›</a>
+      <p id="credits-official" class="status" hidden></p>
+    </dialog>
+
+    <dialog id="reports" aria-labelledby="reports-title">
+      <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><h1 id="reports-title">Your reports</h1></form>
+      <ul id="report-list" data-card="rows"></ul>
+      <button id="report-new" type="button">Report a problem</button>
+      <p data-tone="small">Kept on this phone for 90 days.</p>
+    </dialog>
+
+    <dialog id="report-about" aria-labelledby="report-state">
+      <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><h1 id="report-state"></h1></form>
+      <p id="report-when" class="status"></p>
+      <h2 id="report-reply-title">Reply</h2>
+      <p id="report-reply"></p>
+      <h2>What you said</h2>
+      <p id="report-said"></p>
+      <button id="report-all" class="plain" type="button">All your reports</button>
+    </dialog>
+
     <dialog id="report" aria-labelledby="report-title">
       <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><h1 id="report-title">Report a problem</h1></form>
       <p class="status">For something wrong with the app. In an emergency, use SOS instead.</p>
@@ -359,21 +389,20 @@
       <button id="open-report" class="plain" type="button" data-card="row" data-symbol="exclamationmark.bubble.fill" data-colour="#ff375f">Report a problem</button>
       <div class="group">
         <label class="toggle">Glove mode<input class="glove switch" type="checkbox" role="switch" /></label>
-        <div class="setting" role="radiogroup" aria-labelledby="detail-title" aria-describedby="detail-note">
+        <div class="setting" role="radiogroup" aria-labelledby="detail-title">
           <p id="detail-title">3D detail</p>
           <div class="segments">
             <label><input type="radio" name="detail" value="auto" />Automatic</label>
             <label><input type="radio" name="detail" value="on" />On</label>
             <label><input type="radio" name="detail" value="off" />Off</label>
           </div>
-          <p id="detail-note"></p>
         </div>
       </div>
       <p id="connection" class="status"></p>
       <p id="offline-ready" class="status">Preparing for offline use…</p>
       <p id="maps-ready" class="status"></p>
       <p id="version" data-tone="small"></p>
-      <p id="credits" data-tone="small"></p>
+      <button id="open-credits" class="plain" type="button">Map credits</button>
     </dialog>
     <script type="module" src="/main.ts"></script>
   </body>

@@ -32,7 +32,7 @@ Decisions so far, gathered from feedback. Follow them in every change; ask befor
 - Every card has the grabber to slide it down; no ✕ where sliding does the job.
 - Text stays normal size unless glove mode is on. Big figures are only for the route summary (as in Apple Maps' trip card); a run's or a lift's figures are details: normal size, spread across and centred, whether there are three or four.
 - The Where to card holds only the search bar, the menu button and four shortcuts (Home, Piste, Lift, Pin). Their round icons match the search's own (same colours, symbols and size). Difficulty lives in the menu.
-- The Where to card and the search are one card. Everywhere they can go is listed below the shortcuts, always there past the card's foot: pulling the card up, or tapping the bar or Piste or Lift, only uncovers more of it. Nothing in it moves, fades in or is drawn anew. Typing puts the title and shortcuts away so results have the room; the menu button is a cross while the list shows.
+- The Where to card and the search are one card. Everywhere they can go is listed below the shortcuts, always there past the card's foot: pulling the card up, or tapping the bar or Piste or Lift, only uncovers more of it. Nothing in it moves, fades in or is drawn anew. Typing puts the title and shortcuts away so results have the room; the menu button stays, pulled up or not, and is a cross only while they are typing or have something typed.
 - A card opened from another changes into it in place, with a cross-fade:
   - never close one and open the next;
   - never let pieces slide in from below;
@@ -46,7 +46,7 @@ Decisions so far, gathered from feedback. Follow them in every change; ask befor
 - Save maps offline lives in the menu, with "Recommended" in a small green capsule; until the maps are saved, a small green dot sits on the menu button. The size isn't shown.
 - Favourites: a run's or lift's card has "Add to favourites" with just a star beside Directions, under its name: empty, and filled once it is a favourite. No words on it. The same star is on the way-there card, so a favourite can be unstarred from there.
 - Saved, in the menu, is like Apple Maps' Places: Favourites, then Home and your pins, each a row with its coloured icon. Tapping one dissolves the sheet into that run's card; nothing slides.
-- Every card is exactly as tall as what it shows: no empty space below the last row. Never give a card or sheet a minimum height that is more than its contents (a 200-point minimum once padded short cards such as Saved). When adding a short card, look at its bottom edge in the simulator.
+- Every card is exactly as tall as what it shows: no empty space below the last row. Never give a card or sheet a minimum height that is more than its contents (a 200-point minimum once padded short cards such as Saved). When adding a short card, look at its bottom edge in the simulator. The phone adds room for the home bar below a sheet's own height, so take it off again. The one exception is a card of a line and a row of buttons: any shorter than 110 points and the phone narrows it and cuts off its foot.
 - A run's or lift's card puts its buttons (Directions, Favourite) straight under the name, as Apple Maps does, then how long to get there, then the details.
 - Anything you can go to can be a favourite: runs and lifts from their card, restaurants, toilets and other places from their way-there card. Saved lists them all with their own icons.
 - The Directions button always says Directions. If the way needs a run harder than they chose, pressing it shows the phone's own alert ("Go with a harder run?", Cancel / Show the way) rather than changing the button's words.
@@ -66,3 +66,8 @@ Decisions so far, gathered from feedback. Follow them in every change; ask befor
 
 - A beginners' run or lift (under 200 m) is seen from nearer and from higher up in 3D than the rest, or it is lost behind the houses.
 - Web: during a preview the title has a line of its own, so the End button never leaves a narrow screen. A panel's title gets a white backing once the panel is scrolled.
+- The menu button carries one reminder at a time, the most pressing: a red number for answers not yet read, an amber dot while a report waits to send, a green dot for maps not yet saved. It goes by itself once there is nothing to do. The same words, in the same colours, stand beside the line in the menu.
+- Anything that can be pulled follows the finger from the first touch, and carries on at its speed when let go: never an animation that waits for the finger to lift. The turn banner's steps fan out from under it this way, as in Apple Maps, and only as many as fit above the card at the foot.
+- A card on its way out goes by its own height, not the next card's. A flash that shows only now and then is found by opening and closing the cards a dozen times on film and counting.
+- Your own marker and your friends' fade to a quarter, gently, while a mountain stands in front of them in 3D, as on Apple Maps. Pins and the end of a route stay in full view: they are what you are looking for.
+- The map names OpenStreetMap and IGN on screen at all times. Map credits, at the foot of the menu, says what comes from whom and from when, with a link to each licence.

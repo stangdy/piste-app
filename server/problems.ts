@@ -1,7 +1,7 @@
-import { KEEP_PROBLEM, readProblem, type Problem } from '../core/problem.ts'
+import { KEEP_PROBLEM, MOST_ASKED, readAnswer, readProblem, type Answer, type Problem } from '../core/problem.ts'
 
 /** A report as kept: with when it came, by the relay's clock. */
-export type Kept = Problem & { time: number }
+export type Kept = Problem & { time: number; answer?: Answer }
 
 /** Where reports are kept, apart from anything of the friends'. */
 export interface Problems {
@@ -28,20 +28,36 @@ function same(a: string, b: string): boolean {
   return differs === 0
 }
 
+const read = async (request: Request): Promise<unknown> => {
+  const text = await request.text()
+  try {
+    return text.length <= LONGEST ? JSON.parse(text) : null
+  } catch {
+    return null
+  }
+}
+
 /**
- * Anyone may send a report (POST). Only whoever has the key may read them (GET, or GET and DELETE with an id);
- * with no key set, nobody can. Nothing sent is ever shown to another user.
+ * How far some reports have got, for the phone that sent them: it alone knows their ids, which can't be guessed.
+ * Only the state and the reply, never what was reported. Asked for in the body, so ids stay out of addresses.
+ */
+export async function answerStatus(request: Request, store: Problems): Promise<Response> {
+  if (request.method !== 'POST') return reply(405, { error: 'method' })
+  const body = await read(request)
+  const ids = typeof body === 'object' && body !== null ? (body as { ids?: unknown }).ids : undefined
+  if (!Array.isArray(ids) || ids.length > MOST_ASKED) return reply(400, { error: 'bad ids' })
+  const answers: Record<string, Answer> = {}
+  for (const { id, time, answer } of await store.all()) if (ids.includes(id)) answers[id] = answer ?? { state: 'received', at: time }
+  return reply(200, { answers })
+}
+
+/**
+ * Anyone may send a report (POST). Only whoever has the key may read them (GET, or GET and DELETE with an id)
+ * or answer one (PUT with an id); with no key set, nobody can. Nothing sent is ever shown to another user.
  */
 export async function answerProblems(request: Request, store: Problems, now: number, key: string | undefined, id: string | null): Promise<Response> {
   if (request.method === 'POST' && id === null) {
-    const text = await request.text()
-    let body: unknown = null
-    try {
-      if (text.length <= LONGEST) body = JSON.parse(text)
-    } catch {
-      // Not a report.
-    }
-    const problem = readProblem(body)
+    const problem = readProblem(await read(request))
     if (!problem) return reply(400, { error: 'bad report' })
     const kept = await store.all()
     // Sent again because the answer never arrived.
@@ -60,6 +76,12 @@ export async function answerProblems(request: Request, store: Problems, now: num
   if (request.method === 'DELETE') {
     await store.remove(id)
     return reply(200, { ok: true })
+  }
+  if (request.method === 'PUT') {
+    const answer = readAnswer(await read(request), now)
+    if (!answer) return reply(400, { error: 'bad answer' })
+    await store.put({ ...found, answer })
+    return reply(200, { answer })
   }
   return request.method === 'GET' ? reply(200, found) : reply(405, { error: 'method' })
 }

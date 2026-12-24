@@ -40,6 +40,8 @@ export interface ResortConfig {
   boundaryWay: number
   /** Where height data comes from. 'ign' covers France. */
   elevation: 'ign'
+  /** The day the heights, roads, buildings and trees were last taken from there, for the credits. */
+  ignDate: string
   /** Ends further than this from any line are reported, not joined. Metres. */
   joinDistance: number
   /** Lift names as mapped, with other names used for them. The build fails if one is missing. */
@@ -162,6 +164,8 @@ export interface ResortPack {
   terrain: Box
   /** When the OpenStreetMap data was current. */
   mapDate: string
+  /** When the heights, roads, buildings and trees were last taken from IGN: a day, as 2026-12-23. */
+  ignDate: string
   attribution: string[]
   baseMaps: BaseMap[]
   liftAliases: Record<string, string[]>

@@ -34,6 +34,7 @@ import { setUpWebcams } from './webcams.ts'
 import { surroundings } from './views/map-view.ts'
 import { setUpSheet } from './sheet.ts'
 import { useNativeCards } from './native-cards.ts'
+import { setUpCredits } from './credits.ts'
 import { setUpReport } from './report.ts'
 import { setUpSos } from './sos.ts'
 import { createPisteMap } from './views/piste-map.ts'
@@ -86,7 +87,7 @@ const { pack, terrainUrl, heights, scenery, pictures } = await loadResort(resort
 const detail = await setUpDetail(platform)
 // Blurring what is behind the controls is work too, so phones that can't keep up get nearly solid ones.
 detail.onScenery((rich) => document.body.classList.toggle('glass', rich))
-byId('credits').textContent = [...pack.attribution, ...pack.baseMaps.map((base) => base.attribution), pack.official?.credit ?? []].flat().join('. ')
+setUpCredits(pack)
 
 // Every map has the same direction at the top as the resort's drawing, or switching would turn people round.
 const up = pack.official ? normalise(-createDrawnMap(pack.official.traces).north) : 0

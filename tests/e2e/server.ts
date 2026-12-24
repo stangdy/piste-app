@@ -23,7 +23,7 @@ export interface AppServer {
   /** Makes the service worker differ, as a new release would. */
   release(): void
   /** Problem reports, as they arrive. While `down`, they get no answer, as without signal. */
-  reports: { got: Record<string, unknown>[]; down: boolean }
+  reports: { got: Record<string, unknown>[]; down: boolean; answers: Record<string, unknown> }
   /** Takes the server away completely, so nothing can come from the network. */
   stop(): Promise<void>
 }
@@ -31,10 +31,14 @@ export interface AppServer {
 /** Serves the build from a subfolder, as GitHub Pages does. */
 async function startServer(): Promise<AppServer> {
   let releases = 0
-  const reports: AppServer['reports'] = { got: [], down: false }
+  const reports: AppServer['reports'] = { got: [], down: false, answers: {} }
   const server = createServer(async (request, response) => {
     const { pathname } = new URL(request.url ?? '/', 'http://localhost')
     const name = pathname.slice(BASE.length) || 'index.html'
+    if (name === 'api/reports/status' && request.method === 'POST') {
+      if (reports.down) return void request.socket.destroy()
+      return void response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ answers: reports.answers }))
+    }
     if (name === 'api/reports' && request.method === 'POST') {
       if (reports.down) return void request.socket.destroy()
       let body = ''

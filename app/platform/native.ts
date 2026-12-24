@@ -110,6 +110,7 @@ interface CardPanelPlugin {
   share(options: { title: string; url: string }): Promise<{ shared: boolean }>
   copy(options: { text: string }): Promise<void>
   picture(): Promise<{ picture: string }>
+  device(): Promise<{ model: string; system: string }>
   /** The phone's own opening (MainViewController.swift): shown if not already, and lifted away. */
   opening(): Promise<void>
   opened(): Promise<void>
@@ -352,7 +353,10 @@ export function createNativePlatform(win: Window = window): Platform {
     device: {
       ...web.device,
       installed: () => true,
-      describe: () => `iPhone app, ${web.device.describe()}`,
+      describe: async () => {
+        const phone = await Panel.device().catch(() => null)
+        return `iPhone app, ${phone ? `${phone.model}, iOS ${phone.system}` : await web.device.describe()}`
+      },
       picture: async () => (await Panel.picture().catch(() => null))?.picture ?? null,
     },
   }

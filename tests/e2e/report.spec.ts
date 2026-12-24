@@ -5,7 +5,9 @@ test.use({ permissions: ['geolocation'], geolocation: { latitude: 45.578098, lon
 
 const open = async (page: Page) => {
   await page.getByRole('button', { name: 'Menu and SOS' }).filter({ visible: true }).click()
-  await page.getByRole('button', { name: 'Report a problem' }).click()
+  await page.locator('#open-report').click()
+  // Once there are some, the list comes first.
+  if (await page.locator('#reports').isVisible()) await page.locator('#report-new').click()
   await expect(page.locator('#report')).toBeVisible()
 }
 
@@ -27,7 +29,7 @@ test('a report says only what was chosen, waits without signal, and goes once', 
   await page.getByRole('button', { name: 'Send' }).click()
   await expect(page.locator('#notice')).toContainText('Report sent')
   expect(got).toHaveLength(1)
-  expect(got[0]).toMatchObject({ text: 'The map went blank', about: { resort: 'sainte-foy' } })
+  expect(got[0]).toMatchObject({ text: 'The map went blank', about: { resort: 'sainte-foy', device: expect.stringMatching(/^Website, Mozilla/) } })
   expect(got[0]).not.toHaveProperty('at')
   expect(got[0]).not.toHaveProperty('picture')
 
@@ -48,4 +50,53 @@ test('a report says only what was chosen, waits without signal, and goes once', 
   await page.waitForTimeout(4000)
   // One sent again, as the page closed before it heard back, has the same id, and the relay counts it once.
   expect(new Set(got.map(({ id }) => id)).size).toBe(2)
+})
+
+test('shows how each report is getting on, and says when there is an answer', async ({ page, app }, testInfo) => {
+  test.slow()
+  const menu = page.getByRole('button', { name: 'Menu and SOS' }).filter({ visible: true })
+  const badge = page.locator('#open-about')
+  await page.goto(app.url)
+  await ready(page)
+  app.reports.down = true
+  await open(page)
+  await page.locator('#report-text').fill('The map went blank by the lift')
+  await page.getByRole('button', { name: 'Send' }).click()
+  await expect(page.locator('#notice')).toContainText('Report saved')
+  await expect(badge).toHaveAttribute('data-badge', '#ff9f0a')
+  await expect(badge).not.toHaveAttribute('data-badge-text')
+  await menu.click()
+  await expect(page.locator('#open-report')).toContainText('Report a problem')
+  await expect(page.locator('#open-report mark')).toHaveText('Waiting to send')
+  await page.screenshot({ path: testInfo.outputPath('menu-waiting.png') })
+  await page.locator('#open-report').click()
+  const line = page.locator('#report-list button')
+  await expect(line).toContainText(/The map went blank by the lift.*Waiting to send/)
+
+  // Signal again: it goes, and the reminder with it.
+  app.reports.down = false
+  await page.reload()
+  await expect.poll(() => app.reports.got.length, { timeout: 30_000 }).toBeGreaterThan(0)
+  await expect(badge).not.toHaveAttribute('data-badge', '#ff9f0a')
+
+  // Answered: a number on the button, until it has been read.
+  const id = String(app.reports.got[0]!['id'])
+  app.reports.answers = { [id]: { state: 'fixed', reply: 'Thank you. It is mended in the next version.', at: Date.now() } }
+  await page.reload()
+  await expect(badge).toHaveAttribute('data-badge-text', '1', { timeout: 30_000 })
+  await page.screenshot({ path: testInfo.outputPath('badge.png') })
+  await menu.click()
+  await expect(page.locator('#open-report mark')).toHaveText('1 new')
+  await page.locator('#open-report').click()
+  await expect(line).toContainText('Resolved')
+  await expect(line.locator('mark')).toHaveText('New')
+  await page.screenshot({ path: testInfo.outputPath('list.png') })
+  await line.click()
+  await expect(page.locator('#report-about')).toContainText('Thank you. It is mended in the next version.')
+  await expect(page.locator('#report-said')).toHaveText('The map went blank by the lift')
+  await page.screenshot({ path: testInfo.outputPath('answer.png') })
+  await expect(badge).not.toHaveAttribute('data-badge-text')
+  await page.reload()
+  await page.waitForTimeout(3000)
+  await expect(badge).not.toHaveAttribute('data-badge-text')
 })
