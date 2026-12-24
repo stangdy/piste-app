@@ -115,6 +115,7 @@ export function useNativeCards(platform: Platform): void {
     if ((part.tag === 'p' || part.tag === 'li') && element.querySelector('.sign')) part.pieces = piecesOf(element)
     const picture = pictureOf(element)
     if (picture) part.image = picture
+    if (element instanceof HTMLTextAreaElement) part.attrs['value'] = element.value
     if (element instanceof HTMLInputElement) {
       part.attrs['value'] = element.value
       part.checked = element.checked
@@ -129,7 +130,12 @@ export function useNativeCards(platform: Platform): void {
 
   /** The card for now, as last sent, and which card it was. */
   let sent = ''
-  let sentName = ''
+  let sentAbout = ''
+  /** What the card is about: another run's is a new card, though it looks alike, and opens to its usual height. */
+  const about = () => {
+    const named = ['line', 'preview'].includes(mode()) ? byId(CARDS[mode()]!).querySelector('.heading')?.textContent : null
+    return named ? `${mode()}:${named.replace(/\s+/g, ' ').trim()}` : mode()
+  }
   /** A new card makes the panel grow or shrink; once it has settled, the map fits what the card is about into the room left. */
   let refit = false
   let settling: ReturnType<typeof setTimeout> | undefined
@@ -148,7 +154,7 @@ export function useNativeCards(platform: Platform): void {
   // CardPanelPlugin.swift's half way, less the home bar's gap), which is where most are seen.
   let predicted: number | null = null
   setPanelComing(() => {
-    if (!shown || mode() === 'browse' || (mode() === sentName && !refit)) return null
+    if (!shown || mode() === 'browse' || (about() === sentAbout && !refit)) return null
     predicted = innerHeight * 0.55 - 30
     return predicted
   })
@@ -156,17 +162,17 @@ export function useNativeCards(platform: Platform): void {
     const holder = byId(CARDS[mode()] ?? 'browse')
     const part = read(holder)
     if (!part) return
-    const card = toCard(mode(), part, document.body.classList.contains('gloves'))
+    const card = { ...toCard(mode(), part, document.body.classList.contains('gloves')), about: about() }
     const json = JSON.stringify(card)
     if (json === sent) return
     sent = json
-    if (card.name !== sentName) {
+    if (card.about !== sentAbout) {
       refit = true
       // Framed once the panel stops moving; or soon, if it doesn't move at all.
       clearTimeout(settling)
       settling = setTimeout(settled, 400)
     }
-    sentName = card.name
+    sentAbout = card.about
     cards.show(card)
   }
   let queued = false
@@ -451,7 +457,7 @@ export function useNativeCards(platform: Platform): void {
     const element = found(event.id)
     if (!element) return
     if (event.type === 'input') {
-      if (!(element instanceof HTMLInputElement)) return
+      if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) return
       element.value = event.value
       element.dispatchEvent(new Event('input', { bubbles: true }))
       return

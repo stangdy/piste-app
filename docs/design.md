@@ -32,7 +32,7 @@ Decisions so far, gathered from feedback. Follow them in every change; ask befor
 - Every card has the grabber to slide it down; no ✕ where sliding does the job.
 - Text stays normal size unless glove mode is on. Big figures are only for the route summary (as in Apple Maps' trip card); a run's or a lift's figures are details: normal size, spread across and centred, whether there are three or four.
 - The Where to card holds only the search bar, the menu button and four shortcuts (Home, Piste, Lift, Pin). Their round icons match the search's own (same colours, symbols and size). Difficulty lives in the menu.
-- Pulled up past its height, the Where to card turns into the search on the way, as in Apple Maps: the search fades in through it, so nothing blank shows.
+- The Where to card and the search are one card. Everywhere they can go is listed below the shortcuts, always there past the card's foot: pulling the card up, or tapping the bar or Piste or Lift, only uncovers more of it. Nothing in it moves, fades in or is drawn anew. Typing puts the title and shortcuts away so results have the room; the menu button is a cross while the list shows.
 - A card opened from another changes into it in place, with a cross-fade:
   - never close one and open the next;
   - never let pieces slide in from below;
@@ -60,3 +60,9 @@ Decisions so far, gathered from feedback. Follow them in every change; ask befor
 - A preview's speed is a frosted circle in its card showing just the speed ("4×"), the size of the menu button, opening the phone's own menu of ½× to 8×, ticked at the current one, as video players do. No bars under the turn banner.
 
 - Lists people have made themselves (Saved) slide as in Mail: left to remove (red), right to share (blue), with the phone's own list and its full slide.
+
+- Check slides and drags slowly as well as quickly, frame by frame: a quick one hides a late start.
+- On iPhone, a list with lines that slide does its own scrolling, as Mail's; it never sits in a card that scrolls, which makes a slow slide start late and jump. Use `SlidingRow` and `LongList` (CardPanelPlugin.swift) for any new one, and try it long as well as short.
+
+- A beginners' run or lift (under 200 m) is seen from nearer and from higher up in 3D than the rest, or it is lost behind the houses.
+- Web: during a preview the title has a line of its own, so the End button never leaves a narrow screen. A panel's title gets a white backing once the panel is scrolled.

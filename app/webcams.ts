@@ -43,7 +43,7 @@ export function setUpWebcams(platform: Platform, pack: ResortPack) {
           link.href = camera.page
           link.target = '_blank'
           link.rel = 'noopener'
-          link.textContent = t('Open on the resort’s site ›')
+          link.textContent = t('Resort’s site ›')
           item.append(link)
         }
         return item

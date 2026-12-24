@@ -315,6 +315,8 @@
         <p id="friends-ends" class="status"></p>
         <button id="friends-invite" type="button">Invite friends</button>
         <label class="toggle">Share where I am<input id="friends-sharing" class="switch" type="checkbox" role="switch" /></label>
+        <label class="toggle">Let friends follow me live<input id="friends-live" class="switch" type="checkbox" role="switch" checked /></label>
+        <p id="friends-watched" class="status" hidden></p>
         <ul id="friends-list" data-card="rows"></ul>
         <button id="friends-leave" class="plain" type="button">Leave group</button>
       </div>
@@ -332,6 +334,18 @@
       <a id="sos-w3w" class="soft-link" target="_blank" rel="noopener" hidden>Show my what3words address ›</a>
     </dialog>
 
+    <dialog id="report" aria-labelledby="report-title">
+      <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><h1 id="report-title">Report a problem</h1></form>
+      <p class="status">For something wrong with the app. In an emergency, use SOS instead.</p>
+      <textarea id="report-text" rows="4" aria-label="What went wrong" placeholder="What happened, and what did you expect?"></textarea>
+      <label id="report-picture-line" class="toggle" hidden>Add a picture of the map<input id="report-picture" class="switch" type="checkbox" role="switch" /></label>
+      <p id="report-picture-note" class="status" hidden>The picture shows where you and your friends are.</p>
+      <label id="report-place-line" class="toggle">Add where I am<input id="report-place" class="switch" type="checkbox" role="switch" /></label>
+      <button id="report-send" type="button">Send</button>
+      <p id="report-note" class="status" role="status"></p>
+      <p data-tone="small">Your words go with the app’s version and the kind of phone you have. Deleted after 90 days.</p>
+    </dialog>
+
     <dialog id="about">
       <form class="heading" method="dialog"><button class="grab" type="submit" aria-label="Close"></button><h1>Ma Piste</h1></form>
       <button id="open-sos" type="button" data-tone="danger" data-symbol="cross.fill">SOS: get help</button>
@@ -342,6 +356,7 @@
       <button id="download" class="plain" type="button" data-card="row" data-symbol="arrow.down.circle.fill" data-colour="#34c759" hidden></button>
       <button id="open-saved" class="plain" type="button" data-card="row" data-symbol="star.fill" data-colour="#ff9f0a">Saved</button>
       <button id="open-webcams" class="plain" type="button" hidden data-card="row" data-symbol="video.fill" data-colour="#ff9f0a">Webcams</button>
+      <button id="open-report" class="plain" type="button" data-card="row" data-symbol="exclamationmark.bubble.fill" data-colour="#ff375f">Report a problem</button>
       <div class="group">
         <label class="toggle">Glove mode<input class="glove switch" type="checkbox" role="switch" /></label>
         <div class="setting" role="radiogroup" aria-labelledby="detail-title" aria-describedby="detail-note">

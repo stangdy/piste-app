@@ -13,6 +13,7 @@ function fakeView(zoom: number) {
     classList: { add: (c: string) => classes.add(c), remove: (c: string) => classes.delete(c) },
     setAttribute() {}, removeAttribute() {},
   } as unknown as HTMLElement
+  const chased: unknown[] = []
   const view: MapView = {
     container,
     camera: () => camera,
@@ -32,12 +33,12 @@ function fakeView(zoom: number) {
     },
     north: () => -(camera.bearing ?? 0),
     showPosition() {}, showHeading() {}, showPath() {}, showRoute() {}, showNames() {}, showLayers() {}, showDrawing() {}, onFrame() {}, resize() {},
-    pose: (next) => void (pose = next), frame() {}, reveal() {}, showPin() {}, showDestination() {}, glow() {}, onPoint() {}, onTap() {}, showSpot() {}, showShade() {}, showReach() {},
+    pose: (next) => void (pose = next), frame() {}, reveal() {}, chase: (at) => void chased.push(at), showPin() {}, showDestination() {}, glow() {}, onPoint() {}, onTap() {}, showSpot() {}, showShade() {}, showReach() {},
     showFriends() {},
     middle: () => ({ at: camera.centre, reach: 10 }),
     onMove: (listener) => void (moved = listener),
   }
-  return { view, pose: () => pose, drag: (next: Camera) => { camera = next; moved(true) } }
+  return { view, chased, pose: () => pose, drag: (next: Camera) => { camera = next; moved(true) } }
 }
 const fix = (lat: number, lon: number): Fix => ({ lat, lon, accuracy: 10, altitude: null, course: null, speed: null, time: 0 })
 const SKIER = fix(45.579, 6.91)
@@ -179,4 +180,14 @@ describe('switcher', () => {
     views.showPosition(fix(45.58, 6.92))
     expect(piste.view.camera()).toEqual(moved)
   })
+})
+
+it('keeps a friend in view until the map is moved by hand', () => {
+  const { piste, views } = setUp()
+  const since = views.hand()
+  views.chase(SKIER, { top: 0, bottom: 0 }, since)
+  expect(piste.chased).toHaveLength(1)
+  piste.drag({ centre: { lat: 45.6, lon: 6.9 }, zoom: 14, bearing: null })
+  views.chase(SKIER, { top: 0, bottom: 0 }, since)
+  expect(piste.chased).toHaveLength(1)
 })

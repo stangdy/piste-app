@@ -216,3 +216,14 @@ it('gives a line what sliding it either way offers', () => {
     { type: 'rows', items: [{ id: 'r', label: 'La Chapelle', detail: 'Run', share: { id: 's', label: 'Share' }, remove: { id: 'd', label: 'Remove' } }] },
   ])
 })
+
+it('gives a box for a few lines of writing room for them', () => {
+  expect(toBlocks(part('textarea', { id: 't', attrs: { placeholder: 'What happened?', value: 'It' } }))).toEqual([{ type: 'field', id: 't', label: 'What happened?', value: 'It', long: true }])
+})
+
+it('sets a step’s length to the right once, and leaves a run named in a sentence where it is', () => {
+  const step = part('li', { text: 'Ski Plan Bois400 m', pieces: [{ mark: '#00f' }, { text: 'Ski Plan Bois400\u00a0m' }] }, text('span', '400 m'))
+  expect(toBlocks(part('ol', {}, step))).toEqual([{ type: 'list', items: ['Ski Plan Bois'], pieces: [[{ mark: '#00f' }, { text: 'Ski Plan Bois' }]], details: ['400 m'] }])
+  const fact = part('li', { text: 'Runs from the top: L’Aiguille.' }, text('span', 'L’Aiguille'))
+  expect(toBlocks(part('ul', {}, fact))).toEqual([{ type: 'list', items: ['Runs from the top: L’Aiguille.'] }])
+})

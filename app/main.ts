@@ -21,6 +21,7 @@ import { setUpOffline } from './offline.ts'
 import { setUpPicker } from './picker.ts'
 import { setUpPins } from './pins.ts'
 import { createPlatform } from './platform/index.ts'
+import { fromHome, truly } from './platform/from-home.ts'
 import { setUpPosition } from './position.ts'
 import { liftVeil } from './veil.ts'
 import { savedLanguage, setLanguage, t, translatePage } from './i18n.ts'
@@ -33,6 +34,7 @@ import { setUpWebcams } from './webcams.ts'
 import { surroundings } from './views/map-view.ts'
 import { setUpSheet } from './sheet.ts'
 import { useNativeCards } from './native-cards.ts'
+import { setUpReport } from './report.ts'
 import { setUpSos } from './sos.ts'
 import { createPisteMap } from './views/piste-map.ts'
 import { createRealMap } from './views/real-map.ts'
@@ -69,6 +71,11 @@ addEventListener('panelsettled', () => {
   route.fit()
   lines.fit()
 })
+
+// A panel's title stays put as the rest slides under it, so it needs something behind it then.
+document.addEventListener('scroll', ({ target }) => {
+  if (target instanceof HTMLDialogElement) target.classList.toggle('scrolled', target.scrollTop > 4)
+}, { capture: true, passive: true })
 
 let noticeTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -107,11 +114,14 @@ setUpSaved(() => picker.favourites(), pins, {
   say,
 })
 const lines = setUpLines({ ask: (question) => platform.ask(question), pack, views, here, route, sun, liftsOpen, favourites, follow: () => position.follow() })
+/** For trying it out away from the mountains, in a build made for that: their movements, on the longest run. */
+const longest = pack.graph.edges.reduce((a, b) => (b.kind === 'run' && b.length > (a.kind === 'run' ? a.length : 0) ? b : a)).path
+const placed = import.meta.env.VITE_TEST_FROM_HOME ? fromHome(platform, longest[longest.length >> 1]!) : platform
 let found: () => void = () => {}
 const firstFix = new Promise<void>((resolve) => (found = resolve))
 const otherResort = setUpOtherResort(resort.id, resort.switchTo)
 const position = setUpPosition(
-  platform,
+  placed,
   pack,
   views,
   (fix, atResort) => {
@@ -127,14 +137,15 @@ const position = setUpPosition(
   () => void heading.ask(),
   route.onFollow,
 )
-setUpSos(platform, pack, position.real)
+setUpSos(platform, pack, () => truly(position.real()))
+void setUpReport({ platform, pack, real: () => truly(position.real()), version: __APP_VERSION__, say })
 const ready = (map: HTMLElement) =>
   new Promise<void>((resolve) => {
     const check = () => ('ready' in map.dataset ? resolve() : requestAnimationFrame(check))
     check()
   })
 liftVeil(Promise.all([ready(byId('piste-map')), ready(byId('real-map'))]).then(() => {}), firstFix)
-const friends = await setUpFriends({ platform, pack, views, real: position.real, show: pins.show, say })
+const friends = await setUpFriends({ platform: placed, pack, views, real: position.real, pins, say })
 picker.useGroup(() => friends.members(), (id) => friends.goTo(id))
 
 void setUpDownload(platform, resortTiles(pack, surroundings(pack), heights), pack.id, catalog.map(({ id }) => id).filter((id) => id !== pack.id))

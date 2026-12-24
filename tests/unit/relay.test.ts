@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { KEEP } from '../../core/friends'
+import { KEEP, WATCH } from '../../core/friends'
 import { answer, forApp, preflight, type Group, type Store } from '../../server/relay'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -73,6 +73,26 @@ it('can be started before anyone has a position, and says nothing of an end unti
   // Starting it again changes nothing.
   expect((await answer(ask('POST', { start: true, until: null }), store, 2000)).status).toBe(400)
   expect((await (await answer(ask('GET'), store, 3000)).json()).until).toBe(1000 + 7 * DAY)
+})
+
+it('tells only the one being watched live, by name, for as long as someone is watching', async () => {
+  const { store } = memory()
+  const alex = { secret: 'c'.repeat(32), id: 'd'.repeat(12), name: 'Alex', at: { lat: 45.6, lon: 6.9 } }
+  const post = async (who: object, time: number) => (await answer(ask('POST', who), store, time)).json()
+  await post(alex, 1000)
+  expect((await post({ ...sam, watch: alex.id }, 2000)).watchers).toEqual([])
+  expect((await post(alex, 3000)).watchers).toEqual(['Sam'])
+  // Nothing about it reaches the rest of the group.
+  const read = await (await answer(ask('GET'), store, 3000)).json()
+  expect(JSON.stringify(read)).not.toMatch(/watch/)
+  // Over once Sam looks elsewhere, or is no longer heard from.
+  expect((await post(alex, 2000 + WATCH)).watchers).toEqual([])
+  await post({ ...sam, watch: alex.id }, 60_000)
+  await post(sam, 61_000)
+  expect((await post(alex, 62_000)).watchers).toEqual([])
+  // Nobody watches themselves, and nonsense is left out.
+  expect((await post({ ...sam, watch: sam.id }, 63_000)).watchers).toEqual([])
+  expect((await answer(ask('POST', { ...sam, watch: 7 }), store, 64_000)).status).toBe(200)
 })
 
 describe('the iPhone app', () => {

@@ -100,6 +100,8 @@ export interface SearchSheet {
   searchable: SheetRow[]
   /** At most this many found. */
   most: number
+  /** Whether to begin with the keyboard up. */
+  typing: boolean
 }
 
 export interface SheetListener {
@@ -229,6 +231,10 @@ export interface Platform {
     modest(): boolean
     /** Whether the app's own files came installed, as from an app store, so need no service worker. */
     installed(): boolean
+    /** What kind of device and system it says it is, for a report of a problem. */
+    describe(): string
+    /** Only in the iPhone app: a picture of the map on screen, without any sheet over it, as a `data:` address. */
+    picture?(): Promise<string | null>
   }
   /** Asks a yes-or-no question, as the phone's own alert; true for yes. */
   ask(question: { title: string; message: string; yes: string; no: string }): Promise<boolean>

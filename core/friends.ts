@@ -22,6 +22,9 @@ export function readUntil(value: unknown, now: number): number | null | undefine
   return typeof value === 'number' && value > now && value <= now + LONGEST_GROUP ? Math.round(value) : undefined
 }
 
+/** Watching a friend live lasts this long after the last word of it. Milliseconds. */
+export const WATCH = 45_000
+
 /** A group holds no more than this many people. */
 export const MOST = 30
 /** A secret is this many hex digits. */
@@ -52,6 +55,8 @@ export interface Report {
   id: string
   name: string
   at: LatLon
+  /** The friend it is watching live, if any, whose phone then sends more often. */
+  watch?: string
 }
 
 /** What each phone gets back for everyone in its group. */
@@ -64,17 +69,18 @@ export interface Friend {
 }
 
 /** Kept by the relay: a friend with their secret. */
-export type Member = Friend & { secret: string }
+export type Member = Friend & { secret: string; watching?: { id: string; until: number } }
 
 /** A report that came from anyone at all, checked; null if it isn't one. */
 export function readReport(value: unknown): Report | null {
   if (typeof value !== 'object' || value === null) return null
-  const { secret, id, name, at } = value as Record<string, unknown>
+  const { secret, id, name, at, watch } = value as Record<string, unknown>
   const { lat, lon } = (at ?? {}) as Record<string, unknown>
   if (typeof secret !== 'string' || !SECRET.test(secret) || typeof id !== 'string' || !ID.test(id)) return null
   if (typeof lat !== 'number' || typeof lon !== 'number' || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null
   const tidy = typeof name === 'string' ? tidyName(name) : null
-  return tidy ? { secret, id, name: tidy, at: { lat: round(lat), lon: round(lon) } } : null
+  const watching = typeof watch === 'string' && ID.test(watch) && watch !== id
+  return tidy ? { secret, id, name: tidy, at: { lat: round(lat), lon: round(lon) }, ...(watching && { watch }) } : null
 }
 
 /** About a metre: no more is needed, so no more is kept. */
@@ -87,8 +93,13 @@ export const current = (members: Member[], now: number): Member[] => members.fil
 export function take(members: Member[], report: Report, now: number): Member[] | null {
   const others = current(members, now).filter(({ secret }) => secret !== report.secret)
   if (others.length >= MOST) return null
-  return [...others, { ...report, time: now }]
+  const { watch, ...place } = report
+  return [...others, { ...place, time: now, ...(watch && { watching: { id: watch, until: now + WATCH } }) }]
 }
+
+/** The names of those watching this one live. */
+export const watchers = (members: Member[], id: string, now: number): string[] =>
+  members.filter(({ watching }) => watching?.id === id && now < watching.until).map(({ name }) => name)
 
 /** The group as everyone may see it: no secrets, newest first. */
 export const visible = (members: Member[], now: number): Friend[] =>

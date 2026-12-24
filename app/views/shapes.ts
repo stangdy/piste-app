@@ -26,9 +26,31 @@ const MORTAR: Colour = [0.86, 0.85, 0.81]
 const OLD_WOOD: Colour = [0.3, 0.2, 0.14]
 const SHUTTERS: Colour[] = [[0.36, 0.22, 0.14], [0.2, 0.36, 0.28], [0.62, 0.18, 0.16]]
 
+/** Triangles are kept in blocks of this many corners. */
+const BLOCK = 30_000
+/** Houses are handed over once there are this many corners. */
+const LOT = 4 * BLOCK
+
 /** Collects triangles. */
 class Shape {
-  private readonly values: number[] = []
+  private readonly blocks: DataView<ArrayBuffer>[] = []
+  /** How many corners there are, all told. */
+  corners = 0
+
+  private corner([x, y, ground, above]: Spot, [red, green, blue]: Colour, light: number): void {
+    const i = this.corners++ % BLOCK
+    if (i === 0) this.blocks.push(new DataView(new ArrayBuffer(BLOCK * CORNER)))
+    const block = this.blocks.at(-1)!
+    const at = i * CORNER
+    block.setFloat32(at, x, true)
+    block.setFloat32(at + 4, y, true)
+    block.setFloat32(at + 8, ground, true)
+    block.setFloat32(at + 12, above, true)
+    const shade = (value: number) => Math.min(255, Math.round(value * light * 255))
+    block.setUint8(at + 16, shade(red))
+    block.setUint8(at + 17, shade(green))
+    block.setUint8(at + 18, shade(blue))
+  }
 
   triangle(corners: [Spot, Spot, Spot], colours: Colour | [Colour, Colour, Colour]): void {
     const [a, b, c] = corners.map(([x, y, ground, above]) => [x, y, ground + above]) as [number[], number[], number[]]
@@ -36,10 +58,7 @@ class Shape {
     const normal = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!]
     const facing = normal.reduce((sum, value, i) => sum + value * SUN[i]!, 0) / (Math.hypot(...normal) || 1)
     const light = 0.68 + 0.36 * Math.max(0, facing)
-    corners.forEach((corner, i) => {
-      const colour = (Array.isArray(colours[0]) ? colours[i] : colours) as Colour
-      this.values.push(...corner, ...colour.map((value) => Math.min(255, Math.round(value * light * 255))))
-    })
+    corners.forEach((corner, i) => this.corner(corner, (Array.isArray(colours[0]) ? colours[i] : colours) as Colour, light))
   }
   square(a: Spot, b: Spot, c: Spot, d: Spot, colour: Colour): void {
     this.triangle([a, b, c], colour)
@@ -56,13 +75,9 @@ class Shape {
   }
 
   finish(): ArrayBuffer {
-    const corners = this.values.length / 7
-    const view = new DataView(new ArrayBuffer(corners * CORNER))
-    for (let i = 0; i < corners; i++) {
-      for (let k = 0; k < 4; k++) view.setFloat32(i * CORNER + k * 4, this.values[i * 7 + k]!, true)
-      for (let k = 0; k < 3; k++) view.setUint8(i * CORNER + 16 + k, this.values[i * 7 + 4 + k]!)
-    }
-    return view.buffer
+    const all = new Uint8Array(this.corners * CORNER)
+    this.blocks.forEach((block, i) => all.set(new Uint8Array(block.buffer, 0, Math.min(block.byteLength, all.length - i * BLOCK * CORNER)), i * BLOCK * CORNER))
+    return all.buffer
   }
 }
 
@@ -83,9 +98,11 @@ export function tree(): ArrayBuffer {
 /**
  * Chalets: a stone ground floor, wooden walls with shuttered windows, balconies on the gable
  * ends, and a low, wide roof with snow on it. `size` is that of the whole box, in metres.
+ * They come a few at a time, for each lot to be handed over before the next: a whole village at
+ * once takes more memory than some phones will give a page.
  */
-export function chalets({ houses }: Scenery, size: Flat): ArrayBuffer {
-  const shape = new Shape()
+export function* chalets({ houses }: Scenery, size: Flat): Generator<ArrayBuffer> {
+  let shape = new Shape()
   const [EAVES, GABLES, EDGE] = [1.2, 1.6, 0.35]
   for (let i = 0; i < houses.x.length; i++) {
     const [cx, cy] = [(houses.x[i]! / FULL) * size[0], (houses.y[i]! / FULL) * size[1]]
@@ -134,8 +151,12 @@ export function chalets({ houses }: Scenery, size: Flat): ArrayBuffer {
       shape.square(down(eaveA), down(eaveB), down(ridgeB), down(ridgeA), OLD_WOOD)
       for (const [e, r] of [[eaveA, ridgeA], [eaveB, ridgeB]] as [Spot, Spot][]) shape.square(e, r, down(r), down(e), OLD_WOOD)
     }
+    if (shape.corners >= LOT) {
+      yield shape.finish()
+      shape = new Shape()
+    }
   }
-  return shape.finish()
+  yield shape.finish()
 }
 
 /**

@@ -23,6 +23,7 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
         CAPPluginMethod(name: "share", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "notices", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "copy", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "picture", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "opening", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "opened", returnType: CAPPluginReturnPromise),
     ]
@@ -53,9 +54,7 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
     static let fitted = UISheetPresentationController.Detent.Identifier("fitted")
 
     private let model = PanelModel()
-    /// How far the panel has been pulled past its height towards the search, which shows through it as it goes.
-    private let pullModel = PullModel()
-    private var host: UIHostingController<PanelView>?
+    private var host: PanelHost?
     private var watching: AnyCancellable?
     private var link: CADisplayLink?
     private var lastTop: CGFloat = -1
@@ -67,20 +66,22 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
     static let compact = UISheetPresentationController.Detent.Identifier("compact")
     static let half = UISheetPresentationController.Detent.Identifier("half")
     static let full = UISheetPresentationController.Detent.Identifier("full")
-    /// Past its full height, for a card that opens the search when pulled up.
+    /// Past its full height, for a card with a list below it.
     static let pulled = UISheetPresentationController.Detent.Identifier("pulled")
-    /// The panel was just pulled up into the search, so the search takes its place.
-    static var pulledUp = false
-    /// A picture of the pulled-up panel, left on screen while the search fades in over it, so nothing blank shows between.
-    static var pullCover: UIView?
+    /// The one panel, for the search in it (SearchSheetPlugin.swift).
+    static weak var shared: CardPanelPlugin?
+    /// Its list is showing below it: the panel is pulled up, or was opened that way.
+    private(set) var searching = false
 
     override public func load() {
+        CardPanelPlugin.shared = self
         model.tap = { [weak self] id in self?.notifyListeners("tap", data: ["id": id]) }
         model.change = { [weak self] id, value in self?.notifyListeners("change", data: ["id": id, "value": value]) }
         model.input = { [weak self] id, value in self?.notifyListeners("input", data: ["id": id, "value": value]) }
         sheetModel.tap = model.tap
         sheetModel.change = model.change
         sheetModel.input = model.input
+        sheetModel.shrink = { [weak self] by in self?.fitSheet(less: by) }
         sheetWatching = sheetModel.$sizes.removeDuplicates().sink { [weak self] _ in
             DispatchQueue.main.async { self?.fitSheet() }
         }
@@ -98,8 +99,15 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
               let card = try? JSONDecoder().decode(PanelCard.self, from: data)
         else { return call.reject("Not a card") }
         DispatchQueue.main.async {
-            let fresh = card.name != self.lastName
-            self.lastName = card.name
+            // Another run's card, too, though it has the same name.
+            let fresh = (card.about ?? card.name) != self.lastName
+            self.lastName = card.about ?? card.name
+            // Something was chosen: the list goes with the card it was in.
+            if card.pull == nil, self.searching {
+                self.searching = false
+                self.showList(false)
+                SearchSheetPlugin.shared?.putAway()
+            }
             withAnimation(.easeInOut(duration: 0.25)) { self.model.card = card }
             if self.host == nil { self.present() }
             // A new card opens in full; browsing keeps whatever size they left it at.
@@ -178,7 +186,10 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
     /// The page has started: shows the opening if it isn't already (after the page reloads, say). MainViewController.swift.
     @objc func opening(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
-            if let parent = self.bridge?.viewController?.view { OpeningView.show(over: parent) }
+            if let parent = self.bridge?.viewController?.view, !OpeningView.showing {
+                self.clear()
+                OpeningView.show(over: parent)
+            }
             call.resolve()
         }
     }
@@ -191,10 +202,47 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
         }
     }
 
+    /// A picture of the map as it is, with the buttons over it but no sheet, small enough to send with a report.
+    @objc func picture(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard let view = self.bridge?.viewController?.view, view.bounds.width > 0 else { return call.reject("Nothing to show") }
+            let size = CGSize(width: 500, height: 500 * view.bounds.height / view.bounds.width)
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            let image = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+                view.drawHierarchy(in: CGRect(origin: .zero, size: size), afterScreenUpdates: false)
+            }
+            guard let data = image.jpegData(compressionQuality: 0.6) else { return call.reject("No picture") }
+            call.resolve(["picture": "data:image/jpeg;base64," + data.base64EncodedString()])
+        }
+    }
+
     @objc func copy(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
             UIPasteboard.general.string = call.getString("text") ?? ""
             call.resolve()
+        }
+    }
+
+    /// Everything the phone draws for the page goes: the page is starting again, and shows its own once its map is ready.
+    /// The page can't always ask for it, as when the phone stops it to free memory and starts it afresh.
+    func clear() {
+        bridge?.viewController?.dismiss(animated: true)
+        link?.invalidate()
+        link = nil
+        host = nil
+        lastName = ""
+        sheetHost = nil
+        sheetName = ""
+        comingSheet = nil
+        searching = false
+        SearchSheetPlugin.shared?.model.keyboard = false
+        bannerModel.open = false
+        noticesModel.items = []
+        noticesHost?.view.isUserInteractionEnabled = false
+        UIView.animate(withDuration: 0.2) {
+            self.controlsHost?.view.alpha = 0
+            self.bannerHost?.view.alpha = 0
         }
     }
 
@@ -418,9 +466,9 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
     }
 
     /// As tall as what it shows, up to the full screen; pulled up, it goes full.
-    private func fitSheet() {
+    private func fitSheet(less: CGFloat = 0) {
         guard sheetModel.card.full != true, let sheet = sheetHost?.sheetPresentationController else { return }
-        let full = sheetModel.sizes.full
+        let full = sheetModel.sizes.full - less
         let gap = sheetHost?.view.window?.safeAreaInsets.bottom ?? bridge?.viewController?.view.window?.safeAreaInsets.bottom ?? 0
         sheet.animateChanges {
             sheet.detents = [.custom(identifier: CardPanelPlugin.fitted) { context in min(max(MIN_SHEET, full - gap + 8), context.maximumDetentValue) }, .large()]
@@ -444,7 +492,7 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { if self.host == nil { self.present() } }
             return
         }
-        let host = UIHostingController(rootView: PanelView(model: model, pull: pullModel))
+        let host = PanelHost(PanelView(model: model, search: SearchSheetPlugin.shared?.model), model: model)
         host.overrideUserInterfaceStyle = .light
         // From iOS 26 the sheet itself is Liquid Glass, see-through over the map as in Apple Maps; a colour here would cover it.
         if #available(iOS 26, *) { host.view.backgroundColor = .clear } else { host.view.backgroundColor = .systemBackground }
@@ -504,34 +552,49 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
     /// Pulled down to just its top, a card that can be closed closes, as Apple's do.
     public func sheetPresentationControllerDidChangeSelectedDetentIdentifier(_ sheet: UISheetPresentationController) {
         if sheet.selectedDetentIdentifier == CardPanelPlugin.pulled, let pull = model.card.pull {
-            DispatchQueue.main.async { self.giveWayToSearch(pull) }
+            // By a finger, so without the keyboard. The page sends what the list shows now.
+            if !searching {
+                searching = true
+                showList(true)
+                SearchSheetPlugin.shared?.pulledOpen()
+                notifyListeners("tap", data: ["id": pull])
+            }
             return
+        }
+        if searching {
+            searching = false
+            showList(false)
+            SearchSheetPlugin.shared?.putAway()
         }
         guard sheet.selectedDetentIdentifier == CardPanelPlugin.compact, let close = model.card.close else { return }
         notifyListeners("tap", data: ["id": close])
     }
 
-    /// Pulled up into the search, which it now looks like. Under a picture of the screen it drops back to its own
-    /// size, out of sight, and the search opens over it (SearchSheetPlugin.swift) and the picture goes: one search,
-    /// nothing blank between, and the card is back as it was once the search is closed.
-    private func giveWayToSearch(_ pull: String) {
-        guard let sheet = host?.sheetPresentationController else { return }
-        if let window = host?.view.window, let cover = window.snapshotView(afterScreenUpdates: false) {
-            cover.frame = window.bounds
-            window.addSubview(cover)
-            CardPanelPlugin.pullCover = cover
-            // Should the search not come, the map shows again.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                guard CardPanelPlugin.pullCover === cover else { return }
-                CardPanelPlugin.pullCover = nil
-                CardPanelPlugin.pulledUp = false
-                UIView.animate(withDuration: 0.2) { cover.alpha = 0 } completion: { _ in cover.removeFromSuperview() }
-            }
+    /// The list shows all the way up and all the way back down, rather than coming once the card is there.
+    private func showList(_ on: Bool) {
+        guard let list = SearchSheetPlugin.shared?.model else { return }
+        if on { list.open = true } else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { if !self.searching { list.open = false } }
         }
-        sheet.selectedDetentIdentifier = CardPanelPlugin.full
-        pullModel.progress = 0
-        CardPanelPlugin.pulledUp = true
+    }
+
+    /// The bar was tapped, or typed in: as pressing it on the page.
+    func searchTapped() {
+        guard let pull = model.card.pull else { return }
         notifyListeners("tap", data: ["id": pull])
+    }
+
+    /// The card with the search in it grows to show its list, or goes back to its own height. False if another card is up.
+    @discardableResult
+    func search(_ open: Bool) -> Bool {
+        guard model.card.pull != nil, let sheet = host?.sheetPresentationController else { return false }
+        let to = open ? CardPanelPlugin.pulled : CardPanelPlugin.full
+        showList(open)
+        // In its place before anything moves.
+        if open { UIView.performWithoutAnimation { host?.view.layoutIfNeeded() } }
+        if sheet.selectedDetentIdentifier != to { sheet.animateChanges { sheet.selectedDetentIdentifier = to } }
+        searching = open
+        return true
     }
 
     /// Where the panel's top is, as it moves, so the page can keep things above it.
@@ -546,7 +609,6 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
             // Buttons kept above the panel move with it, in the same frame.
             if controlsModel.state.abovePanel != nil { placeControls() }
         }
-        followPull(top, in: view.window!)
         guard abs(top - lastTop) >= 0.5 else {
             // Come to rest: where it really is, in place of the last guess ahead.
             if abs(top - lastSent) >= 0.5 { send(top) }
@@ -555,34 +617,6 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
         // The page draws a moment after hearing, so on the move it is told where the panel is about to be.
         let speed = now > lastTime ? (top - lastTop) / CGFloat(now - lastTime) : 0
         send(top + max(-40, min(40, speed * CardPanelPlugin.lead)))
-    }
-
-    /// Past its own height, a card with a search turns into the search, more of it the further it goes.
-    private func followPull(_ top: CGFloat, in window: UIWindow) {
-        guard model.card.pull != nil else {
-            if pullModel.progress != 0 { pullModel.progress = 0 }
-            return
-        }
-        // Only a finger pulling it up turns the card into the search. A card that changes while the panel is
-        // taller, as when a run's card closes back to Where to, would otherwise flash the search on its way down.
-        if pullModel.progress == 0, !fingerOnPanel() { return }
-        let height = window.bounds.height
-        let fullTop = height - min(model.sizes.full, height)
-        let largeTop = window.safeAreaInsets.top + 10
-        let travelled = fullTop > largeTop ? (fullTop - top) / (fullTop - largeTop) : 0
-        let progress = min(1, max(0, (travelled - 0.1) / 0.75))
-        if progress > 0, pullModel.progress == 0, let content = SearchSheetPlugin.lastContent { pullModel.preview.content = content }
-        if abs(progress - pullModel.progress) >= 0.01 || (progress == 0) != (pullModel.progress == 0) { pullModel.progress = progress }
-    }
-
-    /// Whether a finger is dragging the panel now: the sheet's own drag, on the panel or anything holding it.
-    private func fingerOnPanel() -> Bool {
-        var view: UIView? = host?.sheetPresentationController?.presentedView ?? host?.view
-        while let each = view {
-            if each.gestureRecognizers?.contains(where: { $0 is UIPanGestureRecognizer && ($0.state == .began || $0.state == .changed) }) == true { return true }
-            view = each.superview
-        }
-        return false
     }
 
     /// How far ahead, in seconds, a moving panel's place is told: about the time the page takes to draw it.
@@ -716,11 +750,11 @@ enum PanelBlock: Decodable, Hashable {
     case chart(PanelChart)
     case section(String)
     case rows([PanelRow], tiles: Bool)
-    case field(id: String, label: String, value: String, code: Bool, go: PanelButton?)
+    case field(id: String, label: String, value: String, code: Bool, long: Bool, go: PanelButton?)
     case choice(label: String, options: [PanelOption], note: String?)
     case unknown
 
-    private enum Keys: String, CodingKey { case type, text, detail, close, mark, tone, go, menu, items, id, label, on, min, max, step, value, pieces, tiles, code, options, note, details, track }
+    private enum Keys: String, CodingKey { case type, text, detail, close, mark, tone, go, menu, items, id, label, on, min, max, step, value, pieces, tiles, code, long, options, note, details, track }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
@@ -739,7 +773,7 @@ enum PanelBlock: Decodable, Hashable {
         case "section": self = .section(try c.decode(String.self, forKey: .text))
         case "rows": self = .rows(try c.decode([PanelRow].self, forKey: .items), tiles: try c.decodeIfPresent(Bool.self, forKey: .tiles) ?? false)
         case "field":
-            self = .field(id: try c.decode(String.self, forKey: .id), label: try c.decode(String.self, forKey: .label), value: try c.decode(String.self, forKey: .value), code: try c.decodeIfPresent(Bool.self, forKey: .code) ?? false, go: try c.decodeIfPresent(PanelButton.self, forKey: .go))
+            self = .field(id: try c.decode(String.self, forKey: .id), label: try c.decode(String.self, forKey: .label), value: try c.decode(String.self, forKey: .value), code: try c.decodeIfPresent(Bool.self, forKey: .code) ?? false, long: try c.decodeIfPresent(Bool.self, forKey: .long) ?? false, go: try c.decodeIfPresent(PanelButton.self, forKey: .go))
         case "choice":
             self = .choice(label: try c.decode(String.self, forKey: .label), options: try c.decode([PanelOption].self, forKey: .options), note: try c.decodeIfPresent(String.self, forKey: .note))
         default: self = .unknown
@@ -772,6 +806,12 @@ struct PanelCard: Decodable {
     var big = false
     var full: Bool?
     var pull: String?
+    /// What it is about, such as one run: a change of it is a new card.
+    var about: String?
+    /// Whether any of its lines slide aside, to share or remove.
+    var slides: Bool {
+        blocks.contains { if case let .rows(items, _) = $0 { return items.contains { $0.share != nil || $0.remove != nil } } else { return false } }
+    }
 }
 
 struct PanelSizes: Equatable {
@@ -782,9 +822,13 @@ struct PanelSizes: Equatable {
 final class PanelModel: ObservableObject {
     @Published var card = PanelCard()
     @Published var sizes = PanelSizes()
+    /// How much of the card shows, as it is pulled.
+    @Published var height: CGFloat = 0
     var tap: (String) -> Void = { _ in }
     var change: (String, Double) -> Void = { _, _ in }
     var input: (String, String) -> Void = { _, _ in }
+    /// The card is about to be this much shorter: its sheet shrinks now, rather than once that has been measured.
+    var shrink: (CGFloat) -> Void = { _ in }
 }
 
 // MARK: How every card is drawn
@@ -798,25 +842,97 @@ private struct BottomsKey: PreferenceKey {
 /// as what it shows, never padded out with empty space at the bottom.
 private let MIN_SHEET: CGFloat = 80
 
+/// Holds the panel's card, as a window onto it. The card with the search bar is laid out once, as tall as it ever
+/// gets: pulled up, more of it is uncovered, and nothing in it moves or is drawn anew. Any other card is as tall as the
+/// sheet, so that it can scroll.
+final class PanelHost: UIViewController {
+    private let hosting: UIHostingController<PanelView>
+    private let model: PanelModel
+    private var watching: AnyCancellable?
+
+    init(_ view: PanelView, model: PanelModel) {
+        hosting = UIHostingController(rootView: view)
+        self.model = model
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) { fatalError("not from a storyboard") }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        hosting.view.backgroundColor = .clear
+        addChild(hosting)
+        view.addSubview(hosting.view)
+        hosting.didMove(toParent: self)
+        watching = model.$card.map { $0.pull != nil }.removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] _ in self?.place() }
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        place()
+    }
+
+    private func place() {
+        let home = model.card.pull != nil
+        // It hangs past the foot of the screen, which isn't room it has lost. It makes room for the keyboard itself.
+        if #available(iOS 16.4, *) { hosting.safeAreaRegions = home ? [] : .all }
+        var frame = view.bounds
+        if home, let window = view.window { frame.size.height = max(frame.height, window.bounds.height - window.safeAreaInsets.top) }
+        if hosting.view.frame != frame {
+            // At once, even while the sheet is on its way: only the window onto it moves.
+            UIView.performWithoutAnimation {
+                hosting.view.frame = frame
+                hosting.view.layoutIfNeeded()
+            }
+        }
+        let height = view.bounds.height - view.safeAreaInsets.bottom
+        if abs(model.height - height) >= 1 { DispatchQueue.main.async { self.model.height = height } }
+    }
+}
+
 /// Space above the first block, for the grabber, and below the last.
 private let TOP: CGFloat = 22
 private let BOTTOM: CGFloat = 12
 
-/// How far a card with a search has been pulled up past its height, 0 to 1, and the search it is turning into.
-final class PullModel: ObservableObject {
-    @Published var progress: CGFloat = 0
-    let preview = SheetModel()
-}
-
 struct PanelView: View {
     @ObservedObject var model: PanelModel
-    var pull: PullModel? = nil
+    /// What the card with the search bar lists below itself.
+    var search: SheetModel? = nil
 
     var body: some View {
         if model.card.full == true { FullScreenView(model: model) } else { panel }
     }
 
+    /// The card whose long list has had a line removed: it stays one list however short it gets, as changing over
+    /// part-way would show the removed line again for a moment.
+    @State private var stays = ""
+    /// Lines that slide, and too many for the screen. Counted, as the last card's size is still the measure while one changes.
+    private var long: Bool {
+        guard model.card.slides else { return false }
+        if stays == model.card.name { return true }
+        let height = model.card.blocks.reduce(CGFloat(60)) { sum, block in
+            if case let .rows(items, _) = block { return sum + 14 + CGFloat(items.count) * (model.card.big ? 64 : 56) }
+            return sum + 40
+        }
+        return height >= UIScreen.main.bounds.height - 100
+    }
+
     private var panel: some View {
+        ZStack {
+            if let search, model.card.pull != nil {
+                HomeCard(model: model, search: search).transition(.opacity)
+            } else {
+                // Kept, out of sight, behind a long list: it is what measures the card.
+                scrolling.opacity(long ? 0 : 1).allowsHitTesting(!long).accessibilityHidden(long).transition(.opacity)
+                if long { LongList(model: model) { stays = model.card.name } }
+            }
+        }
+        .onChange(of: model.card.name) { _ in stays = "" }
+        .dynamicTypeSize(model.card.big ? .xxLarge : .large)
+        .controlSize(.large)
+    }
+
+    private var scrolling: some View {
         ScrollView {
           // One card over the other while they change, rather than one under the other, which would slide.
           ZStack(alignment: .topLeading) {
@@ -839,10 +955,11 @@ struct PanelView: View {
           }
         }
         .scrollDisabledWhenFits()
-        .dynamicTypeSize(model.card.big ? .xxLarge : .large)
-        .controlSize(.large)
-        .overlay { if let pull { PullOverlay(pull: pull) } }
+        // Lines that slide start late and in jumps when the card could scroll too.
+        .scrollDisabled(model.card.slides)
         .onPreferenceChange(BottomsKey.self) { bottoms in
+            // On its way out, for the card with the search bar, which measures itself: this would be the last word.
+            guard search == nil || model.card.pull == nil else { return }
             let blocks = model.card.blocks
             let last = bottoms.keys.max().flatMap { bottoms[$0] } ?? 0
                 // Down to the search bar where there is one, otherwise the title.
@@ -854,19 +971,147 @@ struct PanelView: View {
     }
 }
 
-/// The search showing through a card as it is pulled up into it, so the card turns into the search on the way.
-private struct PullOverlay: View {
-    @ObservedObject var pull: PullModel
+private struct AboveKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+/// The card the app rests on: where they are, the search bar and the shortcuts, with everywhere they can go listed
+/// below. The list is always there, past the foot of the card, so pulling the card up, or tapping the bar, only
+/// shows more of the same card. The list does its own scrolling, as Mail's; what is above it stays.
+private struct HomeCard: View {
+    @ObservedObject var model: PanelModel
+    @ObservedObject var search: SheetModel
+    @FocusState private var typing: Bool
+
+    /// Its height, as last measured at rest.
+    @State private var mine: PanelSizes?
+    /// How tall the keyboard is, for the last of the list to be scrolled clear of it.
+    @State private var keyboard: CGFloat = 0
+    /// How much of the card stays above the list.
+    @State private var above: CGFloat = 0
+    /// Looking something up: only the bar stays above what is found.
+    private var looking: Bool { typing || !search.typed.isEmpty }
+
     var body: some View {
-        if pull.progress > 0 {
-            ZStack(alignment: .top) {
-                Color(.systemGroupedBackground)
-                if SearchSheetPlugin.lastContent != nil { SearchSheetView(model: pull.preview, preview: true).padding(.top, 14) }
+        GeometryReader { outer in
+            // How much of the list has come into view, 0 to 1 over the first bit of the way.
+            let shown = search.open ? 1 : min(1, max(0, (model.height - model.sizes.full) / 60))
+            let grown = search.open || model.height > model.sizes.full + 60
+            VStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: 14) {
+                    ForEach(Array(model.card.blocks.enumerated()), id: \.offset) { index, block in
+                        if case let .search(go, menu) = block {
+                            SearchBar(go: go, menu: menu, grown: grown || looking, model: model, search: search, typing: $typing)
+                                .background(measure(index))
+                        } else if !looking {
+                            BlockView(block: block, model: model).background(measure(index))
+                                // Gone before the bar slides over where it was; back once the bar has left.
+                                .transition(.asymmetric(insertion: .opacity.animation(.easeIn(duration: 0.15).delay(0.12)), removal: .opacity.animation(.easeOut(duration: 0.08))))
+                        }
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, TOP)
+                .padding(.bottom, BOTTOM)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .coordinateSpace(name: "card")
+                .background(GeometryReader { geometry in Color.clear.preference(key: AboveKey.self, value: geometry.size.height) })
+                // Always in its place. At rest its first line would peek in under the shortcuts, so it can't be seen; but
+                // never quite nothing, or the phone leaves it out, and brings it in from the top once it is wanted.
+                SearchList(model: search, foot: typing ? keyboard : 34)
+                    .frame(height: max(80, outer.size.height - above))
+                    .opacity(max(0.004, shown))
+                    .allowsHitTesting(shown == 1).accessibilityHidden(shown < 1)
             }
-            .opacity(pull.progress)
-            .allowsHitTesting(false)
-            .ignoresSafeArea()
+            .animation(.easeInOut(duration: 0.2), value: looking)
+            .onPreferenceChange(AboveKey.self) { above = $0 }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
+                if let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect { keyboard = max(0, UIScreen.main.bounds.height - frame.minY) }
+            }
+            .onPreferenceChange(BottomsKey.self) { bottoms in
+                // Grown, or looking something up, it isn't at its own height, which stays as it was.
+                let blocks = model.card.blocks
+                guard model.card.pull != nil, !looking, bottoms.count == blocks.count else { return }
+                let bar = blocks.firstIndex(where: \.isSearch).flatMap { bottoms[$0] } ?? 0
+                let last = bottoms.values.max() ?? 0
+                let sizes = PanelSizes(compact: bar > 0 ? bar + BOTTOM : 0, full: last + BOTTOM)
+                mine = sizes
+                if sizes != model.sizes { model.sizes = sizes }
+            }
+            // Its height is its own to say, whatever another card measured on the way.
+            .onChange(of: model.sizes) { sizes in if model.card.pull != nil, let mine, sizes != mine { model.sizes = mine } }
         }
+        // As tall as the sheet, whatever is in it: the list takes what the rest leaves.
+        .onChange(of: search.keyboard) { on in typing = on }
+        .onChange(of: typing) { on in
+            if search.keyboard != on { search.keyboard = on }
+            if on { search.began() }
+        }
+    }
+
+    private func measure(_ index: Int) -> some View {
+        GeometryReader { geometry in Color.clear.preference(key: BottomsKey.self, value: [index: geometry.frame(in: .named("card")).maxY]) }
+    }
+}
+
+/// "Where to?", typed into where it is, with the menu beside it, or a cross to put the list away.
+private struct SearchBar: View {
+    let go: PanelAction
+    let menu: PanelAction?
+    let grown: Bool
+    @ObservedObject var model: PanelModel
+    @ObservedObject var search: SheetModel
+    @FocusState.Binding var typing: Bool
+
+    var body: some View {
+        let height: CGFloat = model.card.big ? 60 : 46
+        HStack(spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField(typing && !search.content.placeholder.isEmpty ? search.content.placeholder : go.label, text: $search.typed)
+                    .focused($typing)
+                    .submitLabel(.search)
+                    .autocorrectionDisabled()
+                if !search.typed.isEmpty {
+                    Button { search.typed = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                        .buttonStyle(.plain)
+                }
+            }
+            .font(.body.weight(.medium))
+            .padding(.horizontal, 12)
+            .frame(height: height)
+            .background(Color(.tertiarySystemFill), in: Capsule())
+            .contentShape(Capsule())
+            .onTapGesture { typing = true }
+            // Both in the same place always, one fading into the other, so neither is left behind when the bar moves.
+            ZStack {
+                circle("xmark", height) { search.cancel() }
+                    .accessibilityLabel(Text(search.content.cancel))
+                    .opacity(grown ? 1 : 0).allowsHitTesting(grown).accessibilityHidden(!grown)
+                if let menu {
+                    circle(menu.symbol ?? "ellipsis", height) { model.tap(menu.id) }
+                        // A reminder in the menu, as maps not yet saved.
+                        .overlay(alignment: .topTrailing) {
+                            if let badge = menu.badge {
+                                Circle().fill(Color(hex: badge)).frame(width: 12, height: 12)
+                                    .overlay(Circle().strokeBorder(.white, lineWidth: 2))
+                                    .offset(x: 1, y: -1)
+                                    .transition(.scale.combined(with: .opacity))
+                            }
+                        }
+                        .accessibilityLabel(Text(menu.label))
+                        .opacity(grown ? 0 : 1).allowsHitTesting(!grown).accessibilityHidden(grown)
+                }
+            }
+        }
+    }
+
+    private func circle(_ symbol: String, _ size: CGFloat, _ tap: @escaping () -> Void) -> some View {
+        Button(action: tap) {
+            Image(systemName: symbol).font(.body.weight(.semibold)).frame(width: size, height: size).background(Color(.tertiarySystemFill), in: Circle())
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -924,6 +1169,19 @@ private extension View {
 struct BlockView: View {
     let block: PanelBlock
     @ObservedObject var model: PanelModel
+
+    /// A button with words, as wide as it may be.
+    private func words(_ item: PanelButton) -> some View {
+        MenuOrButton(id: item.id, menu: item.menu, model: model) {
+            Label { Text(item.label).lineLimit(1).minimumScaleFactor(0.6) } icon: { if let symbol = item.symbol { Image(systemName: symbol) } }
+                .font(.body.weight(.semibold))
+                .padding(.horizontal, 4)
+                .frame(maxWidth: .infinity, minHeight: model.card.big ? 60 : 48)
+                .foregroundStyle(item.style == "primary" || item.style == "danger" ? Color.white : Color.accentColor)
+                .background(item.style == "danger" ? Color(.systemRed) : item.style == "primary" ? Color.accentColor : item.style == "tinted" ? Color.accentColor.opacity(0.15) : Color(.tertiarySystemFill),
+                            in: Capsule())
+        }
+    }
 
     var body: some View {
         switch block {
@@ -1005,6 +1263,13 @@ struct BlockView: View {
                     }
                 }
             }
+        case let .buttons(items) where items.count > 3 && !items.contains { $0.icon == true || $0.face != nil }:
+            // More than three with words don't fit side by side at a size anyone can read: two to a line.
+            VStack(spacing: 10) {
+                ForEach(Array(stride(from: 0, to: items.count, by: 2)), id: \.self) { from in
+                    HStack(spacing: 10) { ForEach(items[from..<min(from + 2, items.count)]) { item in words(item) } }
+                }
+            }
         case let .buttons(items):
             HStack(spacing: 10) {
                 ForEach(items) { item in
@@ -1027,18 +1292,7 @@ struct BlockView: View {
                         }
                         .accessibilityLabel(Text(item.label))
                     } else {
-                    MenuOrButton(id: item.id, menu: item.menu, model: model) {
-                        Label {
-                            Text(item.label).lineLimit(1).minimumScaleFactor(0.8)
-                        } icon: {
-                            if let symbol = item.symbol { Image(systemName: symbol) }
-                        }
-                        .font(.body.weight(.semibold))
-                        .frame(maxWidth: .infinity, minHeight: model.card.big ? 60 : 48)
-                        .foregroundStyle(item.style == "primary" || item.style == "danger" ? Color.white : Color.accentColor)
-                        .background(item.style == "danger" ? Color(.systemRed) : item.style == "primary" ? Color.accentColor : item.style == "tinted" ? Color.accentColor.opacity(0.15) : Color(.tertiarySystemFill),
-                                    in: Capsule())
-                    }
+                        words(item)
                     }
                 }
             }
@@ -1103,9 +1357,9 @@ struct BlockView: View {
             Text(text).font(.title3.bold()).padding(.top, 6).fixedSize(horizontal: false, vertical: true)
         case let .rows(items, tiles):
             if tiles { TilesBlock(items: items, model: model) } else { RowsBlock(items: items, model: model) }
-        case let .field(id, label, value, code, go):
+        case let .field(id, label, value, code, long, go):
             HStack(spacing: 10) {
-                FieldBlock(id: id, label: label, value: value, code: code, model: model)
+                FieldBlock(id: id, label: label, value: value, code: code, long: long, model: model)
                 if let go {
                     Button { model.tap(go.id) } label: {
                         Text(go.label).font(.body.weight(.semibold)).padding(.horizontal, 22)
@@ -1132,9 +1386,14 @@ struct BlockView: View {
 }
 
 /// Height along the way, the same scale for every run. A finger sliding along it picks a point.
+/// The line and dot follow it straight away, drawn here; the page, told as it goes, answers with the words.
 struct ChartBlock: View {
     let chart: PanelChart
     @ObservedObject var model: PanelModel
+    /// Where the finger is, or was, along the way, until the page has caught up.
+    @State private var touch: Double?
+    @State private var told: Int?
+    @GestureState private var dragging = false
 
     private struct Point: Identifiable {
         let id: Int
@@ -1167,12 +1426,6 @@ struct ChartBlock: View {
                         .symbolSize(160)
                         .foregroundStyle(Color(.systemBlue))
                 }
-                if let picked = chart.picked, points.indices.contains(picked) {
-                    RuleMark(x: .value("Along", points[picked].along)).foregroundStyle(Color(.secondaryLabel)).lineStyle(StrokeStyle(lineWidth: 1.5))
-                    PointMark(x: .value("Along", points[picked].along), y: .value("Height", points[picked].height))
-                        .symbolSize(200)
-                        .foregroundStyle(colour)
-                }
             }
             .chartXScale(domain: (points.first?.along ?? 0)...max((points.last?.along ?? 1), (points.first?.along ?? 0) + 1))
             .chartYScale(domain: chart.floor...max(chart.ceiling, chart.floor + 1))
@@ -1180,13 +1433,20 @@ struct ChartBlock: View {
             .chartYAxis(.hidden)
             .chartOverlay { proxy in
                 GeometryReader { geometry in
+                    let plot = geometry[proxy.plotAreaFrame]
+                    let along = touch ?? chart.picked.flatMap { points.indices.contains($0) ? points[$0].along : nil }
+                    if let along, let x = proxy.position(forX: along), let y = proxy.position(forY: height(at: along, in: points)) {
+                        Rectangle().fill(Color(.secondaryLabel)).frame(width: 1.5, height: plot.height).position(x: plot.minX + x, y: plot.midY)
+                        Circle().fill(colour).frame(width: 16, height: 16).position(x: plot.minX + x, y: plot.minY + y)
+                    }
                     Rectangle().fill(.clear).contentShape(Rectangle())
-                        .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
-                            let x = drag.location.x - geometry[proxy.plotAreaFrame].origin.x
-                            guard let along: Double = proxy.value(atX: x),
-                                  let nearest = points.min(by: { abs($0.along - along) < abs($1.along - along) }),
-                                  nearest.id != chart.picked
-                            else { return }
+                        .gesture(DragGesture(minimumDistance: 0).updating($dragging) { _, on, _ in on = true }.onChanged { drag in
+                            guard let first = points.first, let last = points.last,
+                                  let under: Double = proxy.value(atX: drag.location.x - plot.minX) else { return }
+                            let along = min(max(under, first.along), last.along)
+                            touch = along
+                            guard let nearest = points.min(by: { abs($0.along - along) < abs($1.along - along) }), nearest.id != (told ?? chart.picked) else { return }
+                            told = nearest.id
                             model.change(chart.id, Double(nearest.id))
                         })
                 }
@@ -1205,6 +1465,26 @@ struct ChartBlock: View {
             .foregroundStyle(.secondary)
             .monospacedDigit()
         }
+        // The words change at once: fading from one height to the next, they blur while a finger moves.
+        .transaction { $0.animation = nil }
+        // Let go: the page's own point, once it has answered with the last one it was told.
+        .onChange(of: dragging) { on in if !on, told == nil || told == chart.picked { settle() } }
+        .onChange(of: chart.picked) { picked in if !dragging, picked == told { settle() } }
+        // Another run in the same card.
+        .onChange(of: chart.points) { _ in settle() }
+    }
+
+    private func settle() {
+        touch = nil
+        told = nil
+    }
+
+    /// The height between the points either side.
+    private func height(at along: Double, in points: [Point]) -> Double {
+        guard let after = points.firstIndex(where: { $0.along >= along }) else { return points.last?.height ?? 0 }
+        guard after > 0 else { return points[0].height }
+        let (a, b) = (points[after - 1], points[after])
+        return a.height + (b.height - a.height) * (along - a.along) / max(b.along - a.along, 0.001)
     }
 }
 
@@ -1410,26 +1690,7 @@ struct RowsBlock: View {
         let height: CGFloat = model.card.big ? 64 : 56
         return List {
             ForEach(left) { item in
-                Button { model.tap(item.id) } label: { line(item).lineLimit(1).frame(height: height) }
-                    .buttonStyle(RowStyle())
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color(.secondarySystemBackground).opacity(0.85))
-                    .alignmentGuide(.listRowSeparatorLeading) { _ in lead(item) }
-                    .listRowSeparator(item.id == left.first?.id ? .hidden : .visible, edges: .top)
-                    .listRowSeparator(item.id == left.last?.id ? .hidden : .visible, edges: .bottom)
-                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                        if let remove = item.remove {
-                            Button(role: .destructive) {
-                                withAnimation { _ = gone.insert(item.id) }
-                                model.tap(remove.id)
-                            } label: { Label(remove.label, systemImage: "trash.fill") }
-                        }
-                    }
-                    .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                        if let share = item.share {
-                            Button { model.tap(share.id) } label: { Label(share.label, systemImage: "square.and.arrow.up") }.tint(.accentColor)
-                        }
-                    }
+                SlidingRow(item: item, among: left, height: height, model: model, gone: $gone)
             }
         }
         .listStyle(.plain)
@@ -1440,9 +1701,9 @@ struct RowsBlock: View {
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 
-    private func lead(_ item: PanelRow) -> CGFloat { item.symbol != nil || item.letter != nil || item.image != nil || item.colour != nil ? 60 : 16 }
+    func lead(_ item: PanelRow) -> CGFloat { item.symbol != nil || item.letter != nil || item.image != nil || item.colour != nil ? 60 : 16 }
 
-    private func line(_ item: PanelRow) -> some View {
+    func line(_ item: PanelRow) -> some View {
         HStack(spacing: 12) {
             if let picture = pictureFrom(item.image) {
                 Image(uiImage: picture).resizable().scaledToFill().frame(width: 44, height: 32).clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
@@ -1459,7 +1720,7 @@ struct RowsBlock: View {
                 HStack(spacing: 8) {
                     Text(item.label).font(.body).foregroundStyle(.primary)
                     if let tag = item.tag {
-                        Text(tag).font(.caption.weight(.semibold))
+                        Text(tag).font(.caption.weight(.semibold)).lineLimit(1).fixedSize()
                             .foregroundStyle(Color(red: 0.14, green: 0.54, blue: 0.24))
                             .padding(.horizontal, 8).padding(.vertical, 3)
                             .background(Color(.systemGreen).opacity(0.16), in: Capsule())
@@ -1473,6 +1734,7 @@ struct RowsBlock: View {
                 Label { Text(words) } icon: { if item.done == true { Image(systemName: "checkmark") } }
                     .labelStyle(.titleAndIcon)
                     .font(.subheadline.weight(.semibold))
+                    .lineLimit(1).fixedSize()
                     .foregroundStyle(item.done == true ? Color.green : Color.accentColor)
                     .padding(.horizontal, 14)
                     .frame(minHeight: 34)
@@ -1486,6 +1748,84 @@ struct RowsBlock: View {
         .padding(.horizontal, 16)
         .frame(minHeight: model.card.big ? 64 : 52)
         .contentShape(Rectangle())
+    }
+}
+
+/// A line of a list that slides aside, as in Mail: right to share, left to remove.
+private struct SlidingRow: View {
+    let item: PanelRow
+    let among: [PanelRow]
+    let height: CGFloat
+    let model: PanelModel
+    @Binding var gone: Set<String>
+    var removing: () -> Void = {}
+
+    var body: some View {
+        let block = RowsBlock(items: [item], model: model)
+        // Not greyed when touched, as RowStyle does: a slow slide would look like a press first.
+        Button { model.tap(item.id) } label: { block.line(item).lineLimit(1).frame(height: height) }.buttonStyle(.plain)
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color(.secondarySystemBackground).opacity(0.85))
+            .alignmentGuide(.listRowSeparatorLeading) { _ in block.lead(item) }
+            .listRowSeparator(item.id == among.first?.id ? .hidden : .visible, edges: .top)
+            .listRowSeparator(item.id == among.last?.id ? .hidden : .visible, edges: .bottom)
+            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                if let remove = item.remove {
+                    Button(role: .destructive) {
+                        removing()
+                        // The card and the list close up as one, so the lines below stay where they are.
+                        model.shrink(height)
+                        // As quick as the sheet, or what is below the list dips and comes back.
+                        withAnimation(.spring(response: 0.28, dampingFraction: 1)) { _ = gone.insert(item.id) }
+                        // The page hears once it has settled: the card it sends back would interrupt.
+                        // With nothing left, its heading goes too, so at once.
+                        DispatchQueue.main.asyncAfter(deadline: .now() + (among.count > 1 ? 0.5 : 0)) { model.tap(remove.id) }
+                    } label: { Label(remove.label, systemImage: "trash.fill") }
+                }
+            }
+            .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                if let share = item.share {
+                    Button { model.tap(share.id) } label: { Label(share.label, systemImage: "square.and.arrow.up") }.tint(.accentColor)
+                }
+            }
+    }
+}
+
+/// A card of sliding lines too long for the screen: its title stays, and one list does all the scrolling, as Mail's
+/// does. In a card that scrolled around the list, both would want the finger, and a slow slide would start late.
+private struct LongList: View {
+    @ObservedObject var model: PanelModel
+    let removing: () -> Void
+    @State private var gone: Set<String> = []
+
+    var body: some View {
+        let height: CGFloat = model.card.big ? 64 : 56
+        let blocks = model.card.blocks
+        VStack(spacing: 0) {
+            if let title = blocks.first(where: \.isTop) {
+                BlockView(block: title, model: model).padding(.horizontal, 16).padding(.top, TOP).padding(.bottom, 4)
+            }
+            List {
+                ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
+                    if case let .rows(items, _) = block {
+                        let left = items.filter { !gone.contains($0.id) }
+                        Section {
+                            ForEach(left) { SlidingRow(item: $0, among: left, height: height, model: model, gone: $gone, removing: removing) }
+                        } header: {
+                            if index > 0, case let .section(text) = blocks[index - 1] {
+                                Text(text).font(.title3.bold()).foregroundStyle(.primary).textCase(nil)
+                                    .listRowInsets(EdgeInsets(top: 10, leading: 0, bottom: 10, trailing: 0))
+                            }
+                        }
+                    } else if case .text = block {
+                        BlockView(block: block, model: model).listRowBackground(Color.clear).listRowInsets(EdgeInsets()).listRowSeparator(.hidden)
+                    }
+                }
+            }
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .environment(\.defaultMinListRowHeight, height)
+        }
     }
 }
 
@@ -1532,19 +1872,23 @@ struct FieldBlock: View {
     let label: String
     let value: String
     let code: Bool
+    /// A few lines, for telling something, rather than one.
+    var long = false
     @ObservedObject var model: PanelModel
     @State private var text = ""
     @FocusState private var typing: Bool
 
     var body: some View {
-        TextField(label, text: $text)
+        TextField(label, text: $text, axis: long ? .vertical : .horizontal)
+            .lineLimit(long ? 4...8 : 1...1)
             .focused($typing)
-            .textInputAutocapitalization(code ? .characters : .words)
+            .textInputAutocapitalization(code ? .characters : long ? .sentences : .words)
             .autocorrectionDisabled(code)
             .font(.body)
             .padding(.horizontal, 14)
+            .padding(.vertical, long ? 12 : 0)
             .frame(minHeight: model.card.big ? 60 : 48)
-            .background(Color(.tertiarySystemFill), in: Capsule())
+            .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: long ? 20 : 30, style: .continuous))
             .onAppear { text = value }
             .onChange(of: value) { new in if !typing { text = new } }
             .onChange(of: text) { new in if new != value { model.input(id, new) } }

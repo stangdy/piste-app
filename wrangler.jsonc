@@ -6,11 +6,12 @@
   "main": "server/worker.ts",
   // Only the relay's addresses run code; everything else is served straight from the built files.
   "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
-  // One small store per group of friends, wiped a day after anyone last sent a position.
-  "durable_objects": { "bindings": [{ "name": "GROUPS", "class_name": "Group" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Group"] }],
-  // The app's own address. The workers.dev one stays on, for links already shared and apps installed from it.
+  // One small store per group of friends, wiped a day after anyone last sent a position; and one for problems people report.
+  // Reading the reports needs REPORTS_KEY, a secret set in Cloudflare's own settings.
+  "durable_objects": { "bindings": [{ "name": "GROUPS", "class_name": "Group" }, { "name": "REPORTS", "class_name": "Reports" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Group"] }, { "tag": "v2", "new_sqlite_classes": ["Reports"] }],
+  // The app's own address, and the only one.
   "routes": [{ "pattern": "mapiste.ski", "custom_domain": true }],
-  "workers_dev": true,
+  "workers_dev": false,
   "preview_urls": false
 }

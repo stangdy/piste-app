@@ -16,12 +16,20 @@ public class SearchSheetPlugin: CAPPlugin, CAPBridgedPlugin, UIAdaptivePresentat
         CAPPluginMethod(name: "close", returnType: CAPPluginReturnPromise),
     ]
 
-    private let model = SheetModel()
-    /// What it showed last, for a card pulled up into it to show on the way (CardPanelPlugin.swift's PullOverlay).
-    static var lastContent: SheetContent?
+    static weak var shared: SearchSheetPlugin?
+    let model = SheetModel()
+    /// A sheet of its own, only where the card with the search bar isn't up.
     private weak var shown: UIViewController?
+    /// The list has just been pulled up by a finger, so the keyboard stays away.
+    private var byFinger = false
 
     override public func load() {
+        SearchSheetPlugin.shared = self
+        // Typing has begun in the card's own bar: it grows, and the page sends what there is to find.
+        model.began = {
+            guard let panel = CardPanelPlugin.shared, !panel.searching else { return }
+            panel.searchTapped()
+        }
         model.pick = { [weak self] id in
             // Pasting a pin link reads what they copied, which only the app itself can do without asking.
             if id == "paste" { self?.notifyListeners("paste", data: ["text": UIPasteboard.general.string ?? ""]) }
@@ -35,10 +43,14 @@ public class SearchSheetPlugin: CAPPlugin, CAPBridgedPlugin, UIAdaptivePresentat
         let content = SheetContent(call.options as? [String: Any] ?? [:])
         DispatchQueue.main.async {
             self.model.content = content
-            SearchSheetPlugin.lastContent = content
-            self.model.typed = ""
             self.model.trouble = nil
             self.model.anyway = nil
+            // The card with the search bar grows into it, where that is up: the same card, showing more.
+            if CardPanelPlugin.shared?.search(true) == true {
+                if self.byFinger { self.byFinger = false } else if content.typing { self.model.keyboard = true }
+                return call.resolve()
+            }
+            self.model.typed = ""
             guard self.shown == nil, var parent = self.bridge?.viewController else { return call.resolve() }
             // Over the panel of cards, where that is up.
             while let above = parent.presentedViewController, !above.isBeingDismissed { parent = above }
@@ -51,18 +63,7 @@ public class SearchSheetPlugin: CAPPlugin, CAPBridgedPlugin, UIAdaptivePresentat
                 sheet.preferredCornerRadius = 14
             }
             host.presentationController?.delegate = self
-            if CardPanelPlugin.pulledUp {
-                // The panel was pulled up into it and already looks like it: it takes the panel's place at once, rather than sliding up.
-                CardPanelPlugin.pulledUp = false
-                parent.present(host, animated: false) {
-                    UIView.animate(withDuration: 0.15) { CardPanelPlugin.pullCover?.alpha = 0 } completion: { _ in
-                        CardPanelPlugin.pullCover?.removeFromSuperview()
-                        CardPanelPlugin.pullCover = nil
-                    }
-                }
-            } else {
-                parent.present(host, animated: true)
-            }
+            parent.present(host, animated: true)
             self.shown = host
             call.resolve()
         }
@@ -71,7 +72,7 @@ public class SearchSheetPlugin: CAPPlugin, CAPBridgedPlugin, UIAdaptivePresentat
     @objc func prepare(_ call: CAPPluginCall) {
         let content = SheetContent(call.options as? [String: Any] ?? [:])
         DispatchQueue.main.async {
-            if SearchSheetPlugin.lastContent == nil { SearchSheetPlugin.lastContent = content }
+            self.model.content = content
             call.resolve()
         }
     }
@@ -93,8 +94,27 @@ public class SearchSheetPlugin: CAPPlugin, CAPBridgedPlugin, UIAdaptivePresentat
         }
     }
 
+    /// Pulled up by a finger: the list shows, and the page is about to send it anew.
+    func pulledOpen() { byFinger = true }
+
+    /// The card has gone back to its own height.
+    func putAway() {
+        model.keyboard = false
+        model.typed = ""
+        model.trouble = nil
+        model.anyway = nil
+        byFinger = false
+        notifyListeners("closed", data: [:])
+    }
+
     private func dismiss(telling: Bool = true) {
-        guard let shown else { return }
+        guard let shown else {
+            if let panel = CardPanelPlugin.shared, panel.searching {
+                panel.search(false)
+                putAway()
+            }
+            return
+        }
         shown.dismiss(animated: true)
         self.shown = nil
         if telling { notifyListeners("closed", data: [:]) }
@@ -139,6 +159,8 @@ struct SheetContent {
     var sections: [SheetSection] = []
     var searchable: [SheetRow] = []
     var most = 20
+    /// Whether to begin with the keyboard up.
+    var typing = true
 
     init() {}
     init(_ data: [String: Any]) {
@@ -155,6 +177,7 @@ struct SheetContent {
         }
         searchable = rows(data["searchable"])
         most = data["most"] as? Int ?? 20
+        typing = data["typing"] as? Bool ?? true
     }
 }
 
@@ -163,6 +186,11 @@ final class SheetModel: ObservableObject {
     @Published var typed = ""
     @Published var trouble: String?
     @Published var anyway: SheetRow?
+    /// Whether the card's own bar is being typed in.
+    @Published var keyboard = false
+    /// The card is open to its list, or on its way there or back.
+    @Published var open = false
+    var began: () -> Void = {}
     var pick: (String) -> Void = { _ in }
     var remove: (String) -> Void = { _ in }
     var cancel: () -> Void = {}
@@ -190,8 +218,6 @@ final class SheetModel: ObservableObject {
 
 struct SearchSheetView: View {
     @ObservedObject var model: SheetModel
-    /// Only a picture of it, in a card on its way to becoming it: no keyboard.
-    var preview = false
     @FocusState private var typing: Bool
 
     var body: some View {
@@ -217,55 +243,79 @@ struct SearchSheetView: View {
             .padding(.top, 20)
             .padding(.bottom, 6)
 
-            List {
-                if let trouble = model.trouble {
-                    Section {
-                        Text(trouble).font(.body.weight(.semibold))
-                        if let anyway = model.anyway { RowView(row: anyway) { model.pick(anyway.id) } }
-                    }
-                }
-                if model.typed.trimmingCharacters(in: .whitespaces).isEmpty {
-                    Section(header: Header(model.content.nearbyTitle)) {
-                        HStack(alignment: .top) {
-                            ForEach(model.content.nearby) { row in
-                                Button { model.pick(row.id) } label: {
-                                    VStack(spacing: 6) {
-                                        Badge(row: row, size: 52)
-                                        Text(row.title).font(.footnote).foregroundStyle(Color(.secondaryLabel)).lineLimit(1).minimumScaleFactor(0.8)
-                                    }
-                                    .frame(maxWidth: .infinity)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        .padding(.vertical, 8)
-                    }
-                    ForEach(model.content.sections) { section in
-                        Section(header: Header(section.title)) {
-                            ForEach(section.rows) { row in
-                                RowView(row: row) { model.pick(row.id) }
-                                    .swipeActions(allowsFullSwipe: true) {
-                                        if row.removable {
-                                            Button(model.content.remove, role: .destructive) { model.removeRow(row.id) }
-                                        }
-                                    }
-                            }
-                        }
-                    }
-                    Section { } footer: { Text(model.content.caution) }
-                } else {
-                    let found = model.found
-                    Section {
-                        if found.isEmpty { Text(model.content.nothing).foregroundStyle(.secondary) }
-                        ForEach(found) { row in RowView(row: row) { model.pick(row.id) } }
-                    }
-                }
-            }
-            .listStyle(.insetGrouped)
-            .scrollDismissesKeyboard(.immediately)
+            SearchList(model: model, nearby: true)
         }
         .background(Color(.systemGroupedBackground))
-        .onAppear { if !preview { DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { typing = true } } }
+        .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { typing = true } }
+    }
+}
+
+/// Everywhere they can go, or what they typed finds.
+struct SearchList: View {
+    @ObservedObject var model: SheetModel
+    /// Begins with the round shortcuts, where nothing above it has them.
+    var nearby = false
+    /// Room to leave below the last line.
+    var foot: CGFloat = 0
+    /// In the card, lines sit on it as Saved's do; in a sheet of its own, as the phone's own lists.
+    private var behind: Color? { nearby ? nil : Color(.secondarySystemBackground).opacity(0.85) }
+
+    var body: some View {
+        List {
+            if let trouble = model.trouble {
+                Section {
+                    Text(trouble).font(.body.weight(.semibold)).listRowBackground(behind)
+                    if let anyway = model.anyway { RowView(row: anyway) { model.pick(anyway.id) }.listRowBackground(behind) }
+                }
+            }
+            if model.typed.trimmingCharacters(in: .whitespaces).isEmpty {
+                if nearby {
+                Section(header: Header(model.content.nearbyTitle)) {
+                    HStack(alignment: .top) {
+                        ForEach(model.content.nearby) { row in
+                            Button { model.pick(row.id) } label: {
+                                VStack(spacing: 6) {
+                                    Badge(row: row, size: 52)
+                                    Text(row.title).font(.footnote).foregroundStyle(Color(.secondaryLabel)).lineLimit(1).minimumScaleFactor(0.8)
+                                }
+                                .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.vertical, 8)
+                }
+                } else {
+                    // The card's own shortcuts are above: only what they don't have.
+                    Section(header: Header(model.content.nearbyTitle)) {
+                        ForEach(model.content.nearby.filter { $0.id.hasPrefix("nearest-") }) { row in RowView(row: row) { model.pick(row.id) }.listRowBackground(behind) }
+                    }
+                }
+                ForEach(model.content.sections) { section in
+                    Section(header: Header(section.title)) {
+                        ForEach(section.rows) { row in
+                            RowView(row: row) { model.pick(row.id) }.listRowBackground(behind)
+                                .swipeActions(allowsFullSwipe: true) {
+                                    if row.removable {
+                                        Button(model.content.remove, role: .destructive) { model.removeRow(row.id) }
+                                    }
+                                }
+                        }
+                    }
+                }
+                Section { } footer: { Text(model.content.caution) }
+            } else {
+                let found = model.found
+                Section {
+                    if found.isEmpty { Text(model.content.nothing).foregroundStyle(.secondary).listRowBackground(behind) }
+                    ForEach(found) { row in RowView(row: row) { model.pick(row.id) }.listRowBackground(behind) }
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(nearby ? .automatic : .hidden)
+        .safeAreaInset(edge: .bottom) { Color.clear.frame(height: foot) }
+        .scrollDismissesKeyboard(.immediately)
         .onChange(of: model.typed) { _ in
             if model.trouble != nil { model.trouble = nil; model.anyway = nil }
         }

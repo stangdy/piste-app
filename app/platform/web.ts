@@ -170,6 +170,7 @@ export function createWebPlatform(win: Window = window): Platform {
       // iPhones keep this to themselves.
       modest: () => ((nav as Navigator & { deviceMemory?: number }).deviceMemory ?? Infinity) < ENOUGH_MEMORY,
       installed: () => false,
+      describe: () => nav.userAgent,
     },
 
     ask: async ({ title, message }) => window.confirm(`${title}\n\n${message}`),

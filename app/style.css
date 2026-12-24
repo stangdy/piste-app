@@ -310,6 +310,9 @@ body.folded:not(.gloves) #shortcuts { display: none; }
 .figure b { display: block; font-size: 25px; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .figure small { color: var(--soft-ink); }
 .demo .figure:has(#trip-clock) { display: none; }
+/* The title on a line of its own, or the End button is pushed off a narrow screen. */
+.demo #trip { flex-wrap: wrap; row-gap: 4px; }
+#trip-preview { flex: 1 0 100%; }
 #trip-menu { margin-left: auto; }
 #trip-end { margin-left: -8px; background: var(--danger); }
 /* A preview's speed: a frosted button that opens the speeds, as video players do. */
@@ -396,6 +399,7 @@ dialog .heading { flex-wrap: wrap; padding-top: 0; }
 .grab::before { content: ''; width: 40px; height: 5px; border-radius: 3px; background: rgb(60 60 67 / 30%); }
 .gloves .grab { height: 68px; min-height: 68px; }
 dialog button { width: 100%; }
+dialog textarea { width: 100%; margin: 10px 0; padding: 12px 14px; border: 0; border-radius: 18px; background: var(--fill); color: var(--ink); font: inherit; font-size: 17px; line-height: 1.4; resize: none; }
 dialog input:is([type='text'], [type='search']) {
   width: 100%;
   min-height: 50px;

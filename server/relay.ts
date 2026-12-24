@@ -1,4 +1,4 @@
-import { KEEP, readReport, readUntil, take, visible, type Member } from '../core/friends.ts'
+import { KEEP, readReport, readUntil, take, visible, watchers, type Member } from '../core/friends.ts'
 
 /** A group: who is in it, and when it ends (null for never). */
 export interface Group {
@@ -45,7 +45,8 @@ export async function answer(request: Request, store: Store, now: number): Promi
   }
   const group = found ?? { members: [], until: null }
   // Until someone starts the group, how long it lasts isn't known.
-  const say = (members: Member[]) => reply(200, { now, until: found || request.method === 'POST' ? group.until : undefined, friends: visible(members, now) })
+  const say = (members: Member[], id?: string) =>
+    reply(200, { now, until: found || request.method === 'POST' ? group.until : undefined, friends: visible(members, now), ...(id && { watchers: watchers(members, id, now) }) })
   if (request.method === 'GET') return say(group.members)
   if (request.method === 'POST') {
     const body = await readBody(request)
@@ -67,7 +68,8 @@ export async function answer(request: Request, store: Store, now: number): Promi
     if (!members) return reply(409, { error: 'full' })
     await store.write({ members, until: group.until })
     await store.wakeAt(Math.min(now + KEEP, group.until ?? Infinity))
-    return say(members)
+    // Only whoever is watched is told, and by whom.
+    return say(members, report.id)
   }
   if (request.method === 'DELETE') {
     const body = await readBody(request)

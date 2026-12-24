@@ -15,12 +15,30 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(AltimeterPlugin())
         bridge?.registerPluginInstance(LiveActivityPlugin())
         bridge?.registerPluginInstance(SearchSheetPlugin())
-        bridge?.registerPluginInstance(CardPanelPlugin())
+        let cards = CardPanelPlugin()
+        bridge?.registerPluginInstance(cards)
         // At once, so it is there from the very first frame, before the page has drawn anything.
         let opening = OpeningView(frame: view.bounds)
         opening.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(opening)
+        // Loading again, for whatever reason: the opening comes back at once, with nothing of the phone's over it.
+        reloading = webView?.observe(\.isLoading, options: [.old, .new]) { [weak self, weak cards] web, change in
+            guard change.oldValue == false, change.newValue == true else { return }
+            DispatchQueue.main.async {
+                guard let self, self.loaded, !OpeningView.showing else { return }
+                cards?.clear()
+                OpeningView.show(over: self.view)
+            }
+        }
+        finishing = webView?.observe(\.isLoading, options: [.new]) { [weak self] _, change in
+            if change.newValue == false { DispatchQueue.main.async { self?.loaded = true } }
+        }
     }
+
+    /// The page has loaded once, so the next load is a reload.
+    private var loaded = false
+    private var reloading: NSKeyValueObservation?
+    private var finishing: NSKeyValueObservation?
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
@@ -60,6 +78,7 @@ final class OpeningView: UIView {
     ]
     /// The one showing, if any.
     static weak var current: OpeningView?
+    static var showing: Bool { current?.superview != nil && current?.lifting == false }
 
     /// The logo's drawing area (the SVG viewBox), and its width on screen. Points.
     private static let box = CGRect(x: 14, y: 8, width: 572, height: 158)
@@ -198,7 +217,8 @@ final class OpeningView: UIView {
 
     /// Shows a new opening over this view, unless one is already showing.
     static func show(over parent: UIView) {
-        if let current, current.superview != nil { return }
+        if showing { return }
+        current?.removeFromSuperview()
         let opening = OpeningView(frame: parent.bounds)
         opening.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         parent.addSubview(opening)
