@@ -2,6 +2,7 @@ import type { Favourites } from './favourites.ts'
 import { destinations, type Destination } from '../core/places.ts'
 import { en, t } from './i18n.ts'
 import type { Difficulty } from '../core/graph.ts'
+import { liftsBeyond, outOfReach } from '../core/reach.ts'
 import type { Place, ResortPack } from '../core/resort.ts'
 import { byId, makeButton } from './dom.ts'
 import type { Pins } from './pins.ts'
@@ -14,7 +15,7 @@ import { metres, runName, sign } from './words.ts'
 import { findByName, remember } from '../core/search.ts'
 import { distance, nearestOnPath } from '../core/geo.ts'
 import type { Fix } from '../core/types.ts'
-import type { SearchSheet, SheetRow } from './platform/types.ts'
+import type { SearchSheet, SheetRow, SheetSection } from './platform/types.ts'
 import { load } from './saved.ts'
 import { LIFT_COLOUR, UNGRADED } from './views/layers.ts'
 
@@ -62,11 +63,17 @@ const GROUPS: [title: string, kinds: Destination['kind'][]][] = [
   [en('Big letters for photos'), ['sign']],
 ]
 
+/** Runs and lifts too hard for them are kept back in the lists, below a line that shows them. */
+const KEPT_BACK: Partial<Record<Destination['kind'], [show: string, hide: string]>> = {
+  lift: [en('Show lifts to harder runs ({n})'), en('Hide lifts to harder runs')],
+  run: [en('Show harder runs ({n})'), en('Hide harder runs')],
+}
+
 const NEAREST: [id: string, kind: Place['kind']][] = [['nearest-toilets', 'toilets'], ['nearest-restaurant', 'restaurant']]
 
 /** "Where to?": everywhere the app can guide people to. */
-/** `onHardest` hears the hardest run they'll ski, at the start and whenever it changes. */
-export async function setUpPicker(platform: Platform, pack: ResortPack, route: RouteGuide, pins: Pins, favourites: Favourites, real: () => Fix | null, onHardest: (level: Difficulty) => void = () => {}) {
+/** `onHardest` hears the hardest run they'll ski and the lifts that lead only to harder ones, at the start and whenever it changes. */
+export async function setUpPicker(platform: Platform, pack: ResortPack, route: RouteGuide, pins: Pins, favourites: Favourites, real: () => Fix | null, onHardest: (level: Difficulty, beyond: ReadonlySet<number>) => void = () => {}) {
   const sheet = platform.searchSheet
   const recent = await load<string[]>(platform, `recent-${pack.id}`, [], isKeys)
   let group: { members: () => Member[]; goTo: (id: string) => void } | null = null
@@ -170,21 +177,47 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
     byId('found').replaceChildren(...found.map(choice), ...(wanted && found.length === 0 ? [t('Nothing here has that name.')] : []))
   }
   search.addEventListener('input', find)
-  byId('picker-list').replaceChildren(
-    ...GROUPS.flatMap(([title, kinds]) => {
+  let level: Difficulty = 'advanced'
+  let beyond: ReadonlySet<number> = new Set()
+  /** Each group of places: those for them, and any too hard, kept back. */
+  const groups = () =>
+    GROUPS.flatMap(([title, kinds]) => {
       const group = all.filter((to) => kinds.includes(to.kind))
       if (group.length === 0) return []
-      const section = document.createElement('details')
-      section.dataset['kind'] = kinds[0]
-      const summary = document.createElement('summary')
-      summary.textContent = t(title)
-      section.append(
-        summary,
-        ...group.map(choice),
-      )
-      return [section]
-    }),
-  )
+      const hard = group.filter((to) => outOfReach(pack, to, level, beyond))
+      const [show, hide] = KEPT_BACK[kinds[0]!] ?? []
+      const more = hard.length > 0 && show && hide ? { show: t(show, { n: hard.length }), hide: t(hide), places: hard } : undefined
+      return [{ title: t(title), kinds, places: more ? group.filter((to) => !hard.includes(to)) : group, more }]
+    })
+  /** Drawn when the level changes, not each time the list opens: groups they have unfolded stay so. */
+  const drawList = () => {
+    const unfolded = new Set([...picker.querySelectorAll<HTMLElement>('#picker-list details[open]')].map((section) => section.dataset['kind']))
+    byId('picker-list').replaceChildren(
+      ...groups().map(({ title, kinds, places, more }) => {
+        const section = document.createElement('details')
+        section.dataset['kind'] = kinds[0]
+        section.open = unfolded.has(kinds[0]!)
+        const summary = document.createElement('summary')
+        summary.textContent = title
+        section.append(summary, ...places.map(choice))
+        if (more) {
+          const rest = document.createElement('div')
+          rest.hidden = true
+          rest.append(...more.places.map(choice))
+          const button = makeButton('choice', more.show)
+          button.classList.add('more')
+          button.setAttribute('aria-expanded', 'false')
+          button.addEventListener('click', () => {
+            rest.hidden = !rest.hidden
+            button.textContent = rest.hidden ? more.show : more.hide
+            button.setAttribute('aria-expanded', String(!rest.hidden))
+          })
+          section.append(button, rest)
+        }
+        return section
+      }),
+    )
+  }
 
   anyway.addEventListener('click', () => goAnyway())
   byId('search-cancel').addEventListener('click', () => picker.close())
@@ -224,10 +257,12 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
       ...NEAREST.filter(([, kind]) => all.some((to) => to.kind === kind)).map(([id, kind]): SheetRow => ({ id, title: t(kind === 'toilets' ? 'Toilets' : 'Food'), colour: BADGES[kind][0], symbol: BADGES[kind][1] })),
       { id: 'drop', title: t('Drop a pin'), colour: BADGES.pin[0], symbol: 'mappin.and.ellipse' },
     ]
-    const browse = GROUPS.flatMap(([title, kinds]) => {
-      const rows = all.filter((to) => kinds.includes(to.kind)).map(rowOf)
-      return rows.length === 0 ? [] : [{ title: t(title), rows, first: kind !== undefined && kinds.includes(kind) }]
-    })
+    const browse = groups().map(({ title, kinds, places, more }) => ({
+      title,
+      rows: places.map(rowOf),
+      ...(more && { more: { show: more.show, hide: more.hide, rows: more.places.map(rowOf) } }),
+      first: kind !== undefined && kinds.includes(kind),
+    }))
     const members = group?.members() ?? []
     return {
       placeholder: t('Run, lift, restaurant…'),
@@ -247,7 +282,7 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
         ...(members.length > 0 ? [{ title: t('Your group'), rows: members.map((member): SheetRow => ({ id: `friend:${member.id}`, title: member.name, detail: member.detail, colour: '#7d3cdc', letter: [...member.name][0]!.toUpperCase() })) }] : []),
         ...browse.filter(({ first }) => !first),
         { title: t('More'), rows: [{ id: 'paste', title: t('Open a pin link'), detail: t('Pastes the link you copied'), colour: '#8e8e93', symbol: 'link' }] },
-      ].map(({ title, rows }) => ({ title, rows })),
+      ].map(({ title, rows, more }: SheetSection) => ({ title, rows, ...(more && { more }) })),
       searchable: all.map(rowOf),
       most: MOST_FOUND,
       // Asked for the runs, or the lifts, they want the list rather than the keyboard.
@@ -298,6 +333,8 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
     }
     drawPins()
     drawRecents()
+    // Harder ones they asked to see last time are put away again.
+    for (const more of picker.querySelectorAll<HTMLElement>('.more[aria-expanded="true"]')) more.click()
     search.value = ''
     find()
     picker.showModal()
@@ -366,17 +403,20 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
   const card = byId('difficulty-card') as HTMLDialogElement
   const choices = [...card.querySelectorAll<HTMLElement>('[data-hardest]')]
   const showLimit = () => {
-    const level = limits.find((input) => input.checked)!.value as Difficulty
+    level = limits.find((input) => input.checked)!.value as Difficulty
+    beyond = liftsBeyond(pack.graph, level)
     row.dataset['colour'] = COLOURS[level]
     row.textContent = `${t('Difficulty')} · ${choices.find((choice) => choice.dataset['hardest'] === level)!.textContent}`
     light(choices, level)
-    onHardest(level)
+    drawList()
+    onHardest(level, beyond)
   }
   for (const input of limits) {
     input.checked = input.value === kept.get()
     input.addEventListener('change', () => {
       void kept.set(input.value as Difficulty)
       showLimit()
+      sheet?.prepare(content())
     })
   }
   row.addEventListener('click', () => {

@@ -51,6 +51,7 @@ public class SearchSheetPlugin: CAPPlugin, CAPBridgedPlugin, UIAdaptivePresentat
                 return call.resolve()
             }
             self.model.typed = ""
+            self.model.opened = []
             guard self.shown == nil, var parent = self.bridge?.viewController else { return call.resolve() }
             // Over the panel of cards, where that is up.
             while let above = parent.presentedViewController, !above.isBeingDismissed { parent = above }
@@ -103,6 +104,7 @@ public class SearchSheetPlugin: CAPPlugin, CAPBridgedPlugin, UIAdaptivePresentat
         model.typed = ""
         model.trouble = nil
         model.anyway = nil
+        model.opened = []
         byFinger = false
         notifyListeners("closed", data: [:])
     }
@@ -151,6 +153,9 @@ struct SheetSection: Identifiable {
     let id: String
     let title: String
     var rows: [SheetRow]
+    /// Rows kept back until they are asked for, and the words of the line that shows them and puts them away.
+    var more: [SheetRow] = []
+    var show = "", hide = ""
 }
 
 struct SheetContent {
@@ -173,7 +178,9 @@ struct SheetContent {
         let rows = { (key: Any?) in ((key as? [[String: Any]]) ?? []).map(SheetRow.init) }
         nearby = rows(data["nearby"])
         sections = ((data["sections"] as? [[String: Any]]) ?? []).enumerated().map { index, section in
-            SheetSection(id: "\(index)", title: section["title"] as? String ?? "", rows: rows(section["rows"]))
+            let more = section["more"] as? [String: Any] ?? [:]
+            return SheetSection(id: "\(index)", title: section["title"] as? String ?? "", rows: rows(section["rows"]),
+                                more: rows(more["rows"]), show: more["show"] as? String ?? "", hide: more["hide"] as? String ?? "")
         }
         searchable = rows(data["searchable"])
         most = data["most"] as? Int ?? 20
@@ -190,6 +197,8 @@ final class SheetModel: ObservableObject {
     @Published var keyboard = false
     /// The card is open to its list, or on its way there or back.
     @Published var open = false
+    /// The sections, by title, whose kept-back rows are showing.
+    @Published var opened: Set<String> = []
     var began: () -> Void = {}
     var pick: (String) -> Void = { _ in }
     var remove: (String) -> Void = { _ in }
@@ -211,7 +220,7 @@ final class SheetModel: ObservableObject {
 
     func removeRow(_ id: String) {
         for index in content.sections.indices { content.sections[index].rows.removeAll { $0.id == id } }
-        content.sections.removeAll { $0.rows.isEmpty }
+        content.sections.removeAll { $0.rows.isEmpty && $0.more.isEmpty }
         remove(id)
     }
 }
@@ -301,6 +310,14 @@ struct SearchList: View {
                                     }
                                 }
                         }
+                        if !section.more.isEmpty {
+                            let open = model.opened.contains(section.title)
+                            MoreRow(words: open ? section.hide : section.show, open: open) {
+                                withAnimation { if open { model.opened.remove(section.title) } else { model.opened.insert(section.title) } }
+                            }
+                            .listRowBackground(behind)
+                            if open { ForEach(section.more) { row in RowView(row: row) { model.pick(row.id) }.listRowBackground(behind) } }
+                        }
                     }
                 }
                 Section { } footer: { Text(model.content.caution) }
@@ -328,6 +345,26 @@ struct Header: View {
     init(_ text: String) { self.text = text }
     var body: some View {
         Text(text).font(.title3.bold()).foregroundStyle(Color(.label)).textCase(nil).padding(.leading, -4)
+    }
+}
+
+/// The line that shows the rows kept back, and puts them away again.
+struct MoreRow: View {
+    let words: String
+    let open: Bool
+    let tap: () -> Void
+    var body: some View {
+        Button(action: tap) {
+            HStack {
+                Text(words).foregroundStyle(Color.accentColor)
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                    .rotationEffect(.degrees(open ? 180 : 0)).accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+            .padding(.vertical, 6)
+        }
+        .buttonStyle(.plain)
     }
 }
 

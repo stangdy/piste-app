@@ -16,7 +16,7 @@ Decisions so far, gathered from feedback. Follow them in every change; ask befor
 - The phone's own font everywhere: San Francisco on iPhone, Roboto on Android (`-apple-system, system-ui` on the page; `FONT = ['system-ui']` on the maps). There's no font server, so labels work offline.
 - Map labels follow Apple Maps:
   - **Runs**: name written along the line itself, following its bends and repeated every so often, with a soft white glow.
-  - **Lifts**: in capitals, a little spaced, purple with the same glow.
+  - **Lifts**: in capitals, a little spaced, purple with the same glow. The same capitals when selected or on a route.
   - **Peaks**: spaced capitals, like an old paper map.
   - **Villages**: dark grey, larger than anything else, placed first.
 
@@ -33,6 +33,7 @@ Decisions so far, gathered from feedback. Follow them in every change; ask befor
 - Text stays normal size unless glove mode is on. Big figures are only for the route summary (as in Apple Maps' trip card); a run's or a lift's figures are details: normal size, spread across and centred, whether there are three or four.
 - The Where to card holds only the search bar, the menu button and four shortcuts (Home, Piste, Lift, Pin). Their round icons match the search's own (same colours, symbols and size). Difficulty lives in the menu.
 - The Where to card and the search are one card. Everywhere they can go is listed below the shortcuts, always there past the card's foot: pulling the card up, or tapping the bar or Piste or Lift, only uncovers more of it. Nothing in it moves, fades in or is drawn anew. Typing puts the title and shortcuts away so results have the room; the menu button stays, pulled up or not, and is a cross only while they are typing or have something typed.
+- The pulled-up card draws back a little under a sheet, and comes forward again as the sheet goes, never after it. Any new way of closing a sheet calls `growBack` (CardPanelPlugin.swift).
 - A card opened from another changes into it in place, with a cross-fade:
   - never close one and open the next;
   - never let pieces slide in from below;
@@ -41,6 +42,7 @@ Decisions so far, gathered from feedback. Follow them in every change; ask befor
 ## On the map
 
 - Picking a run or lift in 3D turns the map to the side that shows it best, as a piste map is drawn: looking up the slope at its face, with no mountain in front, large on screen. It turns far only when that is clearly better, and goes back to the old view on closing.
+- In the Where to list, runs too hard for the chosen difficulty, and lifts that lead only to them, are kept back below a blue line, "Show harder runs (4)", which opens them in place. Favourites, recents and anything searched for by name always show.
 - Runs and lifts too hard for the chosen difficulty are greyed back, and so are a greyed lift's end circles.
 - The mountains' heights are smoothed a little, so slopes don't show terraces close up.
 - Save maps offline lives in the menu, with "Recommended" in a small green capsule; until the maps are saved, a small green dot sits on the menu button. The size isn't shown.

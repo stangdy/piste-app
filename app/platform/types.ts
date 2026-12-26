@@ -27,6 +27,8 @@ export interface SheetRow {
 export interface SheetSection {
   title: string
   rows: SheetRow[]
+  /** Rows kept back until they are asked for, below a line that shows them and puts them away again. */
+  more?: { show: string; hide: string; rows: SheetRow[] }
 }
 
 /** What happens in the phone's own panel: a press, a switch or slider moved, or the panel moved. */

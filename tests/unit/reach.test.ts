@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { Edge, Graph } from '../../core/graph'
-import { liftsBeyond, tooHard } from '../../core/reach'
+import { destinations } from '../../core/places'
+import { liftsBeyond, outOfReach, tooHard } from '../../core/reach'
 import type { ResortPack } from '../../core/resort'
 
 const point = { lat: 0, lon: 0, ele: 0 }
@@ -28,6 +29,12 @@ describe('which lifts lead only to harder runs', () => {
     expect(liftsBeyond(graph, 'advanced')).toEqual(new Set())
   })
 
+  it('leaves out a lift that leads to no runs at all', () => {
+    const village = { ...graph, edges: [...graph.edges, edge('lift', 0, 9, 5)] } as Graph
+    expect(liftsBeyond(village, 'easy').has(5)).toBe(false)
+    expect(liftsBeyond(village, 'advanced').size).toBe(0)
+  })
+
   it('counts ungraded runs as fine', () => {
     expect(tooHard(null, 'novice')).toBe(false)
     expect(tooHard('easy', 'novice')).toBe(true)
@@ -41,4 +48,16 @@ it('at Sainte Foy, keeps every lift for a skier of reds, and greys some for begi
   const beginner = liftsBeyond(graph, 'novice')
   expect(beginner.size).toBeGreaterThan(0)
   expect(beginner.size).toBeLessThan(lifts.size)
+})
+
+it('keeps back in the lists only the runs and lifts that are too hard, and nothing for a skier of blacks', () => {
+  for (const id of ['sainte-foy', 'tignes']) {
+    const pack: ResortPack = JSON.parse(readFileSync(`resorts/${id}/pack.json`, 'utf8'))
+    const all = destinations(pack)
+    const kept = (hardest: 'easy' | 'intermediate' | 'advanced') => all.filter((to) => outOfReach(pack, to, hardest, liftsBeyond(pack.graph, hardest)))
+    expect(kept('advanced')).toEqual([])
+    expect(kept('intermediate').filter(({ kind }) => kind === 'run').every(({ difficulty }) => difficulty === 'advanced')).toBe(true)
+    expect(kept('easy').length).toBeGreaterThan(kept('intermediate').length)
+    expect(kept('easy').every(({ kind }) => kind === 'run' || kind === 'lift')).toBe(true)
+  }
 })
