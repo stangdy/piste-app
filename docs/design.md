@@ -43,7 +43,7 @@ Decisions so far, gathered from feedback. Follow them in every change; ask befor
 ## On the map
 
 - Picking a run or lift in 3D turns the map to the side that shows it best, as a piste map is drawn: looking up the slope at its face, with no mountain in front, large on screen. It turns far only when that is clearly better, and goes back to the old view on closing.
-- In the Where to list, runs too hard for the chosen difficulty, and lifts that lead only to them, are kept back below a blue line, "Show harder runs (4)", which opens them in place. Favourites, recents and anything searched for by name always show.
+- In the Where to list, runs too hard for the chosen difficulty, and lifts that lead only to them, are kept back below a blue line, "Show harder runs (4)", which opens them in place. So are food, toilets, passes and letters that can only be got to by such runs; anything close to a car park always shows. Favourites, recents and anything searched for by name always show.
 - Runs and lifts too hard for the chosen difficulty are greyed back, and so are a greyed lift's end circles.
 - The mountains' heights are smoothed a little, so slopes don't show terraces close up.
 - Save maps offline lives in the menu, with "Recommended" in a small green capsule; until the maps are saved, a small green dot sits on the menu button. The size isn't shown.

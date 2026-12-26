@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { Edge, Graph } from '../../core/graph'
 import { destinations } from '../../core/places'
-import { liftsBeyond, outOfReach, tooHard } from '../../core/reach'
+import { liftsBeyond, outOfReach, placesBeyond, tooHard } from '../../core/reach'
 import type { ResortPack } from '../../core/resort'
 
 const point = { lat: 0, lon: 0, ele: 0 }
@@ -60,4 +60,35 @@ it('keeps back in the lists only the runs and lifts that are too hard, and nothi
     expect(kept('easy').length).toBeGreaterThan(kept('intermediate').length)
     expect(kept('easy').every(({ kind }) => kind === 'run' || kind === 'lift')).toBe(true)
   }
+})
+
+describe('places only got to by harder runs', () => {
+  const load = (id: string): ResortPack => JSON.parse(readFileSync(`resorts/${id}/pack.json`, 'utf8'))
+  const names = (id: string, hardest: 'novice' | 'easy' | 'intermediate' | 'advanced', kind: string) => {
+    const pack = load(id)
+    return [...placesBeyond(pack, destinations(pack), hardest)].filter((to) => to.kind === kind).map(({ name }) => name)
+  }
+
+  it('keeps back food and toilets up the mountain for a beginner, but none in the village', () => {
+    expect(names('sainte-foy', 'novice', 'restaurant').sort()).toEqual(['Chez Léon', 'Les Brevettes', 'Les Marquises', 'Snack'])
+    expect(names('sainte-foy', 'novice', 'toilets').sort()).toEqual(['Toilets at Marquise', 'Toilettes Grand Plan'])
+  })
+
+  it('keeps back no food or toilets there from a skier of blues', () => {
+    expect(names('sainte-foy', 'easy', 'restaurant')).toEqual([])
+    expect(names('sainte-foy', 'easy', 'toilets')).toEqual([])
+  })
+
+  it('never keeps back a village restaurant, though only harder runs pass it', () => {
+    const kept = names('tignes', 'novice', 'restaurant')
+    for (const name of ['Le Shamrock', 'SOS Pizza', 'Chez Juliane', 'Le Moose', 'Taverne des Neiges']) expect(kept).not.toContain(name)
+    for (const name of ['Le Palet', 'Le Panoramic', 'La Folie Douce']) expect(kept).toContain(name)
+  })
+
+  it('keeps back nothing from a skier of blacks', () => {
+    for (const id of ['sainte-foy', 'tignes']) {
+      const pack = load(id)
+      expect(placesBeyond(pack, destinations(pack), 'advanced').size).toBe(0)
+    }
+  })
 })

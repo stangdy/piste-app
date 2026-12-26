@@ -383,6 +383,9 @@ test.describe('routes', () => {
     await page.getByRole('button', { name: 'Where to?' }).click()
     await page.locator('#limit').getByText('Blue', { exact: true }).click()
     await page.locator('summary', { hasText: 'passes' }).click()
+    // Only harder runs lead there, so it is kept back until asked for.
+    const harder = page.locator('#picker').getByRole('button', { name: /^Show places reached by harder runs/ })
+    await harder.click()
     await page.locator('#picker').getByRole('button', { name: 'Col de l\'Aiguille', exact: true }).click()
     await expect(page.locator('#picker-problem')).toContainText('without a red run')
     await page.screenshot({ path: testInfo.outputPath('harder.png') })
@@ -396,6 +399,7 @@ test.describe('routes', () => {
     await page.getByRole('button', { name: 'Close route' }).click()
     await page.getByRole('button', { name: 'Where to?' }).click()
     await expect(page.locator('#picker-trouble')).toBeHidden()
+    await harder.click()
     await page.locator('#picker').getByRole('button', { name: 'Col de l\'Aiguille', exact: true }).click()
     await expect(page.locator('#picker-problem')).toContainText('without a red run')
     await page.locator('#limit').getByText('Red', { exact: true }).click()
@@ -1417,6 +1421,36 @@ test.describe('finding the way', () => {
     await upTo('advanced')
     await page.locator('#runs').click()
     await expect(page.locator('#picker .more')).toHaveCount(0)
+  })
+
+  test('keeps back food and toilets only got to by harder runs, until asked', async ({ page, app }, testInfo) => {
+    await page.goto(app.url)
+    await mapReady(page)
+    const upTo = (level: string) => page.evaluate((level) => {
+      const input = document.querySelector<HTMLInputElement>(`input[name="hardest"][value="${level}"]`)!
+      input.checked = true
+      input.dispatchEvent(new Event('change'))
+    }, level)
+    await upTo('novice')
+    await page.locator('#go').click()
+    const food = page.locator('#picker details[data-kind="restaurant"]')
+    await food.locator('summary').click()
+    const far = food.getByRole('button', { name: 'Les Marquises', exact: true })
+    await expect(food.getByRole('button', { name: 'Le Cairn', exact: true })).toBeVisible()
+    await expect(far).toBeHidden()
+    const more = food.getByRole('button', { name: 'Show food reached by harder runs (4)' })
+    await more.scrollIntoViewIfNeeded()
+    await page.screenshot({ path: testInfo.outputPath('food-by-level.png') })
+    await more.click()
+    await expect(far).toBeVisible()
+    await expect(page.locator('#picker details[data-kind="toilets"] .more')).toHaveText('Show toilets reached by harder runs (2)')
+    // By name, it is found all the same.
+    await page.getByRole('searchbox', { name: 'Search for a place' }).fill('marquises')
+    await expect(page.locator('#found').getByRole('button', { name: 'Les Marquises', exact: true })).toBeVisible()
+    await page.locator('#picker').getByRole('button', { name: 'Close' }).click()
+    await upTo('easy')
+    await page.locator('#go').click()
+    await expect(food.locator('.more')).toHaveCount(0)
   })
 
   test('has shortcuts, which fold away to show more map', async ({ page, app }) => {
