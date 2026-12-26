@@ -83,17 +83,38 @@ class Shape {
   }
 }
 
-/** A tree one metre tall, which is stretched to make all the others: two tiers, with frost on top. */
+const [TREE_DEEP, TREE_GREEN, FROST]: [Colour, Colour, Colour] = [[0.11, 0.25, 0.2], [0.2, 0.38, 0.3], [0.88, 0.94, 0.97]]
+const BARK: Colour = [0.3, 0.22, 0.17]
+
+/** The nth corner, of so many, of a level ring around a tree's trunk. */
+const around = (n: number, sides: number, radius: number, above: number): Spot => {
+  const angle = (n / sides) * 2 * Math.PI
+  return [Math.cos(angle) * radius, Math.sin(angle) * radius, 0, above]
+}
+
+/** A tree one metre tall, which is stretched to make all those far off: two tiers, with frost on top. */
 export function tree(): ArrayBuffer {
-  const [foot, middle, frost]: Colour[] = [[0.11, 0.25, 0.2], [0.2, 0.38, 0.3], [0.88, 0.94, 0.97]]
   const SIDES = 7
   const shape = new Shape()
-  for (const [from, to, radius, top] of [[0.1, 0.62, 0.2, middle], [0.38, 1, 0.14, frost]] as [number, number, number, Colour][]) {
-    for (let i = 0; i < SIDES; i++) {
-      const at = (n: number): Spot => [Math.cos((n / SIDES) * 2 * Math.PI) * radius, Math.sin((n / SIDES) * 2 * Math.PI) * radius, 0, from]
-      shape.triangle([at(i), at(i + 1), [0, 0, 0, to]], [foot!, foot!, top])
-    }
+  for (const [from, to, radius, top] of [[0.1, 0.62, 0.2, TREE_GREEN], [0.38, 1, 0.14, FROST]] as [number, number, number, Colour][]) {
+    for (let i = 0; i < SIDES; i++) shape.triangle([around(i, SIDES, radius, from), around(i + 1, SIDES, radius, from), [0, 0, 0, to]], [TREE_DEEP, TREE_DEEP, top])
   }
+  return shape.finish()
+}
+
+/** The same tree seen from near: a trunk, and three layers whose boughs reach out and hang down. */
+export function boughTree(): ArrayBuffer {
+  const CORNERS_ROUND = 12
+  const shape = new Shape()
+  const trunk = (n: number, above: number) => around(n, 4, 0.028, above)
+  for (let i = 0; i < 4; i++) shape.square(trunk(i, 0), trunk(i + 1, 0), trunk(i + 1, 0.2), trunk(i, 0.2), BARK)
+  const layers: [number, number, number, Colour][] = [[0.16, 0.52, 0.25, TREE_GREEN], [0.36, 0.74, 0.19, TREE_GREEN], [0.58, 1, 0.125, FROST]]
+  const tip = TREE_DEEP.map((part, i) => part + (TREE_GREEN[i]! - part) * 0.35) as Colour
+  layers.forEach(([from, to, radius, top], layer) => {
+    // Every other corner is the tip of a bough, and each layer's are over the gaps in the one below.
+    const corner = (n: number) => (n % 2 ? around(n + layer, CORNERS_ROUND, radius * 0.6, from + 0.05) : around(n + layer, CORNERS_ROUND, radius, from))
+    for (let i = 0; i < CORNERS_ROUND; i++) shape.triangle([corner(i), corner(i + 1), [0, 0, 0, to]], [i % 2 ? TREE_DEEP : tip, TREE_DEEP, top])
+  })
   return shape.finish()
 }
 

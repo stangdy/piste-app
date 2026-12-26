@@ -54,6 +54,7 @@ Decisions so far, gathered from feedback. Follow them in every change; ask befor
 - No picture-in-picture corner map. Maps switch from the layers button.
 - The camera can't go far past the mapped area, in 2D or 3D. Beyond it, the hillshade keeps the ground from going grey.
 - 3D: a dramatic, low angle. A detailed piste map: trees, chalets with windows and stone, moving lifts with loops at each end, cars and buses on the roads.
+- Trees in 3D: firs with three layers of jagged boughs and a little trunk, dark green with frosted tips, some slim and some wide so that no two neighbours match. Further off, where the boughs can't be made out, a simpler shape in the same colours and widths takes their place.
 - Lifts in 3D: what stands still (towers, cables, a moving carpet's low rails) is dark steel. Red is only for what carries people: seats, cabins and tow bars. A carpet's belt is a lighter grey than its rails, and small skiers in the purple of the lifts' names ride up it.
 - Your position is a 3D puck, like Apple Maps, and friends get the same.
 - Notices are native frosted capsules along the top, clear of the buttons down the right. None during a preview.
