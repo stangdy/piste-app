@@ -2,7 +2,7 @@ import type { Favourites } from './favourites.ts'
 import { destinations, type Destination } from '../core/places.ts'
 import { en, t } from './i18n.ts'
 import type { Difficulty } from '../core/graph.ts'
-import { liftsBeyond, outOfReach } from '../core/reach.ts'
+import { liftsBeyond, outOfReach, placesBeyond } from '../core/reach.ts'
 import type { Place, ResortPack } from '../core/resort.ts'
 import { byId, makeButton } from './dom.ts'
 import type { Pins } from './pins.ts'
@@ -52,10 +52,14 @@ const GROUPS: [title: string, kinds: Destination['kind'][]][] = [
   [en('Big letters for photos'), ['sign']],
 ]
 
-/** Runs and lifts too hard for them are kept back in the lists, below a line that shows them. */
+/** Runs and lifts too hard for them, and places only got to by such runs, are kept back in the lists, below a line that shows them. */
 const KEPT_BACK: Partial<Record<Destination['kind'], [show: string, hide: string]>> = {
   lift: [en('Show lifts to harder runs ({n})'), en('Hide lifts to harder runs')],
   run: [en('Show harder runs ({n})'), en('Hide harder runs')],
+  restaurant: [en('Show food reached by harder runs ({n})'), en('Hide food reached by harder runs')],
+  toilets: [en('Show toilets reached by harder runs ({n})'), en('Hide toilets reached by harder runs')],
+  settlement: [en('Show places reached by harder runs ({n})'), en('Hide places reached by harder runs')],
+  sign: [en('Show letters reached by harder runs ({n})'), en('Hide letters reached by harder runs')],
 }
 
 const NEAREST: [id: string, kind: Place['kind']][] = [['nearest-toilets', 'toilets'], ['nearest-restaurant', 'restaurant']]
@@ -174,12 +178,13 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
   search.addEventListener('input', find)
   let level: Difficulty = 'advanced'
   let beyond: ReadonlySet<number> = new Set()
+  let farPlaces: ReadonlySet<Destination> = new Set()
   /** Each group of places: those for them, and any too hard, kept back. */
   const groups = () =>
     GROUPS.flatMap(([title, kinds]) => {
       const group = all.filter((to) => kinds.includes(to.kind))
       if (group.length === 0) return []
-      const hard = group.filter((to) => outOfReach(pack, to, level, beyond))
+      const hard = group.filter((to) => outOfReach(pack, to, level, beyond) || farPlaces.has(to))
       const [show, hide] = KEPT_BACK[kinds[0]!] ?? []
       const more = hard.length > 0 && show && hide ? { show: t(show, { n: hard.length }), hide: t(hide), places: hard } : undefined
       return [{ title: t(title), kinds, places: more ? group.filter((to) => !hard.includes(to)) : group, more }]
@@ -412,6 +417,7 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
   const showLimit = () => {
     level = limits.find((input) => input.checked)!.value as Difficulty
     beyond = liftsBeyond(pack.graph, level)
+    farPlaces = placesBeyond(pack, all, level)
     row.dataset['colour'] = COLOURS[level]
     row.textContent = `${t('Difficulty')} · ${choices.find((choice) => choice.dataset['hardest'] === level)!.textContent}`
     light(choices, level)
