@@ -12,6 +12,15 @@ const FROM_THE_TOP = 150
 /** Side branches shorter than this aren't worth a mention. Metres. */
 const BRANCH = 100
 
+/** How high a run's chart is, for its width: heights and distances at one scale fill it on a run averaging 42%. */
+export const CHART_SHAPE = 0.42
+
+/**
+ * The height at the top of the chart, so that a slope is drawn as steep as it is. Only what averages more than the
+ * chart has room for is squeezed to fit.
+ */
+export const chartCeiling = (low: number, high: number, length: number): number => Math.max(high, low + length * CHART_SHAPE)
+
 export interface Sample {
   /** Metres from the start. */
   along: number

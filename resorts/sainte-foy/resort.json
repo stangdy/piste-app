@@ -39,7 +39,7 @@
     },
     {
       "id": "topo",
-      "name": "Topo",
+      "name": "Topographic",
       "tiles": "https://data.geopf.fr/tms/1.0.0/PLAN.IGN/{z}/{x}/{y}.pbf",
       "style": "plan-ign",
       "maxZoom": 15,

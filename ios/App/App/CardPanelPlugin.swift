@@ -694,7 +694,10 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
             detents.insert(.custom(identifier: CardPanelPlugin.half) { context in min(screen * 0.45, context.maximumDetentValue) }, at: 0)
         }
         if sizes.compact > 0, sizes.compact < sizes.full - 24 {
-            detents.insert(.custom(identifier: CardPanelPlugin.compact) { _ in max(60, sizes.compact - gap) }, at: 0)
+            // Below its shortest the phone draws the card as a narrow pill and adds nothing for the home bar, so it asks
+            // for all it needs; or the search bar sits on the pill's foot.
+            let wide = sizes.compact - gap + FOOT
+            detents.insert(.custom(identifier: CardPanelPlugin.compact) { _ in wide >= SHORTEST ? wide : min(sizes.compact, SHORTEST - 1) }, at: 0)
         }
         // Asked for a size it doesn't have: the nearest bigger one.
         var selecting = selecting
@@ -1657,7 +1660,7 @@ struct BlockView: View {
     }
 }
 
-/// Height along the way, the same scale for every run. A finger sliding along it picks a point.
+/// Height along the way, drawn as steep as it is. A finger sliding along it picks a point.
 /// The line and dot follow it straight away, drawn here; the page, told as it goes, answers with the words.
 struct ChartBlock: View {
     let chart: PanelChart
@@ -1723,7 +1726,8 @@ struct ChartBlock: View {
                         })
                 }
             }
-            .frame(height: 130)
+            // CHART_SHAPE in core/line-details.ts: metres up and metres along are drawn the same size.
+            .aspectRatio(1 / 0.42, contentMode: .fit)
             .padding(10)
             .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             HStack {

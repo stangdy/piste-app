@@ -14,7 +14,7 @@ import { setUpFriends } from './friends.ts'
 import { setUpGlove } from './glove.ts'
 import { setUpHeading } from './heading.ts'
 import { setUpHere } from './here.ts'
-import { createOfficialStore } from './official.ts'
+import { canFetch, createOfficialStore } from './official.ts'
 import { loadFavourites } from './favourites.ts'
 import { setUpLines } from './lines.ts'
 import { setUpSaved } from './saved-card.ts'
@@ -89,7 +89,7 @@ const { pack, terrainUrl, farUrl, heights, scenery, pictures } = await loadResor
 const detail = await setUpDetail(platform)
 // Blurring what is behind the controls is work too, so phones that can't keep up get nearly solid ones.
 detail.onScenery((rich) => document.body.classList.toggle('glass', rich))
-setUpCredits(pack)
+setUpCredits(pack, canFetch(platform, pack.official) ? pack.official : null)
 
 // Every map has the same direction at the top as the resort's drawing, or switching would turn people round.
 const up = pack.official ? normalise(-createDrawnMap(pack.official.traces).north) : 0

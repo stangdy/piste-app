@@ -22,8 +22,10 @@ setWorkerUrl(workerUrl)
 
 /** Room kept on the right when fitting something in view, for the buttons there. Pixels. */
 const SIDE = 84
-/** A run or lift this small is hard to make out from the usual height. Metres. */
-const SMALL = 200
+/** A run or lift this small is hard to make out from the usual height; one this large never is. Metres across. */
+const [SMALL, LARGE] = [200, 700]
+/** How far in the map goes for each, and how far it leans back. */
+const [CLOSE, USUAL] = [{ zoom: 17.4, lean: 40 }, { zoom: 16, lean: 66 }]
 /** How near the edge a friend being followed may get. Pixels. */
 const EDGE = 70
 export interface Camera {
@@ -362,13 +364,17 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
       return known.get(key)
     }
   }
-  /** Whether a run or lift is a beginners' one, among the houses: seen from nearer and from higher up, or it is lost behind them. */
-  const small = (points: [number, number][]) => {
+  /**
+   * 1 for a beginners' run, 0 for one big enough to stand out by itself, and in between by its size:
+   * the smaller it is, the nearer and the higher up it's seen from, or it is lost among trees and houses.
+   */
+  const smallness = (points: [number, number][]) => {
     const [lons, lats] = [points.map(([lon]) => lon), points.map(([, lat]) => lat)]
-    return distance({ lat: Math.min(...lats), lon: Math.min(...lons) }, { lat: Math.max(...lats), lon: Math.max(...lons) }) < SMALL
+    const across = distance({ lat: Math.min(...lats), lon: Math.min(...lons) }, { lat: Math.max(...lats), lon: Math.max(...lons) })
+    return Math.max(0, Math.min(1, (LARGE - across) / (LARGE - SMALL)))
   }
   /** How far in to go: not so far that a short run fills the screen. */
-  const closest = (points: [number, number][]) => Math.min(maxZoom, small(points) ? 17.4 : 16)
+  const closest = (points: [number, number][]) => Math.min(maxZoom, USUAL.zoom + (CLOSE.zoom - USUAL.zoom) * Math.min(1, 2 * smallness(points)))
   const tiltedView = (lean = pitch, bearing = upright) => ({ bearing, pitch: lean, width: container.clientWidth, height: container.clientHeight, padding: space() })
   /**
    * Leaning back, how high the ground is also changes where it shows on screen, and that is
@@ -597,8 +603,14 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
   let named = true
   let drawing: Drawing | null = null
   let shadeShown: string | null = null
+  /** Leaves out the lines on the ground of lifts whose cables are drawn in the air. */
+  const clearGround = () => {
+    const away = tilted && named && drawing ? drawing.inTheAir : []
+    for (const id of ['lifts', 'lifts-casing']) if (map.getLayer(id)) map.setFilter(id, away.length > 0 ? ['!', ['in', ['get', 'line'], ['literal', away]]] : null)
+  }
   const placeDrawing = () =>
     void loaded.then(() => {
+      clearGround()
       const on = map.getLayer('scenery') !== undefined
       if (on) map.removeLayer('scenery')
       if (!drawing || !named) return
@@ -743,7 +755,10 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
         tilted = tilting
         if (tilted) map.touchPitch.enable()
         else map.touchPitch.disable()
-        void loaded.then(() => map.setTerrain(tilted ? { source: heights! } : null))
+        void loaded.then(() => {
+          map.setTerrain(tilted ? { source: heights! } : null)
+          clearGround()
+        })
       }
       low = next.low
       moves++
@@ -759,7 +774,7 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
         const room = { top: top + 24, bottom: bottom + 24, left: 40, right: SIDE }
         // From the side that shows it best, as a piste map is drawn: up the slope at its face, with no
         // mountain in front, large on screen; leaning back less if that still helps.
-        const fit = frameBest(spotsOf(points), tiltedView(small(points) ? Math.min(pitch, 40) : pitch, map.getBearing()), room, closest(points), groundOnce())
+        const fit = frameBest(spotsOf(points), tiltedView(Math.min(pitch, USUAL.lean - (USUAL.lean - CLOSE.lean) * smallness(points)), map.getBearing()), room, closest(points), groundOnce())
         if (!fit) return
         map.easeTo({ center: [fit.centre.lon, fit.centre.lat], zoom: fit.zoom, bearing: fit.bearing, pitch: fit.pitch, padding: space(), duration: over })
         moves++

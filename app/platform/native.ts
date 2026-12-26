@@ -1,10 +1,11 @@
 import { KeepAwake } from '@capacitor-community/keep-awake'
-import { registerPlugin, type PluginListenerHandle } from '@capacitor/core'
+import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core'
 import { Directory, Filesystem } from '@capacitor/filesystem'
 import type { BackgroundGeolocationPlugin, Location } from '@capacitor-community/background-geolocation'
 import { Geolocation, type Position } from '@capacitor/geolocation'
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics'
 import { tileFileName } from '../../core/tiles'
+import type { PdfPart } from '../../core/resort.ts'
 import type { Fix } from '../../core/types'
 import type { Card } from '../../core/card.ts'
 import type { Banner, Controls, Credit, Failure, Notices, Place, Glance, Platform, SearchSheet, SheetListener, SheetRow, Stop } from './types'
@@ -58,6 +59,9 @@ interface HeadingPlugin {
   addListener(event: 'change', listener: (data: { degrees: number }) => void): Promise<PluginListenerHandle>
 }
 const Heading = registerPlugin<HeadingPlugin>('Heading')
+
+/** Pictures from PDFs: the app's own small plugin, in ios/App/App/PdfPagePlugin.swift. */
+const PdfPage = registerPlugin<{ draw(options: { url: string } & PdfPart): Promise<{ path: string }> }>('PdfPage')
 
 /** Location that carries on with the app out of sight. */
 function outOfSight(options: { requestPermissions: boolean; distanceFilter?: number }, onFix: (fix: Fix) => void, onError: (reason: Failure) => void): () => void {
@@ -348,6 +352,12 @@ export function createNativePlatform(win: Window = window): Platform {
         } catch {
           return { ok: false, reason: 'failed' }
         }
+      },
+    },
+    pdf: {
+      async draw(url, part) {
+        const { path } = await PdfPage.draw({ url, ...part })
+        return (await fetch(Capacitor.convertFileSrc(path))).blob()
       },
     },
     offlineMaps: {

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { distance } from '../../core/geo'
-import { lineAt, lineDetails, liftAfter, liftTo, progress, runsFrom } from '../../core/line-details'
+import { chartCeiling, CHART_SHAPE, lineAt, lineDetails, liftAfter, liftTo, progress, runsFrom } from '../../core/line-details'
 import type { ResortPack } from '../../core/resort'
 
 const { graph }: ResortPack = JSON.parse(readFileSync('resorts/sainte-foy/pack.json', 'utf8'))
@@ -63,5 +63,17 @@ describe('a run that shares a stretch with another', () => {
 
   it('takes in no more of the other run than the stretch it shares', () => {
     expect(details.parts.filter((part) => part.name === 'Grand Soliet')).toHaveLength(1)
+  })
+})
+
+describe('the height at the top of a chart', () => {
+  it('leaves metres up and metres along the same size', () => {
+    // A 40% run and a 10% one, each a kilometre long: the box is the same number of metres high for both.
+    expect(chartCeiling(1500, 1900, 1000) - 1500).toBeCloseTo(1000 * CHART_SHAPE)
+    expect(chartCeiling(1500, 1600, 1000) - 1500).toBeCloseTo(1000 * CHART_SHAPE)
+  })
+
+  it('makes room for one steeper than it can show', () => {
+    expect(chartCeiling(1500, 2100, 1000)).toBe(2100)
   })
 })

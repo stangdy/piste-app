@@ -109,8 +109,14 @@ export function hangOn({ spots, along }: Cable, { apart }: Pick<LiftStyle, 'apar
 /** A funicular's two cars sit this far either side of the track's middle, to pass each other. Metres. */
 export const PASSING = 1.8
 
-/** A funicular's track: its spots at ground level, measured from the bottom. */
-export const track = (line: readonly Spot[]): Cable => measured(line.map(([x, y, ground]): Spot => [x, y, ground, 0]))
+/** A funicular's track or a carpet's belt: its spots this far above the ground, measured from the bottom. It has no way back down. */
+export const track = (line: readonly Spot[], above = 0): Cable => measured(line.map(([x, y, ground]): Spot => [x, y, ground, above]))
+
+/** A moving carpet's usual pace, and the fastest one runs. Metres a second. */
+const CARPET_PACE = 0.7
+const CARPET_FASTEST = 1.2
+/** The pace to draw a carpet at. One without a time of its own on the map is given that of any lift, far too fast for a carpet. */
+export const carpetPace = (speed: number) => (speed > CARPET_FASTEST ? CARPET_PACE : speed)
 
 /**
  * How far up the track each of a funicular's two cars is, in metres from the bottom, once it has run

@@ -26,6 +26,7 @@
 		A1B2C3D4E5F6A7B8C9D0E001 /* HeadingPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E002 /* HeadingPlugin.swift */; };
 		C1D2E3F4A5B6C7D8E9F00001 /* SearchSheetPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1D2E3F4A5B6C7D8E9F00002 /* SearchSheetPlugin.swift */; };
 		C1D2E3F4A5B6C7D8E9F00003 /* TileSchemeHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1D2E3F4A5B6C7D8E9F00004 /* TileSchemeHandler.swift */; };
+		C1D2E3F4A5B6C7D8E9F0A003 /* PdfPagePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1D2E3F4A5B6C7D8E9F0A004 /* PdfPagePlugin.swift */; };
 		C1D2E3F4A5B6C7D8E9F00005 /* CardPanelPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1D2E3F4A5B6C7D8E9F00006 /* CardPanelPlugin.swift */; };
 		9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E848302683D5004C1ED7 /* SceneDelegate.swift */; };
 /* End PBXBuildFile section */
@@ -75,6 +76,7 @@
 		A1B2C3D4E5F6A7B8C9D0E002 /* HeadingPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeadingPlugin.swift; sourceTree = "<group>"; };
 		C1D2E3F4A5B6C7D8E9F00002 /* SearchSheetPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchSheetPlugin.swift; sourceTree = "<group>"; };
 		C1D2E3F4A5B6C7D8E9F00004 /* TileSchemeHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TileSchemeHandler.swift; sourceTree = "<group>"; };
+		C1D2E3F4A5B6C7D8E9F0A004 /* PdfPagePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PdfPagePlugin.swift; sourceTree = "<group>"; };
 		C1D2E3F4A5B6C7D8E9F00006 /* CardPanelPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardPanelPlugin.swift; sourceTree = "<group>"; };
 		9575E848302683D5004C1ED7 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -125,6 +127,7 @@
 				A1B2C3D4E5F6A7B8C9D0E002 /* HeadingPlugin.swift */,
 				C1D2E3F4A5B6C7D8E9F00002 /* SearchSheetPlugin.swift */,
 				C1D2E3F4A5B6C7D8E9F00004 /* TileSchemeHandler.swift */,
+				C1D2E3F4A5B6C7D8E9F0A004 /* PdfPagePlugin.swift */,
 				C1D2E3F4A5B6C7D8E9F00006 /* CardPanelPlugin.swift */,
 				B0C1D2E3F4A5B6C7D8000005 /* LiveActivityPlugin.swift */,
 				B0C1D2E3F4A5B6C7D8000004 /* NavigationActivity.swift */,
@@ -268,6 +271,7 @@
 				A1B2C3D4E5F6A7B8C9D0E001 /* HeadingPlugin.swift in Sources */,
 				C1D2E3F4A5B6C7D8E9F00001 /* SearchSheetPlugin.swift in Sources */,
 				C1D2E3F4A5B6C7D8E9F00003 /* TileSchemeHandler.swift in Sources */,
+				C1D2E3F4A5B6C7D8E9F0A003 /* PdfPagePlugin.swift in Sources */,
 				C1D2E3F4A5B6C7D8E9F00005 /* CardPanelPlugin.swift in Sources */,
 				B0C1D2E3F4A5B6C7D8000009 /* LiveActivityPlugin.swift in Sources */,
 				B0C1D2E3F4A5B6C7D8000006 /* NavigationActivity.swift in Sources */,

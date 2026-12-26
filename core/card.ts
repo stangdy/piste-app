@@ -141,7 +141,7 @@ export type Block =
 export interface Chart {
   /** Metres along, and height in metres. */
   points: [number, number][]
-  /** The heights at the bottom and top of the chart, the same scale for every run. Metres. */
+  /** The heights at the bottom and top of the chart, which draws slopes as steep as they are. Metres. */
   floor: number
   ceiling: number
   colour: string
