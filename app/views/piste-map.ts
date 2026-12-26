@@ -181,7 +181,7 @@ export function createPisteMap(container: HTMLElement, pack: ResortPack, up: num
       },
       ROUTE_NAMES(13, 19),
     ]),
-  }, { ...tiltable(heights), smooth, inside: pack.terrain })
+  }, { ...tiltable(pack, heights), smooth, inside: pack.terrain })
   return {
     ...view,
     showScenery: (scenery) => view.showDrawing(scenery && createScenery(pack, scenery, 'heights')),

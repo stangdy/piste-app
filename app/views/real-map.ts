@@ -113,7 +113,7 @@ export interface RealMap extends MapView {
 }
 
 export function createRealMap(container: HTMLElement, pack: ResortPack, up: number, heights: Heights): RealMap {
-  const view = createScaleView(container, pack, up, realStyle(pack, heights), tiltable(heights))
+  const view = createScaleView(container, pack, up, realStyle(pack, heights), tiltable(pack, heights))
   let base = 0
   let tilted = false
   // A satellite picture has real shadows already, and a flat map needs none.

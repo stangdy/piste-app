@@ -1,14 +1,16 @@
 import { LngLat, Map, Marker, setWorkerUrl, type Coordinates, type GeoJSONSource, type ImageSource, type MapMouseEvent, type MapTouchEvent, type PaddingOptions, type StyleSpecification } from 'maplibre-gl'
-import { boxWith, sameCamera, viewInside } from '../../core/inside.ts'
+import { boxWith, cameraAway, sameCamera, viewInside } from '../../core/inside.ts'
+import { leanOver } from '../../core/ride-over.ts'
 import { t } from '../i18n.ts'
 import { throughStore } from './stored-maps.ts'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { frameBest, frameInView, hiddenShare, type Room, type Spot } from '../../core/frame.ts'
-import { circle, distance } from '../../core/geo.ts'
+import { circle, destination, distance } from '../../core/geo.ts'
 import { normalise, turnBetween, turnTowards } from '../../core/heading.ts'
 import type { Box, ResortPack } from '../../core/resort.ts'
 import type { Piece } from '../../core/route.ts'
+import { heightOn, type HeightGrid } from '../../core/sun.ts'
 import type { Fix, LatLon } from '../../core/types.ts'
 import type { Drawing } from './scenery.ts'
 import { BADGE_SCALE, drawBadge } from './badges.ts'
@@ -138,6 +140,11 @@ const TILT = 66
 const MOST_TILT = 80
 /** On the way somewhere, any lower and the slope behind would hide the skier. */
 const TILT_ON_THE_WAY = 52
+/** How many places between the camera and what it looks at are checked for a mountain in the way. */
+const SIGHTS = 40
+/** The most the camera tips as it rides over a mountain, and as it comes back down. Degrees for each level of zoom. */
+const RIDE_UP = 70
+const RIDE_DOWN = 35
 /** How far down the screen the centre moves when low: half of this share of the height. */
 const LOW = 0.32
 /** Press and hold: this long, without moving further than this. Milliseconds and pixels. */
@@ -196,6 +203,8 @@ export interface ViewOptions {
   projection: Projection
   /** Where the mountain's shape comes from, on maps that can be tilted. */
   heights?: string
+  /** The same mountains, all at once and more roughly: the map itself only has the ground it is looking at. */
+  shape?: () => Promise<HeightGrid>
   /** Smooths the edges of shapes that stand on the map, at some cost. */
   smooth?: boolean
   /** Changes the address of things the map fetches. */
@@ -219,7 +228,7 @@ const TRUE_TO_LIFE: Projection = {
  * A view drawn to scale, opening on all the runs and lifts. `up` is the compass direction
  * at the top: the same on every map, so that switching never turns someone round.
  */
-export function createScaleView(container: HTMLElement, pack: ResortPack, up: number, style: StyleSpecification, extras: Pick<ViewOptions, 'heights' | 'address' | 'smooth' | 'inside'> = {}): MapView {
+export function createScaleView(container: HTMLElement, pack: ResortPack, up: number, style: StyleSpecification, extras: Pick<ViewOptions, 'heights' | 'shape' | 'address' | 'smooth' | 'inside'> = {}): MapView {
   const [south, west, north, east] = surroundings(pack)
   const points = pack.graph.edges.flatMap((edge) => edge.path)
   const lats = points.map((p) => p.lat)
@@ -249,8 +258,22 @@ interface Painter {
   } | null
 }
 
+/** The parts of the map library's own camera that riding over a mountain uses. */
+interface Steering {
+  center: LngLat
+  zoom: number
+  elevation: number
+  bearingInRadians: number
+  pitchInRadians: number
+}
+interface Steered {
+  /** Whether a gesture, or the glide after it, has hold of the map. */
+  isHoldingElevation?(): boolean
+  applyUpdatedState?(view: Steering): void
+}
+
 export function createMapView(container: HTMLElement, options: ViewOptions): MapView {
-  const { style, bounds, maxBounds, maxZoom, padding, projection, heights, address, upright, smooth = false, inside } = options
+  const { style, bounds, maxBounds, maxZoom, padding, projection, heights, shape, address, upright, smooth = false, inside } = options
   const map = new Map({
     container,
     style: throughStore({ ...style, state: { ...style.state, ...REACH_STATE } }),
@@ -340,6 +363,52 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
   map.on('pitchend', (event) => {
     if (event.originalEvent && tilted) pitch = map.getPitch()
   })
+
+  /**
+   * Zooming out on a mountain, the camera backs away in a straight line, until a ridge stands between it and what
+   * they were looking at: the zoom would then be measured from that ridge. So it rides up over the ridge instead,
+   * keeping that place in the middle, and comes back down the same way as they zoom in.
+   */
+  /** How far back it leaned before it rode up. */
+  let leaned: number | null = null
+  let mountains: HeightGrid | null = null
+  const behindUs = (at: LatLon) => (mountains && heightOn(mountains, at)) ?? groundAt(at)
+  const rideOver = (view: Steering): Steering => {
+    const { center, zoom, elevation } = view
+    const by = zoom - map.getZoom()
+    if (!tilted || Math.abs(by) < 1e-6) return view
+    const now = (view.pitchInRadians * 180) / Math.PI
+    const wanted = leaned ?? now
+    // Out of a mountain, the library lifts the whole view: seen from the place itself, there is no need.
+    const from = by > 0 ? elevation : Math.min(elevation, map.getCenterElevation())
+    const away = cameraAway(center.lat, zoom, container.clientHeight)
+    const apart = (away * Math.sin((wanted * Math.PI) / 180)) / (SIGHTS - 1)
+    const centre = { lat: center.lat, lon: center.lng }
+    const behind = (view.bearingInRadians * 180) / Math.PI + 180
+    const ground = Array.from({ length: SIGHTS + 1 }, (_, i) => behindUs(i === 0 ? centre : destination(centre, i * apart, behind)))
+    const clear = leanOver({ ground, apart, from, away }, wanted)
+    const lean = by < 0 ? Math.max(Math.min(clear, now), now + by * RIDE_UP) : Math.max(now, Math.min(clear, now + by * RIDE_DOWN))
+    leaned = lean < wanted - 0.01 ? wanted : null
+    return { ...view, pitchInRadians: (lean * Math.PI) / 180 }
+  }
+  if (heights) {
+    // Moved by the app, or tipped by hand: that is how far back it leans now.
+    for (const start of ['movestart', 'pitchstart'] as const) {
+      map.on(start, (event) => {
+        if (!event.originalEvent || start === 'pitchstart') leaned = null
+      })
+    }
+    /**
+     * Every view a gesture asks for, and the glide after it, passes through here. The library's own way to change a
+     * view (`setTransformCameraUpdate`) only changes how it is drawn: on letting go, it would still measure from the ridge.
+     */
+    const { _camera: camera } = map as unknown as { _camera?: Steered }
+    const apply = camera?.applyUpdatedState
+    // Another version of the library, with other names inside: the camera goes straight back, as it did.
+    if (camera && typeof apply === 'function') {
+      camera.applyUpdatedState = (view) => apply.call(camera, camera.isHoldingElevation?.() ? rideOver(view) : view)
+    }
+  }
 
   /** Changes whenever something else moves the map, which ends any centring still going on. */
   let moves = 0
@@ -755,6 +824,7 @@ export function createMapView(container: HTMLElement, options: ViewOptions): Map
         tilted = tilting
         if (tilted) map.touchPitch.enable()
         else map.touchPitch.disable()
+        if (tilted && !mountains) shape?.().then((all) => (mountains = all), () => {})
         void loaded.then(() => {
           map.setTerrain(tilted ? { source: heights! } : null)
           clearGround()

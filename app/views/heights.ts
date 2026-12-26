@@ -1,5 +1,7 @@
 import type { RasterDEMSourceSpecification, SkySpecification } from 'maplibre-gl'
 import { coveredBy } from '../../core/tiles.ts'
+import type { ResortPack } from '../../core/resort.ts'
+import { shapeOf } from '../ground.ts'
 import type { Heights } from '../resorts.ts'
 import type { ViewOptions } from './map-view.ts'
 
@@ -23,7 +25,8 @@ export function heightSource(heights: Heights): RasterDEMSourceSpecification {
 }
 
 /** What a view needs to use a source called `heights`. */
-export const tiltable = (heights: Heights): Pick<ViewOptions, 'heights' | 'address'> => ({
+export const tiltable = (pack: ResortPack, heights: Heights): Pick<ViewOptions, 'heights' | 'shape' | 'address'> => ({
   heights: 'heights',
+  shape: () => shapeOf(pack, heights),
   address: (url) => (url.startsWith(ADDRESS) ? (heights.get(url.slice(ADDRESS.length)) ?? url) : url),
 })
