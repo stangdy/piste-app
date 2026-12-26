@@ -278,7 +278,9 @@ struct SearchList: View {
                 }
             }
             if model.typed.trimmingCharacters(in: .whitespaces).isEmpty {
-                if nearby {
+                if model.content.nearby.isEmpty {
+                    // Choosing where a route starts: only places.
+                } else if nearby {
                 Section(header: Header(model.content.nearbyTitle)) {
                     HStack(alignment: .top) {
                         ForEach(model.content.nearby) { row in
@@ -344,7 +346,7 @@ struct Header: View {
     let text: String
     init(_ text: String) { self.text = text }
     var body: some View {
-        Text(text).font(.title3.bold()).foregroundStyle(Color(.label)).textCase(nil).padding(.leading, -4)
+        if !text.isEmpty { Text(text).font(.title3.bold()).foregroundStyle(Color(.label)).textCase(nil).padding(.leading, -4) }
     }
 }
 

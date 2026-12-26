@@ -237,3 +237,16 @@ it('keeps things to read together, each with its picture', () => {
   const stage = part('div', { attrs: { 'data-symbol': 'checkmark' }, colour: '#34c759' }, text('h2', 'Status: Resolved'), text('p', 'Sent 24 Dec'))
   expect(toBlocks(part('div', { attrs: { 'data-card': 'facts' } }, stage))).toEqual([{ type: 'facts', items: [{ label: 'Status: Resolved', text: 'Sent 24 Dec', symbol: 'checkmark', colour: '#34c759' }] }])
 })
+
+it('reads the two ends of a route, and the button that swaps them', () => {
+  const end = (id: string, name: string, label: string) => part('button', { id, text: name, colour: '#0a84ff', attrs: { 'aria-label': label, 'data-symbol': 'location.fill' } }, part('i'), text('b', name))
+  const swap = part('button', { id: 'swap', attrs: { 'aria-label': 'Swap', 'data-symbol': 'arrow.up.arrow.down' } })
+  expect(toBlocks(part('div', { attrs: { 'data-card': 'ends' } }, end('a', 'My location', 'From My location'), end('b', 'Aiguille', 'To Aiguille'), swap))).toEqual([
+    {
+      type: 'ends',
+      items: [{ id: 'a', label: 'My location', symbol: 'location.fill', colour: '#0a84ff' }, { id: 'b', label: 'Aiguille', symbol: 'location.fill', colour: '#0a84ff' }],
+      labels: ['From My location', 'To Aiguille'],
+      swap: { id: 'swap', label: 'Swap', symbol: 'arrow.up.arrow.down' },
+    },
+  ])
+})

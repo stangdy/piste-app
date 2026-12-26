@@ -9,6 +9,7 @@ import type { Pins } from './pins.ts'
 import type { Platform } from './platform/types.ts'
 import type { Starred } from './saved-card.ts'
 import { light, savedHardest } from './difficulty.ts'
+import { badgeOf, BADGES, HERE_BADGE } from './marks.ts'
 import { COLOURS } from './views/layers.ts'
 import type { RouteGuide } from './route.ts'
 import { metres, runName, sign } from './words.ts'
@@ -17,24 +18,12 @@ import { distance, nearestOnPath } from '../core/geo.ts'
 import type { Fix } from '../core/types.ts'
 import type { SearchSheet, SheetRow, SheetSection } from './platform/types.ts'
 import { load } from './saved.ts'
-import { LIFT_COLOUR, UNGRADED } from './views/layers.ts'
 
 /** Enough to choose from without scrolling far. */
 const MOST_FOUND = 20
 /** Where they went lately. */
 const RECENT = 5
 const isKeys = (value: unknown): value is string[] => Array.isArray(value) && value.every((each) => typeof each === 'string')
-/** A badge for each kind of place, as on Apple Maps: its colour and an SF Symbol. */
-const BADGES: Record<Exclude<Destination['kind'], 'lift' | 'run'>, [colour: string, symbol: string]> = {
-  restaurant: ['#ff9f0a', 'fork.knife'],
-  toilets: ['#30b0c7', 'toilet.fill'],
-  parking: ['#0a84ff', 'parkingsign'],
-  settlement: ['#8e8e93', 'house.fill'],
-  col: ['#a2845e', 'mountain.2.fill'],
-  peak: ['#a2845e', 'mountain.2.fill'],
-  pin: ['#d6246e', 'mappin'],
-  sign: ['#5856d6', 'camera.fill'],
-}
 const KIND_WORDS: Record<Exclude<Destination['kind'], 'run'>, string> = {
   lift: en('Lift'),
   restaurant: en('Restaurant'),
@@ -81,6 +70,9 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
   const problem = byId('picker-problem')
   const pasted = byId('pasted') as HTMLInputElement
 
+  /** The end of the route being looked at that they are choosing afresh, if that is why the list is open. */
+  let changing: 'from' | 'to' | null = null
+
   const anyway = byId('picker-anyway')
   let goAnyway = () => {}
 
@@ -91,7 +83,8 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
   }
   const choose = (to: Destination, limit: Difficulty | null = null) => {
     // A way that keeps to their colours, but for a run they can't avoid, such as the one they're on: asked first.
-    const way = limit === null ? route.estimate(to) : null
+    // Another end for a route being looked at: its card says if it takes a harder run.
+    const way = limit === null && !changing ? route.estimate(to) : null
     if (way?.warns) {
       void platform.ask({ title: t('Go with a harder run?'), message: way.why!, yes: t('Show the way'), no: t('Cancel') }).then((yes) => yes && show(to, limit))
       return
@@ -111,21 +104,22 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
     show(to, way.harder)
     return null
   }
-  const show = (to: Destination, limit: Difficulty | null) => {
-    const trouble = route.preview(to, limit)
+  const show = (to: Destination | 'here', limit: Difficulty | null) => {
+    const trouble = changing ? route.change(changing, to, limit) : to === 'here' ? null : route.preview(to, limit)
     explain(trouble?.text ?? null)
     if (trouble) {
       const { harder } = trouble
       anyway.hidden = harder === null
       if (harder) {
         anyway.textContent = t('Show with a {run}', { run: runName(harder) })
-        goAnyway = () => choose(to, harder)
+        goAnyway = () => show(to, harder)
       }
       sheet?.trouble(trouble.text, harder ? { id: 'anyway', title: anyway.textContent, colour: COLOURS[harder], symbol: 'arrow.triangle.turn.up.right.diamond.fill' } : null)
       return byId('picker-trouble').scrollIntoView({ block: 'center' })
     }
-    if (to.kind !== 'pin') void recent.set(remember(recent.get(), keyOf(to), RECENT))
-    pins.clear()
+    if (to !== 'here' && to.kind !== 'pin') void recent.set(remember(recent.get(), keyOf(to), RECENT))
+    // Changing only where it starts, a pin it leads to stays.
+    if (changing !== 'from') pins.clear()
     picker.close()
     sheet?.close()
   }
@@ -139,6 +133,7 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
         row.className = 'saved'
         const go = makeButton('choice', pin.name)
         go.addEventListener('click', () => {
+          if (changing) return show(pins.destinationOf(pin), null)
           picker.close()
           pins.show(pin)
         })
@@ -242,14 +237,13 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
     const far = away(to)
     const detail = far ? `${kind} · ${far}` : kind
     const id = `to:${all.indexOf(to)}`
-    if (to.kind === 'lift') return { id, title: to.name, detail, colour: LIFT_COLOUR, symbol: 'cablecar.fill' }
-    if (to.kind === 'run') return { id, title: to.name, detail, colour: to.difficulty ? COLOURS[to.difficulty] : UNGRADED, symbol: 'figure.skiing.downhill' }
-    const [colour, symbol] = BADGES[to.kind]
+    const [colour, symbol] = badgeOf(to)
     return { id, title: to.name, detail, colour, symbol }
   }
   const starred = () => favourites.keys().flatMap((key) => all.filter((to) => keyOf(to) === key).slice(0, 1))
   const recents = () => recent.get().flatMap((key) => all.filter((to) => keyOf(to) === key).slice(0, 1))
 
+  const words = () => (changing === 'from' ? t('Choose a start') : changing ? t('Choose a destination') : t('Run, lift, restaurant…'))
   /** Everything the phone's own sheet shows, with one group of places first if that is what they asked for. */
   const content = (kind?: Destination['kind']): SearchSheet => {
     const nearby: SheetRow[] = [
@@ -263,16 +257,17 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
       ...(more && { more: { show: more.show, hide: more.hide, rows: more.places.map(rowOf) } }),
       first: kind !== undefined && kinds.includes(kind),
     }))
-    const members = group?.members() ?? []
+    const members = changing ? [] : (group?.members() ?? [])
     return {
-      placeholder: t('Run, lift, restaurant…'),
+      placeholder: words(),
       cancel: t('Cancel'),
       remove: t('Remove'),
       nothing: t('Nothing here has that name.'),
       caution: t('This app can’t tell which lifts, runs, restaurants and toilets are open. Check the resort’s boards.'),
       nearbyTitle: t('Find nearby'),
-      nearby,
+      nearby: changing === 'from' ? [] : changing ? nearby.filter(({ id }) => id.startsWith('nearest-')) : nearby,
       sections: [
+        ...(changing === 'from' && route.located() ? [{ title: '', rows: [{ id: 'here', title: t('My location'), colour: HERE_BADGE[0], symbol: HERE_BADGE[1] }] }] : []),
         ...browse.filter(({ first }) => first),
         ...(starred().length > 0 ? [{ title: t('Favourites'), rows: starred().map(rowOf) }] : []),
         ...(recents().length > 0 ? [{ title: t('Recents'), rows: recents().map((to): SheetRow => ({ ...rowOf(to), id: `recent:${all.indexOf(to)}`, removable: true })) }] : []),
@@ -281,7 +276,7 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
           : []),
         ...(members.length > 0 ? [{ title: t('Your group'), rows: members.map((member): SheetRow => ({ id: `friend:${member.id}`, title: member.name, detail: member.detail, colour: '#7d3cdc', letter: [...member.name][0]!.toUpperCase() })) }] : []),
         ...browse.filter(({ first }) => !first),
-        { title: t('More'), rows: [{ id: 'paste', title: t('Open a pin link'), detail: t('Pastes the link you copied'), colour: '#8e8e93', symbol: 'link' }] },
+        ...(changing ? [] : [{ title: t('More'), rows: [{ id: 'paste', title: t('Open a pin link'), detail: t('Pastes the link you copied'), colour: '#8e8e93', symbol: 'link' }] }]),
       ].map(({ title, rows, more }: SheetSection) => ({ title, rows, ...(more && { more }) })),
       searchable: all.map(rowOf),
       most: MOST_FOUND,
@@ -295,6 +290,11 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
     const value = rest.join(':')
     if (what === 'anyway') return goAnyway()
     if (what === 'nearest-toilets' || what === 'nearest-restaurant') return goNearest(what === 'nearest-toilets' ? 'toilets' : 'restaurant')
+    if (what === 'here') return show('here', null)
+    if (what === 'pin' && changing) {
+      const pin = pins.saved().find(({ name }) => name === value)
+      return pin && show(pins.destinationOf(pin), null)
+    }
     if (what === 'to' || what === 'recent') return choose(all[Number(value)]!)
     // Asks first if it takes a harder run, over the list, which closes once they agree.
     if (what === 'home' && pins.home()) return void pins.goHome(() => sheet?.close())
@@ -313,7 +313,8 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
   if (sheet) setTimeout(() => sheet.prepare(content()), 500)
 
   /** Opens the list, at one group of places if that is what they asked for. */
-  const open = (kind?: Destination['kind']) => {
+  const open = (kind?: Destination['kind'], end: typeof changing = null) => {
+    changing = end
     explain(null)
     if (sheet) {
       return sheet.open(content(kind), {
@@ -335,6 +336,10 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
     drawRecents()
     // Harder ones they asked to see last time are put away again.
     for (const more of picker.querySelectorAll<HTMLElement>('.more[aria-expanded="true"]')) more.click()
+    picker.classList.toggle('choosing', changing !== null)
+    picker.classList.toggle('starting', changing === 'from')
+    byId('picker-here').hidden = changing !== 'from' || !route.located()
+    search.placeholder = words()
     search.value = ''
     find()
     picker.showModal()
@@ -393,6 +398,8 @@ export async function setUpPicker(platform: Platform, pack: ResortPack, route: R
     // Straight away, while the tap still counts, or phones won't bring up the keyboard.
     if (!sheet) search.focus({ preventScroll: true })
   })
+  for (const end of ['from', 'to'] as const) byId(`preview-${end}`).addEventListener('click', () => open(undefined, end))
+  byId('picker-here').addEventListener('click', () => show('here', null))
   byId('runs').addEventListener('click', () => open('run'))
   byId('lifts').addEventListener('click', () => open('lift'))
 

@@ -7,20 +7,20 @@ import { nearestRuns, type Spot } from '../core/locate.ts'
 import { destinations, quickest, type Destination } from '../core/places.ts'
 import type { Place, ResortPack } from '../core/resort.ts'
 import { createRide } from '../core/ride.ts'
-import { findRoute, harderThan, mainLifts, nearestLift, startsFrom, upTo, type Route, type Step } from '../core/route.ts'
+import { REACH, startFor } from '../core/start.ts'
+import { findRoute, harderThan, startsFrom, upTo, type Route, type Step } from '../core/route.ts'
 import type { Fix } from '../core/types.ts'
 import { byId, freeSpace } from './dom.ts'
 import { popOut } from './popout.ts'
 import type { Heading } from './heading.ts'
 import type { Here } from './here.ts'
+import { badgeOf, HERE_BADGE } from './marks.ts'
 import { mode, setMode } from './mode.ts'
 import type { Platform, Stop } from './platform/types.ts'
 import type { Switcher } from './views/switcher.ts'
 import { t } from './i18n.ts'
 import { describeLine, lineName, metres, runName, sign } from './words.ts'
 
-/** Off the pistes, routes start at the nearest run, if it is this close. Metres. */
-const REACH = 500
 /** Further from a run than this is worth mentioning. Metres. */
 const OFF_PISTE = 50
 /** Closer than this, they can see it. Metres. */
@@ -69,8 +69,27 @@ export interface Trouble {
   why?: string
 }
 
+/** One end of a route. `here` is where they are. */
+type End = Destination & { here?: true }
+/** Where a route starts: chosen by the app, or where they are, or somewhere they have chosen. */
+type From = 'auto' | 'here' | Destination
+
+/** Where a route starts, once worked out. */
+interface Begin {
+  spots: Spot[]
+  end: End
+  /** Somewhere they chose, so the way can be looked at, not followed from where they are. */
+  chosen: boolean
+}
+
+const same = (a: Destination, b: Destination) => a.kind === b.kind && a.name === b.name
+
 interface Trip {
-  to: Destination
+  to: End
+  from: From
+  begin: Begin
+  /** Setting off with a walk to a lift, which is not leaving the route. */
+  walk: boolean
   /** The hardest run they asked for. */
   preferred: Difficulty
   /** The hardest they have agreed to for this trip. */
@@ -137,31 +156,33 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
   let stranded = true
   const isStranded = () => !fix || (here.spot() === null && nearestRuns(graph, fix, REACH).length === 0)
 
-  /**
-   * Where to start from: their run or lift, the nearest run, the nearest lift if no run is near, or the bottom of
-   * the resort if they are away. There is always somewhere, so a way can always be looked at.
-   */
-  const origin = (): Spot | null => {
-    if (!fix) {
-      const lowest = mainLifts(graph).reduce((a, b) => (b.path[0]!.ele < a.path[0]!.ele ? b : a))
-      return { edge: graph.edges.indexOf(lowest), along: 0, away: 0 }
-    }
-    return here.spot() ?? nearestRuns(graph, fix, REACH).sort((a, b) => a.away - b.away)[0] ?? nearestLift(graph, fix)
+  /** Where a route starts. There is always somewhere, so a way can always be looked at. */
+  const begin = (from: From = 'auto'): Begin | null => {
+    if (typeof from === 'object') return { spots: from.goals, end: from, chosen: true }
+    const start = startFor(graph, fix, here.spot(), from === 'here')
+    if (!start) return null
+    const { spot } = start
+    const end: End = start.here
+      ? { kind: 'pin', name: t('My location'), difficulty: null, goals: [{ ...spot, away: 0 }], here: true }
+      : { kind: 'lift', name: graph.edges[spot.edge]!.name ?? t('the lift'), difficulty: null, goals: [{ ...spot, away: 0 }] }
+    return { spots: [spot], end, chosen: false }
   }
-  const originLift = () => graph.edges[origin()!.edge]!.name ?? ''
+  const originLift = () => begin()?.end.name ?? ''
   const hardest = () => (document.querySelector('input[name="hardest"]:checked') as HTMLInputElement).value as Difficulty
 
   /** The way there, or why there isn't one. */
-  const find = (to: Destination, limit = hardest()): Route | Trouble => {
-    const start = origin()
+  const find = (to: Destination, limit = hardest(), from: From = 'auto'): Route | Trouble => {
+    const start = begin(from)
     if (!start) return { text: t('You’re too far from the runs to plan a route.'), harder: null, route: false }
-    const search = (allow: ReturnType<typeof upTo>) => findRoute(graph, startsFrom(graph, start, allow), to.goals, allow)
+    const search = (allow: ReturnType<typeof upTo>) => findRoute(graph, start.spots.flatMap((spot) => startsFrom(graph, spot, allow)), to.goals, allow)
     const route = search(upTo(limit))
+    // Beside it already, its card still shows. Only two ends they chose can be too alike to join.
+    if (route && start.chosen && route.path.length < 2) return { text: t('The start and the destination are in the same place.'), harder: null, route: false }
     if (route) return route
     const harder = LIMITS.slice(LIMITS.indexOf(limit) + 1).find((each) => search(upTo(each)))
     return harder
       ? { text: t('You can’t get to {place} without a {run}.', { place: to.name, run: runName(harder) }), harder }
-      : { text: t('There’s no way to {place} from here.', { place: to.name }), harder: null, route: false }
+      : { text: start.chosen ? t('There’s no way from {start} to {place}.', { start: start.end.name, place: to.name }) : t('There’s no way to {place} from here.', { place: to.name }), harder: null, route: false }
   }
 
   /** Each step, with its colour mark; `from` is how far along the route the first one starts, in metres. */
@@ -187,8 +208,26 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
 
   // Where they're heading, its star: they can star it, or unstar it, on the way there. Pins are kept already.
   const drawStar = starButton(byId('preview-favourite'), favourites, () => (trip && trip.to.kind !== 'pin' ? `${trip.to.kind}:${trip.to.name}` : null))
-  const drawPreview = ({ to, route, preferred, stretched }: Trip) => {
-    byId('preview-title').textContent = t('To {place}', { place: to.name })
+  /** One end of the route on its card: its badge and name. Tapped, it can be changed (app/picker.ts). */
+  const drawEnd = (id: string, end: End, words: string) => {
+    const button = byId(id)
+    const [colour, symbol] = end.here ? HERE_BADGE : badgeOf(end)
+    const badge = document.createElement('i')
+    badge.className = 'badge'
+    badge.style.setProperty('--badge', colour)
+    const name = document.createElement('b')
+    name.textContent = end.name
+    button.dataset['symbol'] = symbol
+    button.dataset['colour'] = colour
+    button.setAttribute('aria-label', words)
+    button.replaceChildren(badge, name)
+  }
+  /** Whether they can be guided along it from where they are, rather than only look at it. */
+  const canStart = ({ begin, to }: Trip) => fix !== null && !stranded && !begin.chosen && !to.here
+  const drawPreview = (trip: Trip) => {
+    const { to, route, preferred, stretched, begin } = trip
+    drawEnd('preview-from', begin.end, t('From {place}', { place: begin.end.name }))
+    drawEnd('preview-to', to, t('To {place}', { place: to.name }))
     drawStar()
     byId('preview-total').textContent = t('About {time}, {distance}', { time: minutes(route.seconds), distance: metres(route.metres) })
     byId('preview-way').replaceChildren(
@@ -204,22 +243,27 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
       byId('preview-warning').replaceChildren(before, ...names, after)
     } else byId('preview-warning').textContent = t('Has a short stretch that’s harder than you chose')
     const notes = []
-    if (!fix) notes.push(t('From the {lift} lift, as you’re not at the resort. Preview it to see how navigation works.', { lift: originLift() }))
+    const off = begin.chosen ? Math.min(...begin.spots.map((spot) => spot.away)) : 0
+    if (off > OFF_PISTE) notes.push(t('The route starts on the run, {distance} from {place}.', { distance: metres(off), place: begin.end.name }))
+    if (begin.chosen || to.here) {
+      if (fix && !stranded) notes.push(t('This is only to look at. To be guided, start from My location.'))
+    } else if (!fix) notes.push(t('From the {lift} lift, as you’re not at the resort. Preview it to see how navigation works.', { lift: originLift() }))
     else if (stranded) notes.push(t('From the {lift} lift, the nearest to you, as there’s no run close by. You can start once you’re there.', { lift: originLift() }))
+    else if (!begin.end.here) notes.push(t('From the nearest lift, as you’re not on a run.'))
     if (route.end.away > OFF_PISTE) {
       notes.push(t('The route stops on the run, {distance} from {place}. This app can’t guide you off the pistes.', { distance: metres(route.end.away), place: to.name }))
     }
     byId('preview-note').textContent = notes.join(' ')
     byId('preview-note').hidden = notes.length === 0
     // Away from the resort, or from every run, there is only the preview. There, it is the lesser choice.
-    byId('preview-start').hidden = stranded
-    byId('preview-play').classList.toggle('plain', !stranded)
+    byId('preview-start').hidden = !canStart(trip)
+    byId('preview-play').classList.toggle('plain', canStart(trip))
     drawSteps(route.steps)
   }
 
   /** Steps left when they were last told, by a feel, of a turn coming up. */
   let feltAt = -1
-  const drawNavigation = ({ to, route, along, length, arrived }: Trip) => {
+  const drawNavigation = ({ to, route, along, length, arrived, walk }: Trip) => {
     const left = remaining(route, along)
     const [now, next] = left.steps
     // A turn coming up is felt once, in the pocket, as well as shown.
@@ -227,15 +271,16 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
       feltAt = left.steps.length
       feel('turn')
     }
-    const start = along === 0 ? origin() : null
+    // Still on the way to where it starts.
+    const short = along > 0 || !fix ? 0 : walk ? distance(fix, route.path[0]!) : (startFor(graph, fix, here.spot(), true)?.spot.away ?? 0)
     let way: keyof typeof SIGNS = now?.kind === 'lift' ? 'lift' : 'straight'
     let [far, title, after]: [string, (string | Node)[], string | (string | Node)[]] = ['', [], '']
     if (arrived || !now) {
       way = 'arrived'
       title = [arrived ? t('You’ve arrived at {place}', { place: to.name }) : t('You’re nearly there')]
       if (arrived && route.end.away > OFF_PISTE) after = t('Your route ends {distance} from {place}', { distance: metres(route.end.away), place: to.name })
-    } else if (start && start.away > OFF_PISTE) {
-      far = metres(start.away)
+    } else if (short > OFF_PISTE) {
+      far = metres(short)
       title = [sign(now), t('Get to {place}', { place: called(now) })]
       after = t('Your route starts there')
     } else if (next && now.metres < SOON) {
@@ -289,13 +334,14 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
   }
 
   /** Plans a trip, or returns why it can't be. */
-  const plan = (to: Destination, preferred: Difficulty, limit: Difficulty, onClose: Trip['onClose']): Trouble | null => {
+  const plan = (to: End, preferred: Difficulty, limit: Difficulty, onClose: Trip['onClose'], from: From = 'auto'): Trouble | null => {
     // Having agreed to one harder run is no reason to be sent down another.
-    const easier = find(to, preferred)
-    const route = 'text' in easier && limit !== preferred ? find(to, limit) : easier
+    const easier = find(to, preferred, from)
+    const route = 'text' in easier && limit !== preferred ? find(to, limit, from) : easier
     if ('text' in route) return route
     feltAt = -1
-    trip = { to, preferred, hardest: limit, stretched: route !== easier, route, follow: createFollower(route.path), length: pathLength(route.path), along: 0, told: false, arrived: false, onClose }
+    const starting = begin(from)!
+    trip = { to, from, begin: starting, walk: !starting.end.here && !starting.chosen, preferred, hardest: limit, stretched: route !== easier, route, follow: createFollower(route.path), length: pathLength(route.path), along: 0, told: false, arrived: false, onClose }
     views.showPath([])
     views.showRoute(route.pieces)
     // A pin of their own is already there.
@@ -434,7 +480,7 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     if (!trip) return
     const real = fix !== null && !preview
     // They may have moved since the route was planned. If that leaves no way, the old one will do.
-    if (real) plan(trip.to, trip.preferred, trip.hardest, trip.onClose)
+    if (real) plan(trip.to, trip.preferred, trip.hardest, trip.onClose, trip.from)
     if (!real) beforePreview = views.remember()
     previewing = !real
     setMode('navigate')
@@ -461,6 +507,29 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
   for (const box of document.querySelectorAll('input.glove')) {
     box.addEventListener('change', () => requestAnimationFrame(fit))
   }
+  /** Changes the route being looked at, or says why it can't be. */
+  const replan = (from: From, to: End, limit: Difficulty | null, onClose: Trip['onClose']): Trouble | null => {
+    // The lift the app would have chosen itself is somewhere they can set off from.
+    const usual = begin()?.end
+    const start = typeof from === 'object' && usual && !usual.here && same(from, usual) ? 'auto' : from
+    const trouble = plan(to, hardest(), limit ?? hardest(), onClose, start)
+    if (trouble) return trouble
+    draw()
+    fit()
+    glow()
+    return null
+  }
+  const swap = (limit: Difficulty | null = null): Trouble | null => trip && replan(trip.to.here ? 'here' : trip.to, trip.begin.end, limit, trip.onClose)
+  byId('preview-swap').addEventListener('click', () => {
+    const trouble = swap()
+    if (!trouble) return
+    const { harder } = trouble
+    if (!harder) return say(trouble.text)
+    void platform.ask({ title: t('Go with a harder run?'), message: trouble.text, yes: t('Show the way'), no: t('Cancel') }).then((yes) => {
+      const still = yes && mode() === 'preview' ? swap(harder) : null
+      if (still) say(still.text)
+    })
+  })
   byId('preview-start').addEventListener('click', () => start(false))
   byId('preview-play').addEventListener('click', () => start(true))
   byId('preview-close').addEventListener('click', () => close('back'))
@@ -473,7 +542,7 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
     estimate(to: Destination): Trouble {
       const route = find(to)
       if ('text' in route) return route
-      const text = !stranded ? t('About {time} away', { time: minutes(route.seconds) }) : t('About {time} away, from the {lift} lift', { time: minutes(route.seconds), lift: originLift() })
+      const text = begin()?.end.here ? t('About {time} away', { time: minutes(route.seconds) }) : t('About {time} away, from the {lift} lift', { time: minutes(route.seconds), lift: originLift() })
       const hard = [...new Set(harderThan(hardest(), route).map((step) => lineName(step)))]
       if (hard.length) return { text, harder: null, warns: true, why: t('The way there takes {names}, harder than you chose.', { names: hard.join(', ') }) }
       return { text, harder: null }
@@ -483,7 +552,7 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
       const here = fix
       const close = here && pack.places.find((place) => place.kind === kind && distance(here, place.at) < RIGHT_HERE)
       if (close) return t('You’re already there: {place} is {distance} away.', { place: close.name, distance: metres(distance(here, close.at)) })
-      const start = origin()
+      const start = begin()?.spots[0]
       if (!start) return t('You’re too far from the runs to plan a route.')
       const options = places.filter((to) => to.kind === kind)
       for (const limit of LIMITS.slice(LIMITS.indexOf(hardest()))) {
@@ -502,6 +571,18 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
       glow()
       return null
     },
+    /** Changes one end of the route being looked at. If there is no way, says why and changes nothing. */
+    change(which: 'from' | 'to', end: Destination | 'here', limit: Difficulty | null = null): Trouble | null {
+      if (!trip || mode() !== 'preview') return null
+      const other = which === 'from' ? trip.to : trip.begin.end
+      // The other end, chosen again: the two change places.
+      if (end === 'here' ? trip.to.here : same(end, other)) return swap(limit)
+      if (which === 'from') return replan(end, trip.to, limit, trip.onClose)
+      // Somewhere new: closing it goes back to the map, not to where the old one was chosen.
+      return end === 'here' ? null : replan(trip.from, end, limit, () => {})
+    },
+    /** Whether they are at the resort, so that a route can start from where they are. */
+    located: () => fix !== null,
     fit,
     /** Puts a route being looked at away, without going back to where it was chosen. */
     dismiss() {
@@ -518,7 +599,7 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
       const changed = before[0] !== stranded || before[1] !== (fix === null)
       if (!trip || trip.arrived) return
       if (mode() === 'preview') {
-        if (changed && plan(trip.to, trip.preferred, trip.hardest, trip.onClose)) return close('back')
+        if (changed && plan(trip.to, trip.preferred, trip.hardest, trip.onClose, trip.from)) return close('back')
         return draw()
       }
       // A stray reading from far away is no reason to give up.
@@ -530,10 +611,11 @@ export function setUpRoute({ platform, pack, views, here, heading, follow, prete
         feel('arrived')
       }
       // Nowhere near a run is a poor reading, or a walk through the trees: the route they have is still the best there is.
-      else if (progress.state === 'off' && !stranded) {
+      else if (progress.state === 'off' && !stranded && !(trip.walk && trip.along === 0 && !here.spot())) {
         // With no way found, keep the old route on screen: it may be a short detour.
         const { told } = trip
-        const trouble = plan(trip.to, trip.preferred, trip.hardest, trip.onClose)
+        // From the nearest run, however they set off.
+        const trouble = plan(trip.to, trip.preferred, trip.hardest, trip.onClose, 'here')
         if (!told && (!trouble || trouble.harder)) feel('warning')
         if (!told && !trouble) say(t('You left the route, so here’s a new one.'))
         else if (!told && trouble?.harder) say(t('You left the route. The only way from here has a {run}. To take it, tap End and choose again.', { run: runName(trouble.harder) }))

@@ -642,26 +642,12 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
     }
 
     /// The panel, pulled all the way up, is drawn back a little while a sheet is over it. The phone would leave it
-    /// there until the sheet had gone, then jump it forward; it comes forward as the sheet goes.
+    /// there until the sheet had gone, then jump it forward; it comes forward as the sheet goes down, and back if it returns.
     private func growBack(with sheet: UIViewController?) {
-        guard let coordinator = sheet?.transitionCoordinator else { return }
-        var next: UIView? = host?.view
-        while let view = next, view.transform.isIdentity { next = view.superview }
-        guard let shrunk = next?.layer else { return }
-        // Drawn over whatever the phone sets meanwhile, which is the shrunken size again. The spring is the phone's own.
-        let forward = CASpringAnimation(keyPath: "transform")
-        forward.fromValue = (shrunk.presentation() ?? shrunk).transform
-        forward.toValue = CATransform3DIdentity
-        forward.stiffness = 361
-        forward.damping = 38
-        forward.duration = forward.settlingDuration
-        forward.fillMode = .forwards
-        forward.isRemovedOnCompletion = false
-        coordinator.animate(alongsideTransition: { _ in shrunk.add(forward, forKey: "growBack") }) { context in
-            // Left on until the phone has set the full size itself, a frame or two after.
-            DispatchQueue.main.asyncAfter(deadline: .now() + (context.isCancelled ? 0 : 0.1)) { shrunk.removeAnimation(forKey: "growBack") }
-        }
+        guard behind?.running != true, let sheet, let panel = host?.view else { return }
+        behind = CardBehind(panel, under: sheet)
     }
+    private var behind: CardBehind?
 
     /// Pulled down by a finger, it is about to go.
     public func presentationControllerWillDismiss(_ presentationController: UIPresentationController) {
@@ -828,6 +814,72 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
 
 // MARK: What the page sends
 
+/// Keeps the pulled-up card's size in step with the sheet over it, wherever a finger or the phone takes that.
+final class CardBehind: NSObject {
+    private let card: CALayer
+    private let sheet: UIView
+    /// Drawn back, as the phone has it under a sheet.
+    private let small: CATransform3D
+    /// The top of the sheet when it is fully up.
+    private let rest: CGFloat
+    private var link: CADisplayLink?
+    var running: Bool { link != nil }
+
+    /// Nothing, if the card isn't drawn back.
+    init?(_ panel: UIView, under controller: UIViewController) {
+        var next: UIView? = panel
+        while let view = next, view.transform.isIdentity { next = view.superview }
+        guard let card = next?.layer, let sheet = controller.view, let place = controller.presentationController else { return nil }
+        self.card = card
+        self.sheet = sheet
+        small = card.transform
+        rest = place.frameOfPresentedViewInContainerView.minY
+        super.init()
+        let link = CADisplayLink(target: self, selector: #selector(step))
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+        link.add(to: .main, forMode: .common)
+        self.link = link
+        // Left on until the phone has set the size itself, a frame or two after.
+        controller.transitionCoordinator?.animate(alongsideTransition: nil) { context in
+            DispatchQueue.main.asyncAfter(deadline: .now() + (context.isCancelled ? 0 : 0.1)) { [weak self] in self?.stop() }
+        }
+    }
+
+    /// How far down the sheet has gone, as drawn at this moment: 0 fully up, 1 out of sight.
+    private var gone: CGFloat {
+        guard let window = sheet.window, let drawn = sheet.layer.presentation(), let screen = window.layer.presentation() else { return 1 }
+        let top = drawn.convert(CGPoint.zero, to: screen).y
+        return min(1, max(0, (top - rest) / max(1, window.bounds.height - rest)))
+    }
+
+    @objc private func step() {
+        let part = gone
+        func between(_ from: CGFloat, _ to: CGFloat) -> CGFloat { from + (to - from) * part }
+        var now = CATransform3DIdentity
+        now.m11 = between(small.m11, 1)
+        now.m22 = between(small.m22, 1)
+        now.m41 = between(small.m41, 0)
+        now.m42 = between(small.m42, 0)
+        // Drawn over whatever the phone sets meanwhile, which is the shrunken size again.
+        let held = CABasicAnimation(keyPath: "transform")
+        held.fromValue = now
+        held.toValue = now
+        held.duration = 3600
+        card.add(held, forKey: "behind")
+    }
+
+    private func stop() {
+        link?.invalidate()
+        link = nil
+        // The last point or so, where the sheet has come to rest a little lower than it was.
+        let settle = CABasicAnimation(keyPath: "transform")
+        settle.fromValue = (card.presentation() ?? card).transform
+        settle.duration = 0.2
+        settle.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        card.add(settle, forKey: "behind")
+    }
+}
+
 struct PanelAction: Decodable, Hashable {
     let id: String
     let label: String
@@ -957,11 +1009,12 @@ enum PanelBlock: Decodable, Hashable {
     case section(String)
     case facts([PanelFact])
     case rows([PanelRow], tiles: Bool)
+    case ends([PanelRow], labels: [String], swap: PanelAction)
     case field(id: String, label: String, value: String, code: Bool, long: Bool, go: PanelButton?)
     case choice(label: String, options: [PanelOption], note: String?)
     case unknown
 
-    private enum Keys: String, CodingKey { case type, text, detail, close, back, mark, tone, go, menu, items, id, label, on, min, max, step, value, pieces, tiles, code, long, options, note, details, track }
+    private enum Keys: String, CodingKey { case type, text, detail, close, back, mark, tone, go, menu, items, id, label, on, min, max, step, value, pieces, tiles, code, long, options, note, details, track, labels, swap }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
@@ -980,6 +1033,7 @@ enum PanelBlock: Decodable, Hashable {
         case "section": self = .section(try c.decode(String.self, forKey: .text))
         case "facts": self = .facts(try c.decode([PanelFact].self, forKey: .items))
         case "rows": self = .rows(try c.decode([PanelRow].self, forKey: .items), tiles: try c.decodeIfPresent(Bool.self, forKey: .tiles) ?? false)
+        case "ends": self = .ends(try c.decode([PanelRow].self, forKey: .items), labels: try c.decode([String].self, forKey: .labels), swap: try c.decode(PanelAction.self, forKey: .swap))
         case "field":
             self = .field(id: try c.decode(String.self, forKey: .id), label: try c.decode(String.self, forKey: .label), value: try c.decode(String.self, forKey: .value), code: try c.decodeIfPresent(Bool.self, forKey: .code) ?? false, long: try c.decodeIfPresent(Bool.self, forKey: .long) ?? false, go: try c.decodeIfPresent(PanelButton.self, forKey: .go))
         case "choice":
@@ -1664,6 +1718,8 @@ struct BlockView: View {
             Text(text).font(.title3.bold()).padding(.top, 6).fixedSize(horizontal: false, vertical: true)
         case let .rows(items, tiles):
             if tiles { TilesBlock(items: items, model: model) } else { RowsBlock(items: items, model: model) }
+        case let .ends(items, labels, swap):
+            EndsBlock(items: items, labels: labels, swap: swap, model: model)
         case let .field(id, label, value, code, long, go):
             HStack(spacing: 10) {
                 FieldBlock(id: id, label: label, value: value, code: code, long: long, model: model)
@@ -1953,6 +2009,55 @@ private extension View {
 func pictureFrom(_ address: String?) -> UIImage? {
     guard let address, let comma = address.firstIndex(of: ","), address[..<comma].hasSuffix(";base64") else { return nil }
     return Data(base64Encoded: String(address[address.index(after: comma)...])).flatMap(UIImage.init(data:))
+}
+
+/// Where a route starts and ends, as in Apple Maps: two lines joined by dots, each tapped to change it, and a button to swap them.
+struct EndsBlock: View {
+    let items: [PanelRow]
+    let labels: [String]
+    let swap: PanelAction
+    @ObservedObject var model: PanelModel
+
+    var body: some View {
+        let height: CGFloat = model.card.big ? 64 : 48
+        HStack(spacing: 0) {
+            VStack(spacing: 0) {
+                ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                    if index > 0 { Divider().padding(.leading, 56) }
+                    Button { model.tap(item.id) } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: item.symbol ?? "mappin").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                                .frame(width: 28, height: 28)
+                                .background(item.colour.map(Color.init(hex:)) ?? Color(.systemGray), in: Circle())
+                            Text(item.label).font(.body.weight(.medium)).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.75)
+                                .contentTransition(.opacity)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.leading, 16)
+                        .frame(height: height)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(RowStyle())
+                    .accessibilityLabel(Text(index < labels.count ? labels[index] : item.label))
+                }
+            }
+            .overlay(alignment: .leading) {
+                VStack(spacing: 3) { ForEach(0..<3, id: \.self) { _ in Circle().fill(Color(.tertiaryLabel)).frame(width: 3, height: 3) } }
+                    .padding(.leading, 28.5)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+            Button { model.tap(swap.id) } label: {
+                Image(systemName: swap.symbol ?? "arrow.up.arrow.down").font(.system(size: 16, weight: .semibold)).foregroundStyle(Color.accentColor)
+                    .frame(width: model.card.big ? 60 : 44, height: model.card.big ? 60 : 44)
+                    .background(Color(.tertiarySystemFill), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 12)
+            .accessibilityLabel(Text(swap.label))
+        }
+        .background(Color(.secondarySystemBackground).opacity(0.85), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
 }
 
 /// Lines to tap, grouped in a rounded box as in the phone's settings. Calls for help are big red buttons instead.
