@@ -83,6 +83,7 @@ Decisions so far, gathered from feedback. Follow them in every change; ask befor
 - Directions is always offered. With no run near, or away from the resort, the way starts at the nearest or lowest lift and says so, and there is only a preview until they are there.
 - Where they are ("You're on" and the run, with the location arrow) is a small capsule at the top left of the map, not in the card, which is only for going places. A tap opens the run or lift. Its cross puts it away until they are somewhere else. Messages come in below it.
 - The beam showing which way they face is there from the start, and small: about twice as wide as the dot.
+- Zooming out in 3D, the camera rides up over a mountain that comes in the way, keeping the same place in the middle, and comes back down as they zoom in (`core/ride-over.ts`). It never ends up measuring from the ridge.
 - The 3D map stops at its edge under the finger. It never lets them past and then springs back.
 - A page always opens at its own top, never as far down as the one before it was scrolled. Each page has its own scroller (`.id` on the ScrollView in `CardPanelPlugin.swift`, `scrollTop` in `app/sheet.ts`): never share one between pages. Try it from the foot of the menu: Map credits.
 - An empty list says so with a picture and a sentence on what to do, in a card tall enough to read.

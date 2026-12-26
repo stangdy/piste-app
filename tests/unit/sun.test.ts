@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { daylight, heightAt, inSun, shadeOver, sunAlong, sunAt, sunnySpells, type HeightGrid } from '../../core/sun.ts'
+import { daylight, heightAt, inSun, shadeOver, sunAlong, sunAt, sunnySpells, type HeightGrid, heightOn } from '../../core/sun.ts'
 
 const PLACE = { lat: 45.58, lon: 6.9 }
 const HOUR = 3_600_000
@@ -131,5 +131,19 @@ describe('sunAlong and sunnySpells', () => {
 
   it('pairs up separate spells', () => {
     expect(sunnySpells([1, 2, 3, 4, 5], [1, 1, 0, 0.6, 0])).toEqual([[1, 2], [4, 4]])
+  })
+})
+
+describe('the height at a place', () => {
+  const grid = { box: [45, 6, 46, 7] as [number, number, number, number], columns: 2, rows: 2, heights: new Float32Array([1000, 2000, 3000, NaN]) }
+
+  it('is found between the points of the grid', () => {
+    expect(heightOn({ ...grid, heights: new Float32Array([1000, 2000, 3000, 4000]) }, { lat: 45.5, lon: 6.5 })).toBeCloseTo(2500)
+    expect(heightOn({ ...grid, heights: new Float32Array([1000, 2000, 3000, 4000]) }, { lat: 46, lon: 6 })).toBeCloseTo(1000)
+  })
+
+  it('is not made up beyond the grid, or where it has a gap', () => {
+    expect(heightOn(grid, { lat: 47, lon: 6.5 })).toBeUndefined()
+    expect(heightOn(grid, { lat: 45.5, lon: 6.5 })).toBeUndefined()
   })
 })

@@ -18,6 +18,17 @@ export interface HeightGrid {
   heights: Float32Array
 }
 
+/** The height at a place, between the four points of the grid around it. Nothing where the grid doesn't reach or know. */
+export function heightOn({ box: [south, west, north, east], columns, rows, heights }: HeightGrid, { lat, lon }: LatLon): number | undefined {
+  const [x, y] = [((lon - west) / (east - west)) * (columns - 1), ((north - lat) / (north - south)) * (rows - 1)]
+  if (!(x >= 0 && y >= 0 && x <= columns - 1 && y <= rows - 1)) return undefined
+  const [left, top] = [Math.min(columns - 2, Math.floor(x)), Math.min(rows - 2, Math.floor(y))]
+  const [across, down] = [x - left, y - top]
+  const at = (row: number, column: number) => heights[row * columns + column]!
+  const height = (at(top, left) * (1 - across) + at(top, left + 1) * across) * (1 - down) + (at(top + 1, left) * (1 - across) + at(top + 1, left + 1) * across) * down
+  return Number.isNaN(height) ? undefined : height
+}
+
 const RAD = Math.PI / 180
 const DAY = 86_400_000
 /** Days from the Unix epoch to the start of the year 2000, as astronomers count them. */

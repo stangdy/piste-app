@@ -72,6 +72,9 @@ export function boxWith(box: Box, view: View): Box {
 
 /** The map library's camera is this many screen heights from what it looks at. */
 const CAMERA_AWAY = 1.5
+/** Metres from the map library's camera to what it looks at, on a screen this many pixels tall. */
+export const cameraAway = (lat: number, zoom: number, height: number): number =>
+  (CAMERA_AWAY * height * EARTH * Math.cos((lat * Math.PI) / 180)) / (TILE * 2 ** zoom)
 /** How much of the way along the line of sight two views may differ by and still be one: their sums are rounded differently. */
 const ROUNDING = 0.02
 
@@ -82,7 +85,7 @@ const ROUNDING = 0.02
  */
 export function sameCamera(before: View, after: Pick<View, 'centre' | 'zoom'>, lean: number, height: number): boolean {
   const across = Math.cos((before.centre.lat * Math.PI) / 180)
-  const away = ({ centre, zoom }: Pick<View, 'centre' | 'zoom'>) => (CAMERA_AWAY * height * EARTH * Math.cos((centre.lat * Math.PI) / 180)) / (TILE * 2 ** zoom)
+  const away = ({ centre, zoom }: Pick<View, 'centre' | 'zoom'>) => cameraAway(centre.lat, zoom, height)
   const north = (after.centre.lat - before.centre.lat) * METRES_PER_DEGREE
   const east = (after.centre.lon - before.centre.lon) * METRES_PER_DEGREE * across
   const turn = (before.bearing * Math.PI) / 180

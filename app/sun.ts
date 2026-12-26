@@ -1,70 +1,28 @@
-import type { Box, ResortPack } from '../core/resort.ts'
+import type { ResortPack } from '../core/resort.ts'
 import { t } from './i18n.ts'
 import { clockIn, startOfDay } from '../core/clock.ts'
 import { daylight, shadeOver, sunAlong, sunAt, sunnySpells, type HeightGrid } from '../core/sun.ts'
 import type { LatLon } from '../core/types.ts'
 import { byId } from './dom.ts'
+import { cells, shapeOf } from './ground.ts'
 import type { Heights } from './resorts.ts'
 import type { Switcher } from './views/switcher.ts'
 import type { SunAnswer, SunAsk, SunSetUp } from './sun-worker.ts'
 
-/** The height tiles used: fine enough for ridges, few enough to read quickly. */
-const LEVEL = 12
-/** Ridges this far beyond the resort can still hide the sun. Degrees. */
-const AROUND = 0.09
 /** Grid spacing for the shade, in metres: finer where the phone can afford it. */
 const FINE = 30
 const COARSE = 60
-const HORIZON = 45
 /** How often through the day a run is checked. Minutes. */
 const EVERY = 10
 const MINUTE = 60_000
-const METRES_PER_DEGREE = 111_320
 const SHADE = [18, 32, 66, 110] as const
-
-
-/** A grid of this many metres between points, over a box. */
-function cells([south, west, north, east]: Box, metres: number): [columns: number, rows: number] {
-  const across = Math.cos(((south + north) / 2) * (Math.PI / 180))
-  return [Math.ceil(((east - west) * METRES_PER_DEGREE * across) / metres), Math.ceil(((north - south) * METRES_PER_DEGREE) / metres)]
-}
-
-/** Reads the mountain's heights out of the height tiles, which are pictures with the height in their colours. */
-async function readHeights(heights: Heights, box: Box): Promise<HeightGrid> {
-  const tiles = new Map<string, Uint8ClampedArray>()
-  await Promise.all(
-    [...heights].filter(([key]) => key.startsWith(`${LEVEL}/`)).map(async ([key, url]) => {
-      const picture = await createImageBitmap(await (await fetch(url)).blob())
-      const canvas = new OffscreenCanvas(picture.width, picture.height)
-      const context = canvas.getContext('2d', { willReadFrequently: true })!
-      context.drawImage(picture, 0, 0)
-      tiles.set(key, context.getImageData(0, 0, picture.width, picture.height).data)
-    }),
-  )
-  const [columns, rows] = cells(box, HORIZON)
-  const [south, west, north, east] = box
-  const scale = 2 ** LEVEL * 256
-  const values = new Float32Array(columns * rows)
-  for (let row = 0; row < rows; row++) {
-    const lat = north - (row / (rows - 1)) * (north - south)
-    const φ = lat * (Math.PI / 180)
-    const y = ((1 - Math.log(Math.tan(φ) + 1 / Math.cos(φ)) / Math.PI) / 2) * scale
-    for (let column = 0; column < columns; column++) {
-      const x = ((west + (column / (columns - 1)) * (east - west) + 180) / 360) * scale
-      const tile = tiles.get(`${LEVEL}/${Math.floor(x / 256)}/${Math.floor(y / 256)}`)
-      const i = (Math.floor(y % 256) * 256 + Math.floor(x % 256)) * 4
-      values[row * columns + column] = tile ? tile[i]! * 256 + tile[i + 1]! + tile[i + 2]! / 256 - 32768 : NaN
-    }
-  }
-  return { box, columns, rows, heights: values }
-}
 
 /** Light from where the sun is, over the map and along a run, at any time of today. */
 export function setUpSun(pack: ResortPack, heights: Heights, views: Switcher, modest: () => boolean) {
   const [south, west, north, east] = pack.terrain
   const middle = { lat: (south + north) / 2, lon: (west + east) / 2 }
   let grid: Promise<HeightGrid> | null = null
-  const ready = () => (grid ??= readHeights(heights, [south - AROUND, west - AROUND * 1.4, north + AROUND, east + AROUND * 1.4]))
+  const ready = () => (grid ??= shapeOf(pack, heights))
 
   // The resort's own clock and day, even when looked at from another country.
   const clock = (time: number) => clockIn(pack.timeZone, time)
