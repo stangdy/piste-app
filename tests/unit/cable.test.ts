@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { CABLE, cabinsOn, carsOn, hang, hangOn, PASSING, shuttle, SIDE, sideOf, track, type Spot } from '../../core/cable'
+import { CABLE, cabinsOn, carpetPace, carsOn, hang, hangOn, PASSING, shuttle, SIDE, sideOf, track, type Spot } from '../../core/cable'
 
 // Going east for 200 m, up 60 m, over a pylon half-way.
 const PYLONS: Spot[] = [[0, 0, 1500, 0], [100, 0, 1530, 0], [200, 0, 1560, 0]]
@@ -90,4 +90,10 @@ it('hangs a cable car\'s two cabins on opposite sides, one at the bottom as the 
   cabinsOn(loop, side / 2, middle)
   // Halfway, they pass.
   expect(middle[0]).toBeCloseTo(middle[6]!, -1)
+})
+
+it('runs a carpet at the pace the map gives it, unless no carpet goes that fast', () => {
+  expect(carpetPace(0.55)).toBe(0.55)
+  expect(carpetPace(1)).toBe(1)
+  expect(carpetPace(2.5)).toBe(0.7)
 })

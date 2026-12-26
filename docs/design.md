@@ -54,6 +54,7 @@ Decisions so far, gathered from feedback. Follow them in every change; ask befor
 - No picture-in-picture corner map. Maps switch from the layers button.
 - The camera can't go far past the mapped area, in 2D or 3D. Beyond it, the hillshade keeps the ground from going grey.
 - 3D: a dramatic, low angle. A detailed piste map: trees, chalets with windows and stone, moving lifts with loops at each end, cars and buses on the roads.
+- Lifts in 3D: what stands still (towers, cables, a moving carpet's low rails) is dark steel. Red is only for what carries people: seats, cabins and tow bars. A carpet's belt is a lighter grey than its rails, and small skiers in the purple of the lifts' names ride up it.
 - Your position is a 3D puck, like Apple Maps, and friends get the same.
 - Notices are native frosted capsules along the top, clear of the buttons down the right. None during a preview.
 
@@ -90,3 +91,4 @@ Decisions so far, gathered from feedback. Follow them in every change; ask befor
 - While they look at a route, a glow runs along it from start to finish, again every 5 seconds. Once only where the phone is set to reduce motion, and never on the way.
 - Lifts are marked as Apple Maps marks its stations: where you get on, a round purple badge with a picture of the kind of lift (chair, gondola, cable car, drag, carpet, train); at the top, only a small dot with a thin purple ring. Far out, both ends are dots. No heavy rings.
 - Food and toilets have badges of the same make, orange and green. Badges never pile up: lifts always show, names step aside for them, and places wait until there is room. All are drawn in `app/views/badges.ts`, with nothing to download.
+- A run's graph is drawn true to life: metres up and metres along at one scale, so a 40% run looks like 40%. The box is 0.42 as high as it is wide, and only runs averaging more than that are squeezed.

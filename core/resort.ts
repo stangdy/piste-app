@@ -61,6 +61,10 @@ export interface ResortConfig {
   baseMaps: BaseMap[]
   /** OSM ways to ignore: mapping mistakes, or lifts that are not for skiing. */
   leaveOut?: number[]
+  /** OSM ways to keep although they lie just outside the resort's area. */
+  include?: number[]
+  /** Where the resort's own map or run list differs from OSM, the resort is right. */
+  corrections?: { ways: number[]; difficulty?: Difficulty; name?: string; note: string }[]
   /**
    * Places where skiers can pass but the map misses it: pairs of OSM node ids, joined by a short
    * path that can be taken both ways. Each is checked on the satellite map; see `note`.
@@ -133,9 +137,21 @@ export interface LiftStyle {
   apart: number
 }
 
+/** Part of one page of a PDF, the first page being 1. */
+export interface PdfPart {
+  number: number
+  left: number
+  top: number
+  width: number
+  height: number
+  scale: number
+}
+
 /** The resort's own piste map. The image is never shipped: each phone fetches it from the resort. */
 export interface OfficialMap {
   url: string
+  /** Where the drawing is in a PDF: part of one page, in points from its top left, drawn `scale` pixels to the point. */
+  page?: PdfPart
   /** Change this whenever the drawing or its address does, so phones fetch it again. */
   version: string
   /** How the drawing looks. The traces fit only this one, at any size. */

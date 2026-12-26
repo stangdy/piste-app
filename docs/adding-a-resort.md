@@ -16,8 +16,18 @@ A resort is data, not code: everything below goes in `resorts/<id>/`.
 3. `npm run heights <id>`, `npm run roads <id>`, `npm run terrain <id>` (shading, trees and buildings), then `npm run pack <id>` again, then `npm run far <id>` (the mountains beyond, drawn from the heights; the forest there is only a likeness). Set `ignDate` in `resort.json` to the day you ran them: the credits show it, as IGN's licence asks.
    The heights step smooths the mountains for you. IGN repeats rows of identical heights where its data is coarse, which a tilted map shows as terraces down the slopes and stripes on far peaks. Then look at a steep slope close up in 3D: if steps still show (a resort outside France, or another height source), raise `SOFTEN` in `pipeline/heights.ts` a little and run the step again.
 4. `npm run pictures <id>` for the map chooser's small pictures (never of the official map).
-5. The official piste map: its file stays in `private/` (never in git); `node scripts/fingerprint.mjs <id>` records
-   how it looks, in `official-map.json`.
+5. The official piste map, for every resort: find this season's on the resort's own site and download it to `private/`
+   (never in git, never published by us; each phone fetches its own copy from the resort).
+   - Put its address in `official-map.json`, with `version`, `credit`, and the `width` and `height` the lines are measured in.
+     A picture is saved as `official-map.jpg`. For a PDF, save `official-map.pdf`, add `page` (which page, and which
+     part of it), then `swift scripts/official-page.swift <id>` draws the picture.
+   - Check the server lets web pages read it (`access-control-allow-origin` in its headers). If not, or if it is a PDF,
+     only the iPhone app can show it.
+   - Match each lift and named run to its drawn line under `paths`. In a PDF the lines are often real shapes, so their
+     points can be read out instead of measured by eye. Lay the matches over the drawing and look at every one.
+   - `node scripts/fingerprint.mjs <id>` records how it looks, then `npm run pack <id>`.
+   - Use it to check the data too: run names, colours, lifts, and anything on ours that the resort doesn't show.
+   - Look for a new one each autumn: phones refuse a drawing that has changed until it is matched again.
 6. Lift hours, the lift feed and webcams: only from the resort, and only once it agrees (`approved`).
 
 ## Check on the phone

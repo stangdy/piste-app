@@ -51,7 +51,7 @@ export const savedMapsWanted = (platform: Platform) => load<boolean>(platform, '
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-/** Offers to store the satellite and topo maps until every tile is on the device. */
+/** Offers to store the satellite and topographic maps until every tile is on the device. */
 export async function setUpDownload(platform: Platform, sizes: Map<string, number>, resort: string, others: string[]): Promise<void> {
   const button = byId('download')
   const status = byId('maps-ready')
@@ -89,8 +89,8 @@ export async function setUpDownload(platform: Platform, sizes: Map<string, numbe
     // A dot on the menu button, until they're saved.
     remind('maps', button.hidden || running ? null : { colour: '#34c759' })
     status.textContent = done
-      ? t('Satellite and topo maps saved')
-      : problem || (percent > 0 ? t('Maps {percent}% saved', { percent }) : t('Satellite and topo maps not saved yet'))
+      ? t('Satellite and topographic maps saved')
+      : problem || (percent > 0 ? t('Maps {percent}% saved', { percent }) : t('Satellite and topographic maps not saved yet'))
     byId('download-problem').hidden = !problem
     byId('download-problem').textContent = problem
   }

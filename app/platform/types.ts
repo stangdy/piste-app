@@ -1,4 +1,5 @@
 import type { Card, Piece, Stop as ColourStop } from '../../core/card.ts'
+import type { PdfPart } from '../../core/resort.ts'
 import type { Fix } from '../../core/types'
 
 export type Failure = 'unsupported' | 'denied' | 'failed'
@@ -220,6 +221,10 @@ export interface Platform {
   files: {
     pick(accept: string): Promise<Result<PickedFile>>
     save(file: PickedFile): Promise<Result>
+  }
+  /** Only in the iPhone app: fetches a PDF, from servers that turn web pages away too, and draws part of a page. */
+  pdf?: {
+    draw(url: string, part: PdfPart): Promise<Blob>
   }
   share: {
     /** Opens the device's share sheet. Closing it without sharing is not a failure. */

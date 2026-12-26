@@ -49,7 +49,7 @@ export function frameTilted(
   room: Room,
   maxZoom = 22,
   groundAt: (at: LatLon) => number | undefined = () => undefined,
-): { centre: LatLon; zoom: number } | null {
+): { centre: LatLon; zoom: number; wide: number; tall: number } | null {
   if (spots.length === 0) return null
   const lat0 = spots.reduce((sum, { lat }) => sum + lat, 0) / spots.length
   const lon0 = spots.reduce((sum, { lon }) => sum + lon, 0) / spots.length
@@ -100,6 +100,7 @@ export function frameTilted(
   const [wide, tall] = [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)]
   const metres = Math.max(wide / want, tall / wantTall, 1e-3)
   let zoom = Math.min(maxZoom, Math.log2(EARTH * Math.cos(lat0 * RAD) / (WORLD * metres)))
+  let size = { wide: 0, tall: 0 }
   let [cx, cy] = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2]
   for (let i = 0; i < TRIES; i++) {
     const seen = project(cx, cy, zoom)
@@ -107,7 +108,8 @@ export function frameTilted(
       zoom -= 0.5
       continue
     }
-    const fits = Math.min(want / Math.max(1, seen.right - seen.left), wantTall / Math.max(1, seen.bottom - seen.top))
+    size = { wide: seen.right - seen.left, tall: seen.bottom - seen.top }
+    const fits = Math.min(want / Math.max(1, size.wide), wantTall / Math.max(1, size.tall))
     const [dx, dy] = [(seen.left + seen.right) / 2 - goal.x, (seen.top + seen.bottom) / 2 - goal.y]
     // Ground further away looks smaller, so a step up the screen is a longer step on the ground.
     cx += dx / seen.scale
@@ -115,7 +117,7 @@ export function frameTilted(
     zoom = Math.min(maxZoom, zoom + Math.log2(fits) * 0.8)
     if (Math.abs(Math.log2(fits)) < 0.01 && Math.hypot(dx, dy) < 1) break
   }
-  return { centre: toLatLon(cx, cy), zoom }
+  return { centre: toLatLon(cx, cy), zoom, ...size }
 }
 
 /** How far short of a point a ridge may stand without hiding it, and by how much it must rise above the line. Metres. */
@@ -193,10 +195,12 @@ export function frameInView(
 const AROUND = 8
 /** A run whose ends differ less than this in height has no uphill to face. Metres. */
 const SLOPE = 20
+/** A run less than this tall for its width on screen looks squashed flat. */
+const FLAT = 0.4
 
 /**
  * The best way round to look at the points, as a piste map is drawn: up the slope, at its face,
- * with nothing in front, and large on screen; turning far from where the map faces only when it
+ * with nothing in front, large on screen and not squashed flat; turning far from where the map faces only when it
  * is clearly better. Then leaning back less if that still helps, as `frameInView`.
  */
 export function frameBest(
@@ -219,8 +223,9 @@ export function frameBest(
   })
   if (looks.length === 0) return null
   const largest = Math.max(...looks.map(({ fit }) => fit.zoom))
+  const flat = ({ wide, tall }: { wide: number; tall: number }) => Math.max(0, 1 - tall / Math.max(1, wide * FLAT))
   const score = ({ bearing, fit, hidden }: (typeof looks)[number]) =>
-    -3 * hidden + (up === null ? 0 : (1 + Math.cos((bearing - up) * RAD)) / 2) + 0.5 * (fit.zoom - largest) - 0.3 * (turnFrom(bearing) / 180)
+    -3 * hidden + (up === null ? 0 : (1 + Math.cos((bearing - up) * RAD)) / 2) + 0.5 * (fit.zoom - largest) - flat(fit) - 0.3 * (turnFrom(bearing) / 180)
   const best = looks.reduce((a, b) => (score(b) > score(a) + 1e-9 ? b : a))
   const leaned = frameInView(spots, { ...view, bearing: best.bearing }, room, maxZoom, groundAt)
   return leaned && { ...leaned, bearing: best.bearing }

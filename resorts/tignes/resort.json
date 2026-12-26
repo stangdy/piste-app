@@ -15,7 +15,6 @@
     "Aiguille Percée": [],
     "Almes": [],
     "Centre": [],
-    "Champagny": [],
     "Club Méditerrannée": [],
     "Club PiouPiou": [],
     "Combe Folle": [],
@@ -27,12 +26,11 @@
     "Lavachet": [],
     "Merles": [],
     "Palafour": [],
-    "Panoramic": [],
     "Paquis": [],
     "Replat": [],
-    "Rosolin I": [],
-    "Rosolin II": [],
     "Rosset": [],
+    "Tapis 1 Tignes 1800": [],
+    "Tapis 2 Tignes 1800": [],
     "Boisses": [],
     "Brévières": [],
     "Chardonnet": [],
@@ -45,8 +43,6 @@
     "Marais": [],
     "Tichot": [],
     "Col des Vés": [],
-    "Termignon 1": [],
-    "Termignon 2": [],
     "Tovière": [],
     "Tufs": [],
     "Val Claret": [],
@@ -55,6 +51,11 @@
   "toiletsAtLifts": [],
   "timeZone": "Europe/Paris",
   "emergency": [
+    {
+      "name": "ski patrol",
+      "phone": "+33479063200",
+      "shown": "+33 4 79 06 32 00"
+    },
     {
       "name": "112, emergency services",
       "phone": "112",
@@ -75,18 +76,36 @@
     },
     {
       "id": "topo",
-      "name": "Topo",
+      "name": "Topographic",
       "tiles": "https://data.geopf.fr/tms/1.0.0/PLAN.IGN/{z}/{x}/{y}.pbf",
       "style": "plan-ign",
       "maxZoom": 15,
       "attribution": "Plan IGN © IGN"
     }
   ],
+  "include": [
+    262850177,
+    1103904251,
+    262850178
+  ],
   "leaveOut": [
     1104054318,
     1104054319,
     1104054309,
-    1216895900
+    1216895900,
+    1390573923,
+    1390571591,
+    1390571592
+  ],
+  "corrections": [
+    { "ways": [236562460], "difficulty": "intermediate", "note": "Rabotch: red in the resort's run list and on its 2026-27 map" },
+    { "ways": [46658406, 226698295], "difficulty": "advanced", "note": "Combe Folle: black on the resort's 2026-27 map" },
+    { "ways": [248017546], "difficulty": "intermediate", "note": "Mélèzes: red all the way down in the resort's run list" },
+    { "ways": [1154843733, 226698301], "difficulty": "advanced", "note": "Crocus: black all the way down in the resort's run list" },
+    { "ways": [330586538], "difficulty": "novice", "note": "Myrtilles: green in the resort's run list" },
+    { "ways": [236569509], "difficulty": "novice", "note": "Pitots: green in the resort's run list" },
+    { "ways": [46771222], "name": "Mélèzes", "note": "Spelling" },
+    { "ways": [47374115], "name": "Anémone", "note": "Spelling" }
   ],
   "links": [
     {
@@ -94,7 +113,7 @@
         249847232,
         603579077
       ],
-      "note": "Grande Motte glacier: the cable car and the Panoramic start 15 m apart at the top of the Perce-Neige"
+      "note": "Grande Motte glacier: the cable car starts 15 m from the top of the Perce-Neige"
     },
     {
       "nodes": [
@@ -107,10 +126,7 @@
   "standalone": [
     "Club Méditerrannée",
     "Club PiouPiou",
-    "Rosolin I",
-    "Rosolin II",
-    "Termignon 1",
-    "Termignon 2"
+    "Tapis 2 Tignes 1800"
   ],
   "signs": [
     {

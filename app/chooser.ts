@@ -3,7 +3,7 @@ import type { ResortPack } from '../core/resort.ts'
 import { t } from './i18n.ts'
 import type { Detail } from './detail.ts'
 import { byId, makeButton } from './dom.ts'
-import type { OfficialStore } from './official.ts'
+import { canFetch, type OfficialStore } from './official.ts'
 import type { Platform } from './platform/types.ts'
 import { load } from './saved.ts'
 import { createOfficialMap } from './views/official-map.ts'
@@ -46,7 +46,7 @@ export async function setUpChooser({ platform, pack, views, pisteMap, realMap, s
 
   const choices = [
     { id: APP, name: t('Piste map') },
-    ...(pack.official ? [{ id: DRAWING, name: t('Resort’s drawing') }] : []),
+    ...(canFetch(platform, pack.official) ? [{ id: DRAWING, name: t('Resort’s drawing') }] : []),
     ...pack.baseMaps.map(({ id, name }) => ({ id, name: t(name) })),
   ]
   const onPisteSide = () => views.main === piste

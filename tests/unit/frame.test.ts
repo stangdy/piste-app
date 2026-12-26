@@ -151,4 +151,12 @@ describe('frameBest', () => {
     expect(difference(fit.bearing, 90)).toBeGreaterThan(45)
     expect(hiddenShare(climbing, { ...leaning, bearing: fit.bearing, pitch: fit.pitch }, fit, wall)).toBeLessThanOrEqual(0.05)
   })
+
+  it('turns to a short run that would be squashed flat, though it is as large as it may be from any side', () => {
+    const short: Spot[] = Array.from({ length: 5 }, (_, i) => ({ lat: 45.58, lon: 6.894 + i * 0.0003, ele: 1000 }))
+    const fit = frameBest(short, leaning, room, 16, plain)!
+    expect(difference(fit.bearing, 90) % 180).toBeLessThanOrEqual(45)
+    const { wide, tall } = frameTilted(short, { ...leaning, bearing: fit.bearing, pitch: fit.pitch }, room, 16, plain)!
+    expect(tall / wide).toBeGreaterThan(0.2)
+  })
 })

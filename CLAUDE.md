@@ -1,6 +1,6 @@
 # Piste map app
 
-Installable web app showing a skier's GPS position on the resort's piste map and on a real satellite/topo map, with a one-tap switch between them. First resort: Sainte Foy Tarentaise. Adding a resort must be a data task, not a code change.
+Installable web app showing a skier's GPS position on the resort's piste map and on a real satellite/topographic map, with a one-tap switch between them. First resort: Sainte Foy Tarentaise. Adding a resort must be a data task, not a code change.
 
 Read `docs/private/README.md` (on this Mac only, not in git) and `docs/design.md` (how the app looks and moves: fonts, colours, cards, motion) at the start of each session. Add new look-and-feel decisions to `docs/design.md`. `docs/adding-a-resort.md` is the checklist for a new resort.
 

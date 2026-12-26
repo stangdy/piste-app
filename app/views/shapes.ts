@@ -1,4 +1,4 @@
-import { CABLE, hang, SIDE, wayAt, type Cable, type Spot } from '../../core/cable.ts'
+import { CABLE, hang, SIDE, track, wayAt, type Cable, type Spot } from '../../core/cable.ts'
 import type { LiftStyle } from '../../core/resort.ts'
 import { glyphFor, layOut, LETTER_GAP, pieceWidth, STROKE, type Sign } from '../../core/signs.ts'
 import { EIGHTH, FULL, type Scenery } from '../../core/scenery.ts'
@@ -15,6 +15,8 @@ const STEEL: Colour = [0.16, 0.18, 0.24]
 const DARK: Colour = [0.2, 0.22, 0.28]
 const SEAT: Colour = [0.86, 0.16, 0.2]
 const GLASS: Colour = [0.3, 0.55, 0.78]
+/** The purple of the lifts' names on the map: red is only for what carries people. */
+const JACKET: Colour = [0.5, 0.24, 0.72]
 const RUBBER: Colour = [0.3, 0.32, 0.36]
 const SNOW: Colour = [0.97, 0.98, 1]
 const GLASS_PANE: Colour = [0.2, 0.26, 0.34]
@@ -222,7 +224,7 @@ export function liftWorks(lifts: { line: Spot[]; style: LiftStyle }[]): { shape:
     if (style.type === 'train') return []
     if (style.type === 'carpet') {
       for (let i = 1; i < line.length; i++) belt(shape, line[i - 1]!, line[i]!)
-      return []
+      return [track(line, BELT)]
     }
     line.forEach(([x, y, ground], i) => {
       const [dx, dy] = wayAt(line, i)
@@ -248,12 +250,15 @@ export function liftWorks(lifts: { line: Spot[]; style: LiftStyle }[]): { shape:
   return { shape: shape.finish(), cables }
 }
 
-/** A moving carpet: a strip to stand on, with a rail along each side. */
+/** A carpet's belt is this far above the ground. Metres. */
+const BELT = 0.8
+
+/** A moving carpet: a strip to stand on, with a low rail along each side in the steel of the other lifts. */
 function belt(shape: Shape, a: Spot, b: Spot): void {
   const [dx, dy] = wayAt([a, b], 0)
   const beside = (spot: Spot, side: number, up: number): Spot => [spot[0] - dy * side, spot[1] + dx * side, spot[2], up]
-  shape.square(beside(a, -0.8, 0.8), beside(b, -0.8, 0.8), beside(b, 0.8, 0.8), beside(a, 0.8, 0.8), RUBBER)
-  for (const side of [-1, 1]) shape.square(beside(a, side, -1), beside(b, side, -1), beside(b, side, 1.6), beside(a, side, 1.6), SEAT)
+  shape.square(beside(a, -0.8, BELT), beside(b, -0.8, BELT), beside(b, 0.8, BELT), beside(a, 0.8, BELT), RUBBER)
+  for (const side of [-1, 1]) shape.square(beside(a, side, -1), beside(b, side, -1), beside(b, side, 1.1), beside(a, side, 1.1), STEEL)
 }
 
 const ROOF: Colour = [0.93, 0.94, 0.96]
@@ -275,7 +280,7 @@ export function funicularCar(): ArrayBuffer {
   return shape.finish()
 }
 
-/** What hangs from a lift's cable, which is above its middle. It travels towards +x. */
+/** What hangs from a lift's cable, which is above its middle, or stands on a carpet's belt. It travels towards +x. */
 export function hanging({ type, bubble, bar }: LiftStyle): ArrayBuffer {
   const shape = new Shape()
   if (type === 'tram') {
@@ -291,6 +296,12 @@ export function hanging({ type, bubble, bar }: LiftStyle): ArrayBuffer {
     shape.box([-1.2, -1.2], [1.2, 1.2], 0, -4.4, -3.4, SEAT)
     shape.box([-1.2, -1.2], [1.2, 1.2], 0, -3.4, -2, GLASS)
     shape.box([-1.3, -1.3], [1.3, 1.3], 0, -2, -1.6, SEAT)
+  } else if (type === 'carpet') {
+    // Someone small on skis, which reach down into the belt so that they never float where it slopes.
+    for (const side of [-0.16, 0.16]) shape.box([-0.6, side - 0.07], [0.6, side + 0.07], 0, -0.15, 0.1, DARK)
+    shape.box([-0.15, -0.23], [0.15, 0.23], 0, 0.1, 0.6, DARK)
+    shape.box([-0.2, -0.3], [0.2, 0.3], 0, 0.6, 1.15, JACKET)
+    shape.box([-0.14, -0.14], [0.14, 0.14], 0, 1.15, 1.45, ROOF)
   } else if (type === 'drag') {
     if (bar === 'rope') {
       // Only a handle to hold, low on the rope.

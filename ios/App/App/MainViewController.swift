@@ -16,6 +16,7 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(HeadingPlugin())
         bridge?.registerPluginInstance(LiveActivityPlugin())
         bridge?.registerPluginInstance(SearchSheetPlugin())
+        bridge?.registerPluginInstance(PdfPagePlugin())
         let cards = CardPanelPlugin()
         bridge?.registerPluginInstance(cards)
         // At once, so it is there from the very first frame, before the page has drawn anything.

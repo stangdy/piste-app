@@ -30,7 +30,7 @@ const NORTH = 260
 const offlineReady = (page: Page) => expect(page.locator('#offline-ready')).toHaveText('Ready for offline use')
 
 /** Picks a map from the panel behind the layers button. */
-async function choose(page: Page, map: 'Piste map' | 'Resort’s drawing' | 'Satellite' | 'Topo') {
+async function choose(page: Page, map: 'Piste map' | 'Resort’s drawing' | 'Satellite' | 'Topographic') {
   await page.getByRole('button', { name: 'Choose a map' }).click()
   await page.locator('#map-tiles').getByRole('button', { name: map }).click()
   await expect(page.locator('#maps')).toBeHidden()
@@ -135,16 +135,16 @@ test('keeps the controls clear of an iPhone’s clock, on light grey', async ({ 
   await page.screenshot({ path: testInfo.outputPath('notch.png') })
 })
 
-test('switches between satellite and topo', async ({ page, app, tiles }) => {
+test('switches between satellite and topographic', async ({ page, app, tiles }) => {
   await page.goto(app.url)
   await mapReady(page)
   await choose(page, 'Satellite')
   await expect.poll(() => tiles.some((url) => url.includes('ORTHOPHOTOS'))).toBe(true)
-  // The topo map's data comes too, for the place names drawn over the photo.
+  // The topographic map's data comes too, for the place names drawn over the photo.
   await expect.poll(() => tiles.some((url) => url.includes('PLAN.IGN'))).toBe(true)
 
-  await choose(page, 'Topo')
-  await expect(page.locator('#map-tiles').locator('[aria-pressed=true]')).toHaveText('Topo')
+  await choose(page, 'Topographic')
+  await expect(page.locator('#map-tiles').locator('[aria-pressed=true]')).toHaveText('Topographic')
   await expect(page.locator('#real-map')).not.toHaveClass(/inset/)
 })
 
@@ -217,7 +217,7 @@ test.describe('turning the map', () => {
     await compass.click()
     await expect(compass).toHaveAttribute('aria-pressed', 'false')
     // Every map has the same normal way up, so switching never turns anyone round.
-    for (const map of ['Piste map', 'Satellite', 'Topo', 'Resort’s drawing'] as const) {
+    for (const map of ['Piste map', 'Satellite', 'Topographic', 'Resort’s drawing'] as const) {
       await expect.poll(async () => near(await pointing(page, '#needle'), NORTH)).toBeLessThan(2)
       await choose(page, map)
     }
@@ -958,7 +958,7 @@ test.describe('3D', () => {
     await page.waitForTimeout(1500)
     await expect.poll(() => dotOffset(page, '#real-map'), { timeout: 45_000 }).toBeLessThan(4)
     await page.screenshot({ path: testInfo.outputPath('3d.png') })
-    await choose(page, 'Topo')
+    await choose(page, 'Topographic')
     await page.waitForTimeout(800)
     await page.screenshot({ path: testInfo.outputPath('3d-topo.png') })
 
@@ -1259,7 +1259,7 @@ test.describe('saving maps', () => {
     await expect(page.locator('#maps-ready')).toHaveText(/^Maps \d+% saved$/)
     await page.getByRole('button', { name: 'Menu and SOS' }).click()
     await button.click()
-    await expect(page.locator('#maps-ready')).toHaveText('Satellite and topo maps saved', { timeout: 240_000 })
+    await expect(page.locator('#maps-ready')).toHaveText('Satellite and topographic maps saved', { timeout: 240_000 })
     await expect(button).toBeHidden()
     await expect(page.locator('#open-about')).not.toHaveAttribute('data-badge')
     await page.close()
@@ -1278,8 +1278,8 @@ test.describe('saving maps', () => {
     })
     await reopened.reload()
     await mapReady(reopened)
-    await expect(reopened.locator('#maps-ready')).toHaveText('Satellite and topo maps saved')
-    await choose(reopened, 'Topo')
+    await expect(reopened.locator('#maps-ready')).toHaveText('Satellite and topographic maps saved')
+    await choose(reopened, 'Topographic')
     await reopened.getByRole('button', { name: '3D' }).click()
     await reopened.waitForTimeout(2500)
     await reopened.screenshot({ path: testInfo.outputPath('offline-3d.png') })

@@ -43,7 +43,7 @@ const baseLayers = (base: BaseMap, all: BaseMap[]): string[] => [...layersOf(bas
 const RUN: Width = [byZoom, 2.5, 7]
 const PICKED: Width = [byZoom, 4, 11]
 
-/** Satellite or topo, with runs and lifts drawn on top. */
+/** Satellite or topographic, with runs and lifts drawn on top. */
 function realStyle(pack: ResortPack, heightTiles: Heights): StyleSpecification {
   const round = { 'line-cap': 'round', 'line-join': 'round' } as const
   const background = pack.baseMaps.flatMap((base, i) =>

@@ -4,7 +4,7 @@ import type { LatLon } from '../core/types.ts'
 import type { Chart } from '../core/card.ts'
 import type { Edge } from '../core/graph.ts'
 import type { Spot } from '../core/locate.ts'
-import { lineAt, lineDetails, liftAfter, liftTo, progress, runsFrom, slopeAt, type LineDetails } from '../core/line-details.ts'
+import { chartCeiling, lineAt, lineDetails, liftAfter, liftTo, progress, runsFrom, slopeAt, type LineDetails } from '../core/line-details.ts'
 import { destinations, type Destination } from '../core/places.ts'
 import type { LiftStyle, ResortPack } from '../core/resort.ts'
 import { summariseRun } from '../core/run-summary.ts'
@@ -24,11 +24,9 @@ const NEAR = 400
 /** Flat connections are no place to talk of steepness. */
 const FLAT = 0.1
 /** Until the page says otherwise. Pixels. */
-const HEIGHT = 76
+const HEIGHT = 140
 /** Room in the chart for the line's own thickness. */
 const EDGE = 6
-/** How much taller than life every chart draws heights: a run averaging about 25% fills it. */
-const SAME_SCALE = 0.8
 const COMPASS = [en('north'), en('north-east'), en('east'), en('south-east'), en('south'), en('south-west'), en('west'), en('north-west')]
 
 const LIFT_NAMES: Record<LiftStyle['type'], string> = { chair: en('chairlift'), cabin: en('gondola'), tram: en('cable car'), drag: en('drag lift'), carpet: en('moving carpet'), train: en('funicular') }
@@ -151,10 +149,9 @@ export function setUpLines({ ask, pack, views, here, route, sun, liftsOpen, favo
     const width = Math.max(200, chart.clientWidth)
     const heights = samples.map((each) => each.ele)
     const [low, high] = [Math.min(...heights), Math.max(...heights)]
-    // The same scale for every run, so that a steep one looks steep and a gentle one looks gentle.
-    // Only the steepest are squeezed to fit.
+    // Up and across at one scale, so that every slope is drawn as steep as it is.
     const across = (width - 2 * EDGE) / length
-    const up = Math.min(across * SAME_SCALE, (tall - 2 * EDGE) / Math.max(1, high - low))
+    const up = Math.min(across, (tall - 2 * EDGE) / Math.max(1, high - low))
     const x = (along: number) => EDGE + along * across
     const y = (ele: number) => tall - EDGE - (ele - low) * up
     const line = (from: number, to: number) =>
@@ -181,9 +178,9 @@ export function setUpLines({ ask, pack, views, here, route, sun, liftsOpen, favo
       : t('Slide along the chart')
     // The same, for the phone's own panel to draw (core/card.ts).
     const chartData: Chart = {
-      points: samples.map(({ along, ele }) => [Math.round(along), Math.round(ele)]),
+      points: samples.map(({ along, ele }) => [Math.round(along), Math.round(ele * 10) / 10]),
       floor: low,
-      ceiling: low + (tall - 2 * EDGE) / up,
+      ceiling: chartCeiling(low, high, length),
       colour,
       ...(!lift && steepest.slope >= FLAT && { steep: [steepest.from, steepest.to] as [number, number] }),
       ...(away !== null && { skier: away }),

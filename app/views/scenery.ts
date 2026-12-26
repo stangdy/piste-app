@@ -1,6 +1,6 @@
 import { MercatorCoordinate, type CustomLayerInterface, type GeoJSONSource, type Map } from 'maplibre-gl'
-import { cabinsOn, carsOn, hangOn, shuttle, sideOf, track, type Cable, type Spot } from '../../core/cable.ts'
-import type { ResortPack } from '../../core/resort.ts'
+import { cabinsOn, carpetPace, carsOn, hangOn, shuttle, sideOf, track, type Cable, type Spot } from '../../core/cable.ts'
+import type { LiftStyle, ResortPack } from '../../core/resort.ts'
 import type { LatLon } from '../../core/types.ts'
 import { EIGHTH, FULL, shareOf, treesAlong, type Scenery } from '../../core/scenery.ts'
 import { clearing } from '../../core/signs.ts'
@@ -12,6 +12,8 @@ export interface Drawing {
   layer: CustomLayerInterface
   /** The layer of the map's own that it goes under. */
   under: string
+  /** Lifts it draws in the air in 3D, by their line: the map's own line for them, on the ground, is put away. */
+  inTheAir: number[]
   /** Steps back, so that a route stands out. */
   fade(on: boolean): void
   /** Takes away the trees along these paths, so none hides the route. An empty list brings them back. */
@@ -26,9 +28,14 @@ export function stopLifts(names: Iterable<string>) {
   stopped = new Set(names)
 }
 
+/** Hangs from a cable, which is drawn in the air: not a carpet or a train. */
+const hangs = (style: LiftStyle) => style.type !== 'carpet' && style.type !== 'train'
+
 /** Trees look better a little taller than they are. */
 const STRETCH = 1.25
 const CHAIR_SIZE = 1.25
+/** People on a moving carpet stand this far apart. Metres. */
+const RIDERS_APART = 6
 /** Cars at their real size are lost among the buildings, so they are drawn a little bigger. */
 const CAR_SIZE = 2.2
 /** The trees are stored a square at a time, this many to a side. */
@@ -113,6 +120,42 @@ const HANGING = vertex(
    place = vec3(at.xy + vec2(part.x * way.x - part.y * way.y, part.x * way.y + part.y * way.x), at.z * lifted + at.w + part.z);`,
 )
 
+/**
+ * A lift's cables from afar, where they are far thinner than a pixel: drawn as lines a set width on screen, whichever
+ * way they run. The map's own line for a lift is a picture laid on the ground, which breaks into steps on a steep view.
+ */
+const STRAND = `#version 300 es
+uniform mat4 matrix;
+uniform float lifted;
+uniform vec2 area;
+uniform vec2 screen;
+uniform float wide;
+uniform float nearer;
+uniform vec3 tint;
+in vec4 here;
+in vec4 there;
+in float side;
+out vec3 colour;
+out vec2 spot;
+void main() {
+  colour = tint;
+  spot = here.xy / area;
+  vec4 a = matrix * vec4(here.xy, here.z * lifted + here.w, 1.);
+  vec4 b = matrix * vec4(there.xy, there.z * lifted + there.w, 1.);
+  vec2 way = (b.xy / max(b.w, 1e-6) - a.xy / max(a.w, 1e-6)) * screen;
+  way = length(way) > 1e-4 ? normalize(way) : vec2(1., 0.);
+  a.xy += vec2(-way.y, way.x) * side * wide / screen * a.w;
+  a.z -= nearer * a.w;
+  gl_Position = a;
+}`
+/** From one spot to the next, as four corners and two triangles: this many numbers each. */
+const STRAND_CORNER = 9
+/** White under dark, as the lifts are drawn on the flat map, and just behind the chairs. Pixels across, and colours. */
+const STRAND_LINES = [
+  { wide: 2.8, tint: [1, 1, 1], nearer: -0.00004 },
+  { wide: 1.4, tint: [0.137, 0.149, 0.184], nearer: -0.00002 },
+] as const
+
 type Attribute = [name: string, count: number, kind: 'float' | 'share' | 'colour', stride: number, offset: number, each: 0 | 1]
 const CORNERS: Attribute[] = [['corner', 4, 'float', CORNER, 0, 0], ['paint', 3, 'colour', CORNER, 16, 0]]
 
@@ -160,7 +203,9 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
       const [x, y] = shareOf(p, pack.terrain)
       return [x * size[0], y * size[1], p.ele, 0]
     })
-    return [{ name: edge.name!, line, style, speed: edge.length / edge.time }]
+    const speed = edge.length / edge.time
+    if (style.type === 'carpet') return [{ id: edge.line ?? 0, name: edge.name!, line, style: { ...style, apart: RIDERS_APART }, speed: carpetPace(speed) }]
+    return [{ id: edge.line ?? 0, name: edge.name!, line, style, speed }]
   })
 
   // Big letters for photos: where each stands, and the way its words read, east and south.
@@ -327,6 +372,20 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
       const one = tree()
       const [treeBuffer, placeBuffer] = [store(one), store(places)]
       const treeShape = arrange(() => attach(forest, treeBuffer, CORNERS))
+      const strand = program(STRAND)
+      const strands = lifts.flatMap(({ style, id }, i) => {
+        if (!hangs(style)) return []
+        const corners = works.cables[i]!.flatMap(({ spots }) => spots.slice(1).flatMap((to, n) => {
+          const from = spots[n]!
+          // Seen from its other end a line's left is its right, so the sides swap over.
+          const [a, b, c, d] = [[...from, ...to, 1], [...from, ...to, -1], [...to, ...from, -1], [...to, ...from, 1]]
+          return [...a!, ...b!, ...c!, ...b!, ...d!, ...c!]
+        }))
+        const buffer = store(new Float32Array(corners).buffer)
+        const each = STRAND_CORNER * 4
+        return [{ id, count: corners.length / STRAND_CORNER, shape: arrange(() => attach(strand, buffer, [['here', 4, 'float', each, 0, 0], ['there', 4, 'float', each, 16, 0], ['side', 1, 'float', each, 32, 0]])) }]
+      })
+      const strandAt = { screen: gl.getUniformLocation(strand, 'screen'), wide: gl.getUniformLocation(strand, 'wide'), nearer: gl.getUniformLocation(strand, 'nearer'), tint: gl.getUniformLocation(strand, 'tint') }
       const hung = lifts.flatMap(({ name, style, speed, line }, i) => {
         const cables: Cable[] = works.cables[i]!
         if (cables.length === 0) return []
@@ -366,7 +425,7 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
       let lit = 0
       const toLngLat = (x: number, y: number) => new MercatorCoordinate(corner.x + x * metre, corner.y + y * metre).toLngLat()
 
-      const uniforms = new globalThis.Map([standing, forest, moving, driving, placed].map((made) => {
+      const uniforms = new globalThis.Map([standing, forest, moving, driving, placed, strand].map((made) => {
         const at = (name: string) => gl.getUniformLocation(made, name)
         return [made, { matrix: at('matrix'), lifted: at('lifted'), fade: at('fade'), area: at('area'), shading: at('shading'), shade: at('shade') }]
       }))
@@ -421,6 +480,25 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
         for (const { count, shape } of still) {
           gl.bindVertexArray(shape)
           gl.drawArrays(gl.TRIANGLES, 0, count)
+        }
+
+        // On the flat map the map's own lines do.
+        if (lifted > 0 && strands.length > 0) {
+          use(strand)
+          const canvas = map.getCanvas()
+          gl.uniform2f(strandAt.screen, canvas.clientWidth, canvas.clientHeight)
+          const beyond = new Set((map.getGlobalState()['beyond'] as number[] | undefined) ?? [])
+          for (const { wide, tint, nearer } of STRAND_LINES) {
+            gl.uniform1f(strandAt.wide, wide)
+            gl.uniform1f(strandAt.nearer, nearer)
+            for (const { id, count, shape } of strands) {
+              // Greyed back where it leads only to runs harder than they ski.
+              const pale = beyond.has(id) ? 0.7 : 0
+              gl.uniform3f(strandAt.tint, tint[0] + (0.9 - tint[0]) * pale, tint[1] + (0.92 - tint[1]) * pale, tint[2] + (0.95 - tint[2]) * pale)
+              gl.bindVertexArray(shape)
+              gl.drawArrays(gl.TRIANGLES, 0, count)
+            }
+          }
         }
 
         if (lettering.length > 0) {
@@ -540,6 +618,7 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
   return {
     layer,
     under: 'route-directions',
+    inTheAir: lifts.filter(({ style }) => hangs(style)).map(({ id }) => id),
     fade(on) {
       fading = on ? 1 : 0
       map?.triggerRepaint()

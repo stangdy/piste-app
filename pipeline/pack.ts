@@ -46,21 +46,26 @@ export function buildPack(config: ResortConfig, source: Source, terrain: Box, of
   }
 
   const belongs = resortLines(source.elements, boundary, config.bbox)
+  for (const id of config.include ?? []) belongs.add(id)
   for (const id of config.leaveOut ?? []) belongs.delete(id)
+  const corrected = new Map((config.corrections ?? []).flatMap(({ ways, ...right }) => ways.map((id) => [id, right] as const)))
+  const unused = new Set(corrected.keys())
   const lines: Line[] = []
   const areas: Area[] = []
   for (const e of source.elements) {
     const tags = e.tags ?? {}
     if (e.type !== 'way' || !e.geometry || !e.nodes) continue
-    if (!belongs.has(e.id)) continue
+    if (!belongs.has(e.id) || !openInWinter(tags)) continue
 
     const isLift = liftType(tags) !== undefined
     const pisteType = tags['piste:type']
     if (!isLift && pisteType !== 'downhill' && pisteType !== 'connection') continue
 
-    const raw = nameOf(e)
+    const right = corrected.get(e.id)
+    unused.delete(e.id)
+    const raw = right?.name ?? nameOf(e)
     const name = isLift && raw ? liftName(raw) : raw
-    const difficulty = isLift ? null : (DIFFICULTIES[tags['piste:difficulty'] ?? ''] ?? null)
+    const difficulty = isLift ? null : (right?.difficulty ?? DIFFICULTIES[tags['piste:difficulty'] ?? ''] ?? null)
     if (tags['area'] === 'yes') {
       areas.push({ name, difficulty, ring: e.geometry })
       continue
@@ -81,7 +86,7 @@ export function buildPack(config: ResortConfig, source: Source, terrain: Box, of
   // Connections the map misses, from the resort's settings: short paths both ways between two map nodes.
   const nodeAt = new Map<number, LatLon>()
   for (const e of source.elements) e.nodes?.forEach((node, i) => e.geometry?.[i] && nodeAt.set(node, e.geometry[i]!))
-  const linkProblems: string[] = []
+  const linkProblems = [...unused].map((id) => `way ${id} has a correction, but is not on the map`)
   ;(config.links ?? []).forEach(({ nodes }, i) => {
     const ends = nodes.map((node) => nodeAt.get(node))
     if (ends.some((end) => !end)) return linkProblems.push(`link ${i + 1} names a map node that is not in the data`)
@@ -192,6 +197,13 @@ function resortLines(elements: OsmElement[], boundary: LatLon[], [south, west, n
   }
   return belongs
 }
+
+/**
+ * Off-piste ways, and lifts and runs that are shut in winter, are left out altogether: nobody
+ * should be sent down one, and with no difficulty of their own nothing would warn of them.
+ */
+export const openInWinter = (tags: Record<string, string>): boolean =>
+  tags['piste:difficulty'] !== 'freeride' && tags['patrolled'] !== 'no' && tags['disused'] !== 'yes' && tags['seasonal:winter'] !== 'no'
 
 function liftStyles(elements: OsmElement[], graph: ResortPack['graph']): Record<string, LiftStyle> {
   return Object.fromEntries(
