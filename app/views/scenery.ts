@@ -5,7 +5,7 @@ import type { LatLon } from '../../core/types.ts'
 import { EIGHTH, FULL, shareOf, treesAlong, type Scenery } from '../../core/scenery.ts'
 import { clearing } from '../../core/signs.ts'
 import { fleet, loop, placeOn, type Loop, type Place, type Vehicle } from '../../core/traffic.ts'
-import { CAR_PAINT, chalets, CORNER, funicularCar, hanging, liftWorks, photoSign, tree, vehicle } from './shapes.ts'
+import { boughTree, CAR_PAINT, chalets, CORNER, funicularCar, hanging, liftWorks, photoSign, tree, vehicle } from './shapes.ts'
 
 /** Something extra to draw on a map, among its own layers. */
 export interface Drawing {
@@ -43,6 +43,10 @@ const SQUARES = 16
 /** Further off, where a tree is only a few pixels tall, fewer of them look the same. */
 const ALL_FROM = 9 // pixels
 const FEWEST = 0.4
+/** Nearer than this a tree has boughs; further off nobody could tell, and the simple shape is quicker to draw. */
+const BOUGHS_FROM = 24 // pixels
+/** Trees are from this much slimmer to this much wider than their height would make them. */
+const [SLIMMEST, WIDEST] = [0.6, 1.25]
 /** Chairs move only where they can be made out: this many pixels to a metre. */
 const VISIBLE = 0.3
 const FRAME = 33 // milliseconds
@@ -98,7 +102,7 @@ const STANDING = vertex('', 'place = vec3(corner.xy, corner.z * lifted + corner.
 const TREES = vertex(
   'in vec4 at; uniform vec2 size;',
   `float tall = at.w * ${((FULL / 5) * STRETCH).toFixed(1)};
-   place = vec3(at.xy * size, at.z * ${(FULL / EIGHTH).toFixed(3)} * lifted - 1.) + vec3(corner.xy, corner.w) * tall;
+   place = vec3(at.xy * size, at.z * ${(FULL / EIGHTH).toFixed(3)} * lifted - 1.) + vec3(corner.xy * mix(${SLIMMEST.toFixed(2)}, ${WIDEST.toFixed(2)}, fract(at.x * 331. + at.y * 1277.)), corner.w) * tall;
    colour *= .9 + .16 * fract(at.x * 917. + at.y * 613.);
    // From straight above there is less frost to see, and the forest would look black.
    colour = mix(mix(colour, vec3(.5, .64, .58), .4), colour, lifted);`,
@@ -369,9 +373,11 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
       }
       for (const lot of chalets(scenery, size)) stand(lot)
       stand(works.shape)
-      const one = tree()
-      const [treeBuffer, placeBuffer] = [store(one), store(places)]
-      const treeShape = arrange(() => attach(forest, treeBuffer, CORNERS))
+      const placeBuffer = store(places)
+      const [plainTree, nearTree] = [tree(), boughTree()].map((shape) => {
+        const buffer = store(shape)
+        return { count: shape.byteLength / CORNER, shape: arrange(() => attach(forest, buffer, CORNERS)) }
+      }) as [{ count: number; shape: WebGLVertexArrayObject }, { count: number; shape: WebGLVertexArrayObject }]
       const strand = program(STRAND)
       const strands = lifts.flatMap(({ style, id }, i) => {
         if (!hangs(style)) return []
@@ -514,13 +520,15 @@ export function createScenery(pack: ResortPack, scenery: Scenery, heights: strin
 
         use(forest)
         gl.uniform2f(forestSize, size[0], size[1])
-        gl.bindVertexArray(treeShape)
         for (const { first, count, middle } of squares) {
           const scale = scaleAt(middle[0], middle[1], middle[2], REACH)
           if (scale === 0) continue
-          const share = Math.max(FEWEST, Math.min(1, (scale * 20) / ALL_FROM))
+          const pixels = scale * 20
+          const share = Math.max(FEWEST, Math.min(1, pixels / ALL_FROM))
+          const one = pixels > BOUGHS_FROM ? nearTree : plainTree
+          gl.bindVertexArray(one.shape)
           attach(forest, placeBuffer, TREE_PLACES, first)
-          gl.drawArraysInstanced(gl.TRIANGLES, 0, one.byteLength / CORNER, Math.ceil(count * share))
+          gl.drawArraysInstanced(gl.TRIANGLES, 0, one.count, Math.ceil(count * share))
         }
 
         const now = performance.now()

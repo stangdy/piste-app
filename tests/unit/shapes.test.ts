@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { hangOn, type Spot } from '../../core/cable'
-import { CORNER, hanging, liftWorks } from '../../app/views/shapes'
+import { boughTree, CORNER, hanging, liftWorks, tree } from '../../app/views/shapes'
 
 it('paints a moving carpet in the greys of the other lifts, never the red of their seats', () => {
   const line: Spot[] = [[0, 0, 1500, 0], [60, 20, 1510, 0]]
@@ -35,4 +35,22 @@ it('draws a carpet\'s riders with few triangles, and none of the red of seats', 
   const rider = new Uint8Array(hanging({ type: 'carpet', bubble: false, apart: 6 }))
   expect(rider.length / CORNER / 3).toBeLessThanOrEqual(50)
   for (let at = 16; at < rider.length; at += CORNER) expect(rider[at]!).toBeLessThanOrEqual(rider[at + 2]!)
+})
+
+it('gives a near tree the height and colours of a far one, so that it can take its place', () => {
+  const look = (shape: ArrayBuffer) => {
+    const corners = Array.from({ length: shape.byteLength / CORNER }, (_, i) => new DataView(shape, i * CORNER, CORNER))
+    return {
+      top: Math.max(...corners.map((corner) => corner.getFloat32(12, true))),
+      wide: Math.max(...corners.map((corner) => Math.hypot(corner.getFloat32(0, true), corner.getFloat32(4, true)))),
+      palest: Math.max(...corners.map((corner) => corner.getUint8(17))),
+      triangles: corners.length / 3,
+    }
+  }
+  const [far, near] = [look(tree()), look(boughTree())]
+  expect(near.top).toBe(far.top)
+  expect(Math.abs(near.wide - far.wide)).toBeLessThanOrEqual(0.051)
+  expect(Math.abs(near.palest - far.palest)).toBeLessThan(30)
+  expect(far.triangles).toBe(14)
+  expect(near.triangles).toBeLessThanOrEqual(44)
 })
