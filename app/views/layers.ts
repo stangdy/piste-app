@@ -133,10 +133,11 @@ export function glowAt(head: number): ExpressionSpecification {
   return ['interpolate', ['linear'], ['line-progress'], ...stops.flatMap((x) => [x, `rgba(255, 255, 255, ${(0.95 * strength(x)).toFixed(3)})`])] as ExpressionSpecification
 }
 
-/** Goes over every other name: on the line, as the runs' own are. */
+/** Goes over every other name: on the line, as the runs' own are. Lifts keep their capitals, as `lift-names` has them. */
 export const ROUTE_NAMES = (far: number, near: number): LayerSpecification => ({
   id: 'route-names', type: 'symbol', source: 'route', minzoom: 13, filter: ['!', ['get', 'done']],
-  layout: { 'text-pitch-alignment': 'viewport', 'symbol-placement': 'line', 'symbol-spacing': 300, 'text-field': ['coalesce', ['get', 'name'], ''], 'text-font': FONT, 'text-size': byZoom(far, near) },
+  layout: { 'text-pitch-alignment': 'viewport', 'symbol-placement': 'line', 'symbol-spacing': 300, 'text-field': ['coalesce', ['get', 'name'], ''], 'text-font': FONT, 'text-size': byZoom(far, near),
+    'text-transform': ['case', IS_LIFT, 'uppercase', 'none'], 'text-letter-spacing': ['case', IS_LIFT, 0.08, 0] },
   paint: { ...RUN_NAME, 'text-halo-color': ['case', IS_LIFT, LIFT_EDGE, RUN_EDGE] as unknown as ExpressionSpecification },
 })
 

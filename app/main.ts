@@ -1,6 +1,5 @@
 import { createDrawnMap } from '../core/drawn-map.ts'
 import { whereIs } from '../core/places.ts'
-import { liftsBeyond } from '../core/reach.ts'
 import { normalise } from '../core/heading.ts'
 import { setUpBack } from './back.ts'
 import { chooseResort } from './choose-resort.ts'
@@ -106,7 +105,7 @@ const favourites = await loadFavourites(platform, pack.id)
 const route = setUpRoute({ favourites, platform, pack, views, here, heading, follow: () => position.follow(), pretend: (fix) => position.pretend(fix), glide: (fix, seconds) => position.glide(fix, seconds), onTheWay: (on) => position.onTheWay(on), say })
 const pins = await setUpPins({ platform, pack, views, here, route, release: () => position.onUserMove(), say })
 // Runs harder than they ski, and lifts that lead only to them, are greyed back.
-const picker = await setUpPicker(platform, pack, route, pins, favourites, () => position.real(), (level) => views.showReach(level, liftsBeyond(pack.graph, level)))
+const picker = await setUpPicker(platform, pack, route, pins, favourites, () => position.real(), (level, beyond) => views.showReach(level, beyond))
 const sun = setUpSun(pack, heights, views, () => !detail.rich())
 setUpWebcams(platform, pack)
 const liftsOpen = setUpLiftsOpen(platform, pack, () => lines.redraw())

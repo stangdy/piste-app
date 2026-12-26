@@ -503,7 +503,10 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
                 self.sheetModel.card = next
                 self.presentSheet()
             }
-            if let old, old.presentingViewController != nil { old.dismiss(animated: true, completion: open) } else { open() }
+            if let old, old.presentingViewController != nil {
+                old.dismiss(animated: true, completion: open)
+                self.growBack(with: old)
+            } else { open() }
         }
     }
 
@@ -538,6 +541,7 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
                 }
             } else {
                 self.sheetHost?.dismiss(animated: true)
+                self.growBack(with: self.sheetHost)
             }
             self.sheetHost = nil
             call.resolve()
@@ -635,6 +639,34 @@ public class CardPanelPlugin: CAPPlugin, CAPBridgedPlugin, UISheetPresentationCo
             if sheet.selectedDetentIdentifier == nil { sheet.selectedDetentIdentifier = CardPanelPlugin.fitted }
             sheet.invalidateDetents()
         }
+    }
+
+    /// The panel, pulled all the way up, is drawn back a little while a sheet is over it. The phone would leave it
+    /// there until the sheet had gone, then jump it forward; it comes forward as the sheet goes.
+    private func growBack(with sheet: UIViewController?) {
+        guard let coordinator = sheet?.transitionCoordinator else { return }
+        var next: UIView? = host?.view
+        while let view = next, view.transform.isIdentity { next = view.superview }
+        guard let shrunk = next?.layer else { return }
+        // Drawn over whatever the phone sets meanwhile, which is the shrunken size again. The spring is the phone's own.
+        let forward = CASpringAnimation(keyPath: "transform")
+        forward.fromValue = (shrunk.presentation() ?? shrunk).transform
+        forward.toValue = CATransform3DIdentity
+        forward.stiffness = 361
+        forward.damping = 38
+        forward.duration = forward.settlingDuration
+        forward.fillMode = .forwards
+        forward.isRemovedOnCompletion = false
+        coordinator.animate(alongsideTransition: { _ in shrunk.add(forward, forKey: "growBack") }) { context in
+            // Left on until the phone has set the full size itself, a frame or two after.
+            DispatchQueue.main.asyncAfter(deadline: .now() + (context.isCancelled ? 0 : 0.1)) { shrunk.removeAnimation(forKey: "growBack") }
+        }
+    }
+
+    /// Pulled down by a finger, it is about to go.
+    public func presentationControllerWillDismiss(_ presentationController: UIPresentationController) {
+        guard presentationController.presentedViewController === sheetHost else { return }
+        growBack(with: sheetHost)
     }
 
     /// Swiped away: the page closes its dialog.

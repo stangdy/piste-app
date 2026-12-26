@@ -1382,6 +1382,43 @@ test.describe('finding the way', () => {
     await expect(page.locator('#preview-title')).toHaveText('To Les Brevettes')
   })
 
+  test('keeps back runs and lifts too hard for them, until asked', async ({ page, app }, testInfo) => {
+    await page.goto(app.url)
+    await mapReady(page)
+    const upTo = (level: string) => page.evaluate((level) => {
+      const input = document.querySelector<HTMLInputElement>(`input[name="hardest"][value="${level}"]`)!
+      input.checked = true
+      input.dispatchEvent(new Event('change'))
+    }, level)
+    await upTo('easy')
+    await unfold(page)
+    await page.locator('#runs').click()
+    const runs = page.locator('#picker details[data-kind="run"]')
+    const black = runs.getByRole('button', { name: /Crêt Serru du Haut/ })
+    await expect(black).toBeHidden()
+    const more = runs.getByRole('button', { name: /^Show harder runs \(\d+\)$/ })
+    await more.scrollIntoViewIfNeeded()
+    await page.screenshot({ path: testInfo.outputPath('list-by-level.png') })
+    await more.click()
+    await expect(black).toBeVisible()
+    await runs.getByRole('button', { name: 'Hide harder runs' }).click()
+    await expect(black).toBeHidden()
+    await expect(page.locator('#picker details[data-kind="lift"] .more')).toHaveText('Show lifts to harder runs (1)')
+    // Opened again, the groups are as they were left, but harder ones are put away.
+    await more.click()
+    await page.locator('#picker').getByRole('button', { name: 'Close' }).click()
+    await page.locator('#go').click()
+    await expect(runs).toHaveAttribute('open', '')
+    await expect(black).toBeHidden()
+    // Asked for by name, it is found all the same.
+    await page.getByRole('searchbox', { name: 'Search for a place' }).fill('serru')
+    await expect(page.locator('#found').getByRole('button', { name: /Crêt Serru du Haut/ })).toBeVisible()
+    await page.locator('#picker').getByRole('button', { name: 'Close' }).click()
+    await upTo('advanced')
+    await page.locator('#runs').click()
+    await expect(page.locator('#picker .more')).toHaveCount(0)
+  })
+
   test('has shortcuts, which fold away to show more map', async ({ page, app }) => {
     await page.goto(app.url)
     await mapReady(page)
