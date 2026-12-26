@@ -306,6 +306,8 @@ export async function setUpPins({ platform, pack, views, here, route, release, s
     home,
     goHome,
     saved: saved.get,
+    /** A saved pin as one end of a route, from the runs near it. */
+    destinationOf: ({ name, at }: SavedPin): Destination => ({ kind: 'pin', name, difficulty: null, goals: nearestRuns(pack.graph, at, HOME_REACH) }),
     share,
     showFriend,
     moveFriend,

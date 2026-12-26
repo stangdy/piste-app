@@ -33,7 +33,8 @@ Decisions so far, gathered from feedback. Follow them in every change; ask befor
 - Text stays normal size unless glove mode is on. Big figures are only for the route summary (as in Apple Maps' trip card); a run's or a lift's figures are details: normal size, spread across and centred, whether there are three or four.
 - The Where to card holds only the search bar, the menu button and four shortcuts (Home, Piste, Lift, Pin). Their round icons match the search's own (same colours, symbols and size). Difficulty lives in the menu.
 - The Where to card and the search are one card. Everywhere they can go is listed below the shortcuts, always there past the card's foot: pulling the card up, or tapping the bar or Piste or Lift, only uncovers more of it. Nothing in it moves, fades in or is drawn anew. Typing puts the title and shortcuts away so results have the room; the menu button stays, pulled up or not, and is a cross only while they are typing or have something typed.
-- The pulled-up card draws back a little under a sheet, and comes forward again as the sheet goes, never after it. Any new way of closing a sheet calls `growBack` (CardPanelPlugin.swift).
+- A route's card has its start above its destination, joined by three dots, as in Apple Maps. Either is tapped to change it in the Where to list, and a round button swaps them. From somewhere they chose, a way can be previewed, not started, and the card says so.
+- The pulled-up card draws back a little under a sheet, and its size follows the sheet's own position, under a finger too: forward as it goes down, back if it returns. Never on a timer. Any new way of closing a sheet calls `growBack` (CardPanelPlugin.swift).
 - A card opened from another changes into it in place, with a cross-fade:
   - never close one and open the next;
   - never let pieces slide in from below;

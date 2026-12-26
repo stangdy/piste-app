@@ -282,6 +282,18 @@ body.folded:not(.gloves) #shortcuts { display: none; }
 
 /* Pins and routes */
 #pin-choices { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+#preview-ends { position: relative; display: grid; margin: 8px 0; border-radius: 16px; background: rgb(255 255 255 / 70%); }
+#preview-ends button { box-shadow: none; }
+#preview-ends button:not(#preview-swap) { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 48px; padding: 6px 64px 6px 12px; background: none; color: var(--ink); font-size: 17px; text-align: left; }
+#preview-ends b { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+#preview-ends .badge { width: 28px; height: 28px; }
+#preview-to { border-top: 0.5px solid #c6c6c8; }
+/* The dots from one to the other. */
+#preview-ends::before { content: ''; position: absolute; z-index: 1; top: calc(50% - 8px); left: 24.5px; width: 3px; height: 16px; background: radial-gradient(circle, #8e8e93 1.5px, transparent 1.6px) 0 0 / 3px 5.4px; pointer-events: none; }
+#preview-ends #preview-swap { position: absolute; top: 50%; right: 10px; display: grid; place-items: center; width: 44px; min-height: 44px; height: 44px; padding: 0; border-radius: 50%; background: rgb(120 120 128 / 16%); color: #0a84ff; transform: translateY(-50%); }
+#preview-swap svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.gloves #preview-ends button:not(#preview-swap) { min-height: 68px; padding-right: 88px; }
+.gloves #preview-ends #preview-swap { width: 68px; height: 68px; }
 #preview-total { font-weight: 600; }
 #preview-warning { margin: 6px 0; padding: 8px 12px; border-radius: 10px; background: #ffd60a; font-weight: 700; }
 #preview-way { max-height: 4.2em; margin-top: 4px; overflow-y: auto; color: var(--soft-ink); }
@@ -450,6 +462,10 @@ dialog input:is([type='text'], [type='search']) {
 /* Where to? */
 .searching :is(#limit, #quick, #nearby-title, #recents, #picker-group, #saved-pins, #picker-list, details, .caution) { display: none; }
 #picker-trouble { margin-bottom: 14px; }
+#picker #picker-here { margin: 14px 0; border-radius: 12px; background: #fff; box-shadow: none; }
+#picker-here svg { width: 18px; height: 18px; fill: #fff; }
+/* Choosing one end of a route: only places. */
+.choosing :is(#picker-home, #picker-drop, #picker-group, #limit), .choosing > details, .starting :is(#quick, #nearby-title) { display: none; }
 /* As Apple Maps' search: a grey sheet, its parts in white rounded groups. */
 #picker { background: #f2f2f7; color: #111; -webkit-backdrop-filter: none; backdrop-filter: none; }
 #picker h2 { margin: 20px 4px 8px; font-size: 20px; font-weight: 700; }

@@ -295,7 +295,7 @@ test.describe('routes', () => {
     await page.goto(app.url)
     await mapReady(page)
     await goTo(page, 'Lifts', 'Aiguille')
-    await expect(page.locator('#preview')).toContainText('To Aiguille')
+    await expect(page.locator('#preview-to')).toContainText('Aiguille')
     // Saving is not instant, and a phone isn't reloaded the moment a place is chosen.
     await page.waitForTimeout(1000)
     await page.reload()
@@ -312,7 +312,7 @@ test.describe('routes', () => {
     await expect(page.locator('#picker')).toBeHidden()
     await page.getByRole('button', { name: 'Where to?' }).click()
     await recents.getByRole('button').click()
-    await expect(page.locator('#preview')).toContainText('To Aiguille')
+    await expect(page.locator('#preview-to')).toContainText('Aiguille')
   })
 
   test('guides the skier, finds a new way after a wrong turn, and ends', async ({ page, context, app }, testInfo) => {
@@ -325,7 +325,7 @@ test.describe('routes', () => {
     await page.locator('#picker').getByRole('button', { name: 'Aiguille', exact: true }).click()
 
     const preview = page.locator('#preview')
-    await expect(preview).toContainText('To Aiguille')
+    await expect(page.locator('#preview-to')).toContainText('Aiguille')
     await expect(preview).toContainText(/About \d+\smin/)
     await expect(page.locator('#here')).toBeHidden()
     await page.waitForTimeout(800)
@@ -341,7 +341,7 @@ test.describe('routes', () => {
 
     // At the resort, a preview is still there to try first.
     await expect(page.getByRole('button', { name: 'Preview', exact: true })).toBeVisible()
-    await page.getByRole('button', { name: 'Start' }).click()
+    await page.locator('#preview-start').click()
     const banner = page.locator('#banner')
     await expect(preview).toBeHidden()
     await expect(banner).toContainText('Ride Arpettaz')
@@ -420,7 +420,7 @@ test.describe('routes', () => {
     await goTo(page, 'Food', 'Les Brevettes')
     await expect(page.locator('#preview')).toContainText('From the Grand Plan lift')
     await expect(page.getByRole('img', { name: 'Destination' }).first()).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Start' })).toBeHidden()
+    await expect(page.locator('#preview-start')).toBeHidden()
     await page.getByRole('button', { name: 'Steps' }).click()
     await expect(page.locator('#steps-list')).toContainText('Ride Grand Plan')
     await page.locator('#steps').getByRole('button', { name: 'Close' }).click()
@@ -458,7 +458,7 @@ test.describe('routes', () => {
     await expect(page.locator('#trip-pace')).toBeHidden()
     await expect(page.locator('#here')).toBeHidden()
     await expect(page.locator('#preview')).toBeVisible()
-    await expect(page.locator('#preview-title')).toContainText('Les Brevettes')
+    await expect(page.locator('#preview-to')).toContainText('Les Brevettes')
     await page.waitForTimeout(1500)
     await page.screenshot({ path: testInfo.outputPath('after-preview.png') })
     await page.getByRole('button', { name: 'Preview', exact: true }).click()
@@ -523,7 +523,7 @@ test.describe('runs and lifts', () => {
     await choose(page, 'Satellite')
     await expect(card).toBeVisible()
     await page.locator('#line-go').click()
-    await expect(page.locator('#preview-title')).toContainText('To La Savonnette')
+    await expect(page.locator('#preview-to')).toContainText('La Savonnette')
     await expect(page.locator('.spot')).toHaveCount(0)
     await page.getByRole('button', { name: 'Close route' }).click()
     await expect(card).toBeVisible()
@@ -763,12 +763,12 @@ test.describe('pins', () => {
     await expect(card(page)).toContainText('Igloo')
     expect(new URL(page.url()).hash).toBe('')
     await page.getByRole('button', { name: 'Directions' }).click()
-    await expect(page.locator('#preview')).toContainText('To Igloo')
+    await expect(page.locator('#preview-to')).toContainText('Igloo')
     // Backing out leads to the pin again.
     await page.getByRole('button', { name: 'Close route' }).click()
     await expect(card(page)).toBeVisible()
     await page.getByRole('button', { name: 'Directions' }).click()
-    await page.getByRole('button', { name: 'Start' }).click()
+    await page.locator('#preview-start').click()
     await expect(page.locator('#banner')).toContainText('Ski La Savonnette')
     await expect(page.locator('#banner')).toContainText('Then Igloo')
     await context.setGeolocation(BELOW)
@@ -815,7 +815,7 @@ test.describe('pins', () => {
     await unfold(page)
     await page.screenshot({ path: testInfo.outputPath('house.png') })
     await house.click()
-    await expect(page.locator('#preview')).toContainText('To Home')
+    await expect(page.locator('#preview-to')).toContainText('Home')
     await page.waitForTimeout(800)
     await page.screenshot({ path: testInfo.outputPath('home-route.png') })
     await page.getByRole('button', { name: 'Close route' }).click()
@@ -832,10 +832,10 @@ test.describe('pins', () => {
 
   test('can find the nearest toilet and restaurant', async ({ page, context, app }, testInfo) => {
     await there(page, app)
-    for (const [button, kind] of [['Nearest toilet', /To Toilet/], ['Nearest restaurant', /To \S/]] as const) {
+    for (const [button, kind] of [['Nearest toilet', /Toilet/], ['Nearest restaurant', /\S/]] as const) {
       await page.getByRole('button', { name: 'Where to?' }).click()
       await page.getByRole('button', { name: button }).click()
-      await expect(page.locator('#preview-title')).toContainText(kind)
+      await expect(page.locator('#preview-to')).toContainText(kind)
       await page.waitForTimeout(600)
       await page.screenshot({ path: testInfo.outputPath(`${button.split(' ')[1]}.png`) })
       await page.getByRole('button', { name: 'Close route' }).click()
@@ -924,7 +924,7 @@ test.describe('glove mode', () => {
     await big()
     await page.getByRole('button', { name: 'Directions' }).click()
     await big()
-    await page.getByRole('button', { name: 'Start' }).click()
+    await page.locator('#preview-start').click()
     await big()
     await page.waitForTimeout(800)
     await page.screenshot({ path: testInfo.outputPath('gloves-navigation.png') })
@@ -1379,7 +1379,7 @@ test.describe('finding the way', () => {
     await page.evaluate(() => document.body.style.removeProperty('--keyboard'))
     await search.fill('brevettes')
     await page.locator('#found').getByRole('button', { name: 'Les Brevettes' }).click()
-    await expect(page.locator('#preview-title')).toHaveText('To Les Brevettes')
+    await expect(page.locator('#preview-to')).toHaveText('Les Brevettes')
   })
 
   test('keeps back runs and lifts too hard for them, until asked', async ({ page, app }, testInfo) => {
@@ -1565,7 +1565,7 @@ test.describe('places on the map', () => {
     await page.waitForTimeout(800)
     const { width, height } = page.viewportSize()!
     await page.mouse.click(width / 2, height / 2)
-    await expect(page.locator('#preview-title')).toHaveText('To Les Brevettes')
+    await expect(page.locator('#preview-to')).toHaveText('Les Brevettes')
     await page.waitForTimeout(600)
     await page.screenshot({ path: testInfo.outputPath('place-tapped.png') })
     await page.getByRole('button', { name: 'Close route' }).click()
@@ -2075,7 +2075,7 @@ test.describe('sliding a line in Saved', () => {
     await expect(page.locator('#here')).toBeVisible()
     await page.getByRole('button', { name: 'Where to?' }).click()
     await page.locator('#nearest-restaurant').click()
-    const place = (await page.locator('#preview-title').textContent())!.replace(/^To /, '')
+    const place = (await page.locator('#preview-to').textContent())!
     await page.locator('#preview-favourite').click()
     await page.locator('#preview-close').click()
     // A pin of their own.
@@ -2162,7 +2162,7 @@ test.describe('harder ways', () => {
     // Yes: the way there, with the harder run.
     page.once('dialog', (dialog) => void dialog.accept())
     await page.locator('#line-go').click()
-    await expect(page.locator('#preview-title')).toContainText('To Aiguille')
+    await expect(page.locator('#preview-to')).toContainText('Aiguille')
   })
 
   test('asks too when the way keeps to their colours but for the run they are on', async ({ page, app }) => {
@@ -2186,7 +2186,7 @@ test.describe('harder ways', () => {
     await expect(page.locator('#preview-title')).toBeHidden()
     page.once('dialog', (dialog) => void dialog.accept())
     await page.locator('#picker').getByRole('button', { name: 'Grand Plan', exact: true }).click()
-    await expect(page.locator('#preview-title')).toContainText('To Grand Plan')
+    await expect(page.locator('#preview-to')).toContainText('Grand Plan')
     await expect(page.locator('#preview-warning')).toContainText('La Savonnette')
   })
 
@@ -2252,7 +2252,7 @@ test.describe('in the resort, far from every run', () => {
     await page.getByRole('button', { name: 'Where to?' }).click()
     await page.locator('summary', { hasText: 'Lifts' }).click()
     await page.locator('#picker').getByRole('button', { name: 'Arpettaz', exact: true }).click()
-    await expect(page.locator('#preview-title')).toContainText('To Arpettaz')
+    await expect(page.locator('#preview-to')).toContainText('Arpettaz')
     await expect(page.locator('#preview-note')).toContainText('From the Grand Plan lift, the nearest to you')
     // Nowhere to start from yet, so only a preview.
     await expect(page.locator('#preview-start')).toBeHidden()
@@ -2292,4 +2292,89 @@ test('a page opens at its top, however far down the last one was', async ({ page
     await expect(page.locator('#about')).toBeVisible()
     await expect(page.locator('#credits')).toBeHidden()
   }
+})
+
+test.describe('changing where a route starts', () => {
+  test.use({ permissions: ['geolocation'], geolocation: { latitude: 45.5785, longitude: 6.898, accuracy: 10 } })
+
+  const lift = async (page: Page, name: string) => {
+    const list = page.locator('#picker details[data-kind="lift"]')
+    if (!(await list.evaluate((each) => (each as HTMLDetailsElement).open))) await list.locator('summary').click()
+    await list.getByRole('button', { name, exact: true }).click()
+  }
+
+  test('the start and the destination can be chosen, and swapped', async ({ page, app }, testInfo) => {
+    await page.goto(app.url)
+    await mapReady(page)
+    await expect(page.locator('#here')).toBeVisible()
+    await page.getByRole('button', { name: 'Where to?' }).click()
+    await lift(page, 'Aiguille')
+    const [from, to, start] = [page.locator('#preview-from'), page.locator('#preview-to'), page.locator('#preview-start')]
+    await expect(from).toHaveText('My location')
+    await expect(to).toHaveText('Aiguille')
+    await expect(start).toBeVisible()
+    await page.waitForTimeout(800)
+    await page.screenshot({ path: testInfo.outputPath('ends.png') })
+
+    // From somewhere else, it is only to look at.
+    await from.click()
+    await expect(page.locator('#picker-here')).toBeVisible()
+    await expect(page.locator('#quick')).toBeHidden()
+    await page.waitForTimeout(400)
+    await page.screenshot({ path: testInfo.outputPath('choose-start.png') })
+    await lift(page, 'Marquise')
+    await expect(page.locator('#picker')).toBeHidden()
+    await expect(from).toHaveText('Marquise')
+    await expect(to).toHaveText('Aiguille')
+    await expect(start).toBeHidden()
+    await expect(page.locator('#preview-note')).toContainText('start from My location')
+    await page.waitForTimeout(800)
+    await page.screenshot({ path: testInfo.outputPath('chosen.png') })
+
+    // Changed round, by the button and by choosing the other end again.
+    await page.getByRole('button', { name: 'Swap start and destination' }).click()
+    await expect(from).toHaveText('Aiguille')
+    await expect(to).toHaveText('Marquise')
+    await to.click()
+    await expect(page.locator('#picker-here')).toBeHidden()
+    await lift(page, 'Aiguille')
+    await expect(from).toHaveText('Marquise')
+    await expect(to).toHaveText('Aiguille')
+
+    // A new destination, and back to setting off from here.
+    await to.click()
+    await lift(page, 'Arpettaz')
+    await expect(to).toHaveText('Arpettaz')
+    await from.click()
+    await page.locator('#picker-here').click()
+    await expect(from).toHaveText('My location')
+    await expect(start).toBeVisible()
+
+    // The list is as it was, next time it opens from the map.
+    await page.locator('#preview-close').click()
+    await page.getByRole('button', { name: 'Where to?' }).click()
+    await expect(page.locator('#picker-here')).toBeHidden()
+    await expect(page.locator('#quick')).toBeVisible()
+  })
+
+  test('off the runs, it starts at the nearest lift, which they can walk to', async ({ page, app }, testInfo) => {
+    await page.context().setGeolocation({ latitude: 45.5745, longitude: 6.8925, accuracy: 10 })
+    await page.goto(app.url)
+    await mapReady(page)
+    await expect(page.locator('#here')).toContainText('off the runs')
+    await page.getByRole('button', { name: 'Where to?' }).click()
+    await lift(page, 'Aiguille')
+    await expect(page.locator('#preview-from')).toHaveText('Grand Plan')
+    await expect(page.locator('#preview-note')).toContainText('From the nearest lift')
+    await page.waitForTimeout(800)
+    await page.screenshot({ path: testInfo.outputPath('from-lift.png') })
+    await page.locator('#preview-start').click()
+    await expect(page.locator('#banner-now')).toContainText('Get to the Grand Plan lift')
+    // Walking there is not leaving the route.
+    for (const step of [1, 2, 3, 4]) {
+      await page.context().setGeolocation({ latitude: 45.5745 + step * 0.00005, longitude: 6.8925, accuracy: 10 })
+      await page.waitForTimeout(700)
+    }
+    await expect(page.locator('#banner-now')).toContainText('Get to the Grand Plan lift')
+  })
 })

@@ -122,8 +122,13 @@
           </div>
         </section>
         <section id="preview" data-mode-of="preview" aria-label="Your route">
-          <div class="heading"><p id="preview-title" class="card-title" role="status"></p><button id="preview-close" class="x" type="button" aria-label="Close route"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button></div>
-          <p id="preview-total"></p>
+          <div class="heading"><p id="preview-title" class="card-title">Directions</p><button id="preview-close" class="x" type="button" aria-label="Close route"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button></div>
+          <div id="preview-ends" data-card="ends">
+            <button id="preview-from" type="button"></button>
+            <button id="preview-to" type="button"></button>
+            <button id="preview-swap" type="button" data-symbol="arrow.up.arrow.down" aria-label="Swap start and destination"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4" /></svg></button>
+          </div>
+          <p id="preview-total" role="status"></p>
           <p id="preview-way"></p>
           <p id="preview-warning" data-tone="warning" hidden></p>
           <p id="preview-note"></p>
@@ -206,6 +211,7 @@
         <p id="picker-problem" class="problem" role="alert"></p>
         <button id="picker-anyway" type="button"></button>
       </div>
+      <button id="picker-here" class="row" type="button" hidden><i class="badge" style="--badge: #0a84ff"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4 4 11l7 2 2 7Z" /></svg></i><b>My location</b></button>
       <h2 id="nearby-title">Find nearby</h2>
       <div id="quick" class="group">
         <button id="picker-home" type="button"><i style="--badge: #0a84ff"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7M6.5 9.5V20h11V9.5" /></svg></i><span>Home</span></button>

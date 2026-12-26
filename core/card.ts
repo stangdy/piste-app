@@ -131,6 +131,8 @@ export type Block =
   /** Things to read, each with a picture beside it, in a group of their own. */
   | { type: 'facts'; items: Fact[] }
   | { type: 'rows'; items: Row[]; tiles?: boolean }
+  /** The two ends of a route, joined by dots, and the button that swaps them. `labels` are for screen readers. */
+  | { type: 'ends'; items: Row[]; labels: string[]; swap: Action }
   | { type: 'field'; id: string; label: string; value: string; code?: boolean; long?: boolean; go?: Action & { style: ButtonStyle } }
   | { type: 'choice'; label: string; options: Option[]; note?: string }
 
@@ -267,6 +269,10 @@ export function toBlocks(part: Part): Block[] {
       ...(child.colour && { colour: child.colour }),
     }))
     return items.length > 0 ? [{ type: 'facts', items }] : []
+  }
+  if (kind === 'ends') {
+    const [from, to, swap] = part.children
+    return from && to && swap ? [{ type: 'ends', items: [row(from), row(to)], labels: [labelOf(from), labelOf(to)], swap: action(swap) }] : []
   }
   if (kind === 'row') return [{ type: 'rows', items: [row(part)] }]
   if (kind === 'rows' || kind === 'tiles') {
